@@ -5,7 +5,9 @@ root=Path.home()/'vcc-data/raw/feng2026';root.mkdir(parents=True,exist_ok=True)
 wanted={'GenomeWideScreen_LFC_byGene.tsv.gz','00_raw_data_id_mapping.csv','scripts.zip',
         'GenomeWideScreen_NonFitnessGenes_Cell-Metadata.tsv.gz','GenomeWideScreen_NonFitnessGenes_RNA-UMI-Counts.csv.gz',
         # Small per-cell metadata for the donor design audit of the other two screens.
-        'GenomeWideScreen_FitnessGenes_Cell-Metadata.tsv.gz','TargetedScreen_Cell-Metadata.tsv.gz'}
+        'GenomeWideScreen_FitnessGenes_Cell-Metadata.tsv.gz','TargetedScreen_Cell-Metadata.tsv.gz',
+        # Targeted screen counts: 444 targets x 19 lines with donor clone pairs.
+        'TargetedScreen_RNA-UMI-Counts.csv.gz'}
 def md5(path):
  h=hashlib.md5()
  with path.open('rb') as stream:

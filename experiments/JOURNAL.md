@@ -1,5 +1,99 @@
 # VCC 2026 experiment journal
 
+## 2026-09-11 (later) — Review of Codex's round, board diagnosis, new data, atlas benchmark
+
+Bill asked for a review of Codex's Sept 10 round and a plan to beat the leader, BioInsight
+(Illumina) "iCell" at **0.2872**. No submissions in this entry.
+
+### Codex's report checks out numerically
+
+Every headline number in `SEQUENCE_2026-09-10.md` matches its result files: the tile rescoring
+(e09 0.2497 → 0.0870), the oracle diagnostic (mse 1.000, overall 1.068), the Feng confirmation
+(GPU seeds +0.0150/+0.0135/+0.0129, CPU +0.0121), the learned models (bulk programs r1.0 0.0831
+down to r0.0 −0.0665; calibrator 0.0451/0.0716; ridge translation 0.0740 after rescoring) and
+batch matching (H1 −0.0003, RPE1 +0.0006). The problems were strategic:
+
+- **Validation panels were weak proxies for the challenge.** H1 had 97 repeatedly tuned
+  targets; the RPE1 panels came from the essential-gene library, which the challenge panel
+  excludes; the HEK panel was degenerate (median real significant genes 0); the HCT116 panels
+  failed reference validity. Nearly every decision rested on H1.
+- **The learned models saw no features of the target context**, so they could only denoise or
+  reshape source signal, never condition it on the new cell line.
+- **The exploratory entry changed source and generator at once.**
+
+### What the leader's row says
+
+| metric | leader raw → scaled | our latest raw → scaled |
+|---|---|---|
+| pds | 0.873 → 0.828 | 0.739 → 0.528 |
+| mse | 0.723 → 0.279 | 6.54 → 0 |
+| nmae | 0.856 → 0.243 | 0.959 → 0.068 |
+| reach | 0.367 → 0.326 | 0.201 → 0.137 |
+| fid | 0.522 → 0.032 | 0.508 → −0.015 |
+| jac | 0.036 → 0.015 | 0.026 → −0.013 |
+
+Against our best entry the gap in overall points is pds 0.049, mse 0.047, reach 0.030, nmae
+0.026, fid 0.008, jac 0.005. The leader scores almost nothing on fid and jac. **Our 09-08/09
+push for DE call volume was tuned on the broken dispersed-anchor scale and aimed at the wrong
+metrics.**
+
+### Magnitude sweep with raw values (H1, GPU generator, tile anchors)
+
+| shrink | raw pds | raw mse | scaled overall |
+|---|---|---|---|
+| zero effect | 0.474 | 1.061 | −0.280 |
+| 0.05 | 0.559 | 1.052 | −0.242 |
+| 0.2 | 0.722 | 1.179 | −0.114 |
+| 0.4 | 0.790 | 1.570 | +0.011 |
+| 0.9 | 0.829 | 3.604 | +0.081 |
+
+- Zero-effect generated cells read mse 1.06, so **the generator adds no material offset**.
+- A quadratic fit, mse(α) ≈ 3.19α² − 0.043α + 1.06, gives a **noise-corrected alignment of
+  about 0.01**. Transferred effects carry per-target specificity (pds 0.83) but almost no
+  correctly sized signal. The board entries at shrink 0.7 and 0.9 (raw mse 4.27 and 6.33) give
+  the same picture on A/B/C.
+- pds falls as effects shrink: generator sampling noise, which pds does not correct, swamps
+  small intended effects.
+
+### CRISPRi neighbouring-gene knockdown is strong and context-independent
+
+Genes within 1 kb of the target TSS have mean LFC about −0.8 to −1.1 (HCT116), −1.0 (K562) and
+−0.5 (HEK293T), with 25–35% significantly down against a 0.2–0.6% background. The effect decays
+with distance: −0.23 to −0.76 at 1–2 kb, −0.1 to −0.35 at 5–10 kb, about −0.1 at 10–50 kb. In
+A/B/C, 48/45/43 challenge targets have a scored neighbour expressed above 5 CPM within 1 kb, and
+79/70/73 within 10 kb (C5orf22→DROSHA, EPM2AIP1→MLH1, TRIP4→PCLAF, LMBRD2→SKP2). Table:
+`~/vcc-data/campaign/20260911/design_audit/challenge_neighbors_10kb.csv`.
+
+### Data
+
+- Downloaded and verified: Nadig raw HepG2 (145,473 cells × 9,624 genes, dense) and Jurkat
+  (262,956 × 8,882), and Feng targeted counts (md5 verified).
+- **Genome-scale CD4+ T cell CRISPRi Perturb-seq** (Zhu, Dann et al., Cell 2026) uses 10x Flex,
+  the challenge's chemistry: 4 donors × Rest/Stim8hr/Stim48hr, MIT license, public S3
+  `genome-scale-tcell-perturb-seq/marson2025_data/` (1.84 TB). Downloading the pseudobulk
+  (44.6 GB), DE statistics (16.8 GB) and supplementary tables.
+- X-Atlas/Pisces (includes genome-wide resting and active Jurkat) is still "coming soon" on
+  Hugging Face. The Jurkat genome-wide screen GSE247601 measures only 374 genes: low priority.
+
+### Tooling
+
+- `scripts/pseudobulk_atlas.py`: per-target summed counts in two random halves on the challenge
+  axis, GPU accumulation, control-cell reservoir. Verified exactly against direct sums for Nadig
+  targets and Orion controls. Building eight screens into `~/vcc-data/atlas/`.
+- `src/vcc26/atlas.py` and `src/vcc26/bench.py`: scored-space profiles, split-half noise, exact
+  pds and the noise-corrected error ratio (tests in `tests/test_bench.py`).
+- `scripts/transfer_bench.py`: leave-one-context-out benchmark over K562, HCT116 and HEK293T
+  with challenge-like strong-response panels.
+
+### Plan
+
+1. Run the benchmark to find transfer operators with real alignment; add T cells (10x Flex) as
+   the most challenge-like held-out context.
+2. Candidates: consensus and denoised multi-source transfer, a neighbour-gene model, magnitude
+   calibrated out of context, context conditioning from control expression and covariance, and
+   low-noise faithful cell emission (to discuss with Bill before any use).
+3. Use board slots as measurement probes of individual components, each with Bill's approval.
+
 ## 2026-09-11 — Cross-context design audit: where genuine paired supervision exists
 
 Metadata-only audit of every local perturbation source, plus two remote ones read without
