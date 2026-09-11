@@ -9,6 +9,8 @@ control rows, sparse counts under the stored-entry cap.
 """
 from pathlib import Path
 import argparse
+from concurrent.futures import ProcessPoolExecutor
+import multiprocessing
 import gc
 import time
 
@@ -59,7 +61,14 @@ def build_context(context, lfc, targets, genes, engine, seed):
     return part
 
 
-def build(effects_dir, out, *, engine='gpu', seed=0, contexts=('A', 'B', 'C')):
+def write_context_part(context, effects_dir, targets, genes, engine, seed, part_path, part_identity):
+    lfc = load_effects(Path(effects_dir) / f'{context}.npz', targets, genes)
+    build_context(context, lfc, targets, genes, engine, seed).write_h5ad(part_path)
+    gc.collect()
+    complete(Path(part_path).with_suffix('.complete.json'), part_identity, [part_path])
+
+
+def build(effects_dir, out, *, engine='gpu', seed=0, contexts=('A', 'B', 'C'), workers=1):
     effects_dir, out = Path(effects_dir), Path(out)
     genes, targets = challenge.axis(), challenge.panel()
     identity = {'effects': [file_identity(effects_dir / f'{c}.npz') for c in contexts],
@@ -74,16 +83,23 @@ def build(effects_dir, out, *, engine='gpu', seed=0, contexts=('A', 'B', 'C')):
         return out
     parts_root = out.parent / ('parts-' + digest(identity)[:16])
     parts_root.mkdir(parents=True, exist_ok=True)
-    parts = []
+    if workers > 1 and engine != 'cpu':
+        raise ValueError('Parallel contexts require the CPU generator; the GPU is shared')
+    parts, pending = [], []
     for context in contexts:
         part_path = parts_root / f'{context}.h5ad'
         part_identity = {'parent': identity, 'context': context}
         if not cache_valid(part_path.with_suffix('.complete.json'), part_identity):
-            lfc = load_effects(effects_dir / f'{context}.npz', targets, genes)
-            build_context(context, lfc, targets, genes, engine, seed).write_h5ad(part_path)
-            gc.collect()
-            complete(part_path.with_suffix('.complete.json'), part_identity, [part_path])
+            pending.append((context, effects_dir, targets, genes, engine, seed, part_path, part_identity))
         parts.append(str(part_path))
+    if workers > 1:
+        with ProcessPoolExecutor(max_workers=min(workers,3), mp_context=multiprocessing.get_context('spawn')) as pool:
+            futures = [pool.submit(write_context_part, *args) for args in pending]
+            for future in futures:
+                future.result()
+    else:
+        for args in pending:
+            write_context_part(*args)
     temporary = out.with_suffix('.partial.h5ad')
     concat_on_disk(parts, str(temporary), join='inner', merge='same', max_loaded_elems=5_000_000)
     backed = ad.read_h5ad(temporary, backed='r')
@@ -113,5 +129,6 @@ if __name__ == '__main__':
     p.add_argument('out', type=Path)
     p.add_argument('--engine', choices=['gpu', 'cpu'], default='gpu')
     p.add_argument('--seed', type=int, default=0)
+    p.add_argument('--workers', type=int, default=1, choices=[1,2,3])
     a = p.parse_args()
-    build(a.effects_dir, a.out, engine=a.engine, seed=a.seed)
+    build(a.effects_dir, a.out, engine=a.engine, seed=a.seed, workers=a.workers)

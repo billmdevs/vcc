@@ -1,3 +1,5 @@
+> September 11 execution update: the donor-adjusted T-cell blend is published at 0.1396112391 (rank 126). Bill explicitly authorized two entries for this sequence; one is published and the second is subject to official daily allowance. See [the September 11 report](../experiments/SEQUENCE_2026-09-11.md). This does not authorize unlimited future entries.
+
 # VCC 2026: campaign for first place
 
 > September 10 update: use [the executed campaign report](../experiments/SEQUENCE_2026-09-10.md) for current status. The mean-response comparator now explicitly emits identical cells (`--emit tile`); older local scaled scores are superseded by the anchor audit. Published overall is 0.123278; the 0.2762 leader is Bill's latest supplied snapshot. HEK extraction and Feng non-fitness ingestion are complete. Several source-only learned transfer models have now been tested without improvement. The report records independent-context limitations and the next promotion sequence.

@@ -1,3 +1,19 @@
+## 2026-09-11 — Codex continuation: 0.139611 published; second entry queued
+
+Reviewed Claude's `c4d19b8` changes and completed the atlas/denoising work. The useful improvement was the authors' donor-adjusted T-cell DESeq2 estimates combined with the existing GWPS/HCT116 backbone. First entry **`xtnwIjx3k3rdbbNAclcP`: 0.1396112391, rank 126**, versus previous entry 0.1176299916 and previous best 0.1232778329. All five non-MSE scaled metrics improve; raw MSE falls from 6.5403 to 5.1292 but still scores zero. Leader `iCell` remains 0.2872087252.
+
+Bill authorized two entries in this sequence. The native API reports the daily limit reached after the first. The second frozen candidate uses uncertainty-weighted T-cell evidence with the same data, scale and CPU sampler. Three paired CPU seeds average **0.100926 vs 0.099531** locally; two of three improve, while seed 0 regresses. Jurkat improves 0.311975 → 0.314991. This is a modest, mixed validation advantage, not evidence of beating the leader.
+
+Second artifact passed `vcc prep`: 360,000 cells × 18,533 genes, 2,065,886,046 stored entries, no drops/reordering. A one-shot user service, `vcc-second-20260912-deseq.service`, is **active and waiting**. It begins checking official allowance at **2026-09-12 00:01 UTC / September 11 20:01 Toronto**, expires after 24 hours, and submits only if the previous team row and frozen artifact still match. It never retries an ambiguous upload. User lingering was enabled so the service survives the interactive session ending. The second is queued, **not yet submitted**.
+
+Important negative findings: low-rank and raw-atlas models lost on official scoring; covariance transport and functional-neighbor smoothing did not establish a useful improvement; increasing scale helped GPU sampling but hurt the production CPU sampler. The independently selected K562 100-cell panel fails official FID anchor validity and is excluded from six-metric promotion. No invalid scale was overridden.
+
+**57 project tests pass.** Exact code snapshots, data hashes, decisions, and CLI receipts accompany both artifacts. Cloud spend: **$0**. Full evidence, limitations, and the next research block: [SEQUENCE_2026-09-11.md](SEQUENCE_2026-09-11.md).
+
+First receipts: `/home/billmdevs/vcc-data/submissions/20260911_deseq_quarter/`.
+Second state: `/home/billmdevs/vcc-data/submissions/20260912_deseq_confident/queue_state.json`.
+Campaign state: `/home/billmdevs/vcc-data/campaign/20260911/continuation_state.json`.
+
 # VCC 2026 experiment journal
 
 ## 2026-09-11 (later) — Review of Codex's round, board diagnosis, new data, atlas benchmark
