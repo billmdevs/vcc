@@ -1,5 +1,120 @@
 # VCC 2026 experiment journal
 
+## 2026-09-11 — Cross-context design audit: where genuine paired supervision exists
+
+Metadata-only audit of every local perturbation source, plus two remote ones read without
+downloading them. Purpose: decide what a context-conditioned model can be trained and validated
+on. No training, scoring or submissions. Reproduce with `scripts/design_audit.py`. Outputs are in
+`~/vcc-data/campaign/20260911/design_audit/`: `inventory.csv`, `measurements.parquet`,
+`pairs_basal_min{20,50,100}.csv`, `challenge_depth_by_group.csv`, `feng_*_replication_min50.csv`,
+`depmap_similarity.csv` and `summary.json`.
+
+**Counting rule.** A group counts once. K562 GWPS and K562 essential are one group, the Feng iPSC
+lines are pooled as `iPSC` (donor and clone kept for replication analysis), and H1 is separate.
+"At depth" means at least 50 cells for a target in a single dataset.
+
+### Challenge targets have at most three unstimulated contexts, and one of them is weak
+
+| groups at depth | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| challenge targets | 5 | 14 | 51 | 203 | 26 | 1 |
+
+Per group: HEK293T 276, HCT116 263, K562 258, iPSC 24, H1 13. RPE1, HepG2 and Jurkat have 0,
+because they are essential-gene libraries and the panel excludes common essentials. The production
+backbone (K562 + HCT116) has both at depth for 227 targets and either for 294. **Consequence:
+per-target transfer can never average over more than about three contexts for most of the panel,
+so context dependence has to be learned from non-challenge targets and then applied.**
+
+### Where paired cross-context supervision exists (unstimulated, at depth in both)
+
+| pair | shared targets | what differs |
+|---|---|---|
+| HCT116 × HEK293T (Orion) | 16,176 | line and knockdown efficiency (75.4% vs 51.5%); same study |
+| K562 × HEK293T / × HCT116 | 8,327 / 7,917 | line and study/platform (10x vs fixed-cell FiCS) |
+| K562 × Jurkat / × RPE1 / × HepG2 | 1,765 / 1,557 / 1,020 | mainly line (same lab and platform family) |
+| K562, RPE1, HepG2 and Jurkat, all four | 713 (1,631 in at least three) | mainly line |
+| iPSC pool × K562 / HCT116 / HEK293T | 989 / 987 / 1,029 | line, study and donor mixture |
+| H1 × K562 | 128 | line and study; H1 is development data |
+
+The Replogle/Nadig essential screens are the cleanest context-shift supervision: one lab and
+platform family across four lines (RPE1, HepG2 and Jurkat share one 2,393-target library). They
+include **Jurkat, the only source close to context A** (DepMap Spearman 0.750, versus at most 0.608
+for every other source line). Nadig's raw HepG2 (145,473 cells, median 45 cells per target) and
+Jurkat (262,956 cells, median 83) are on GEO GSE264667 (5.6 and 9.4 GB) and not local. The local
+`state_subsets` copies are normalized 68-target derivatives. Caveat: essential genes are the
+strong, conserved response regime, while the challenge panel is non-essential.
+
+### True replication is rare
+
+- **Feng targeted screen is the only replicated design.** 444 targets × 19 iPSC lines from 10
+  donors (9 with two clones), 3 guides, 8,241 explicit NonTarget cells, median 74 cells per
+  target×line. 404 targets reach depth in at least 10 lines; 311 in both clones of at least 5
+  donors. That measures a biological replicate ceiling: how much one knockdown varies between
+  sibling clones versus donors. Counts are on figshare (4.48 GB), not local. 5 challenge targets.
+- **Feng genome-wide screens are not per-line data.** Non-fitness: 4,959 targets, median 22 cells
+  pooled over about 11 lines. Fitness: 2,259 targets, median 41. No target reaches depth in any
+  single line, so use them pooled only. Their controls are almost entirely the authors' unassigned
+  cells (12 and 36 NonTarget cells). Donor kolf (kolf_2, kolf_3) is in all three Feng screens and at
+  depth for 426 targeted-screen targets, so a KOLF2.1J holdout would not be independent.
+- **Every Jiang 2025 cell is ligand-stimulated.** 1,628,476 cells, every sample named
+  line_pathway, no unstimulated arm. 218 regulators × 6 lines (A549, BXPC3, HAP1, HT29, K562, MCF7)
+  × 5 pathways, 3 guides, Rep1/Rep2. Regulators at depth in all six lines: IFNB 60/61, IFNG 54/59,
+  INS 42/44, TGFB1 49/52, TNFA 54/55; median 478–1,209 cells per regulator×line. Every line×pathway
+  has both replicates except TGFB1 BXPC3 (Rep2 only). Only 9 challenge regulators: ELK1, FOXO4,
+  IFNAR2, IFNGR2, MED15, MTF1, SMARCA5, STAT6, ZNF22. Condition/study-shift pairs at depth: K562
+  Replogle basal × Jiang K562 stimulated 182; Orion HCT116 × Jiang HT29 191.
+- **Replogle, Nadig, Orion and H1 have one guide pair per target.** Replication is only across GEM
+  batches (median 30–128 per target), with no replicate line.
+
+### DepMap similarity (descriptive; E07 showed similarity does not set useful source weights)
+
+| context | best DepMap match | closest source lines with perturbation data |
+|---|---|---|
+| A | JURKAT 0.750 | Jurkat 0.750, HAP1 0.608, HCT116 0.593, K562 0.592 |
+| B | HELA 0.660 | A549 0.573, HCT116 0.539 |
+| C | CAL27 0.685 | BXPC3 0.610, HCT116 0.590, A549 0.587 |
+
+These reproduce the 09-08 identities. RPE1 and HEK293T are not matched by name in DepMap.
+
+### Proposed next steps (not started; downloads need Bill's go-ahead)
+
+1. Fetch Nadig raw HepG2 and Jurkat (15 GB) and extract exact-parity signatures with the existing
+   pipeline, completing the four-line essential set.
+2. Fetch Feng targeted counts (4.48 GB) and compute per-line effects, to measure clone versus donor
+   versus cell-type variability of the same knockdown.
+3. Reserve Nadig HepG2 and Jurkat as the untouched unstimulated holdout: opened only for promotion
+   checks, then included when refitting the final model. They are platform-matched to K562/RPE1, so
+   they isolate context shift, and Jurkat doubles as the context-A proxy. Develop on Orion
+   HCT116×HEK293T, Replogle K562×RPE1 and Feng targeted clone pairs, with Jiang as a labelled
+   stimulated auxiliary. H1 and the RPE1 panels remain development data.
+4. Then build the paired source summaries (measurement error, basal and target expression, batch,
+   protocol and condition labels) for the context-conditioned residual model.
+
+### Tooling and data handling
+
+- `src/vcc26/signatures/rds.py` streams gzip XDR `.rds` files without R and reads past large
+  vectors. `scripts/jiang_metadata.py` extracted each Seurat meta.data in 60–136 s (0.6 GB peak on
+  TGFB). Synthetic round-trip tests: `tests/test_rds.py`.
+- `scripts/remote_h5ad_obs.py` reads h5ad obs through HTTP range requests (15 and 21 MB fetched for
+  the Nadig files), including the legacy `__categories` encoding.
+- `scripts/orion_census.py` counts Orion cells by target, guide and GEM batch from metadata columns
+  in under 2 minutes: HCT116 3.41M cells and 165,777 controls, HEK293T 4.53M and 218,838.
+- `scripts/download_feng.py` now skips already-verified files and also fetches the fitness and
+  targeted cell metadata (17 MB).
+- Jiang label quirks are handled explicitly: 62,827 BXPC3 cells labelled `BXCP3_*` (IFNG and TNFA
+  Rep1) and 10,128 IFNB BXPC3 cells labelled `unknown_unknown`.
+
+## 2026-09-11 — Board: exploratory Feng entry 0.1176 (rank 214) now displayed instead of 0.1233
+
+Entry `pPvXJvpe5LtdRrYTNrFH` scored below the published champion on every metric that is not zero:
+pds 0.5361→0.5282, nmae 0.0847→0.0681, reach 0.1448→0.1373, fid −0.0134→−0.0153,
+jac −0.0125→−0.0127, mse 0. The board shows a team's latest entry, so the displayed rank moved
+183→214; validation rank does not carry into the final. The entry changed two things at once: the
+Feng source and the GPU generator, which alone scores about 0.004 lower on H1. So Feng cannot be
+blamed alone. Still, H1 predicted a gain for exactly this change and the broad RPE1 panel predicted
+the loss. **This is the first time the H1 ordering has missed on the board; do not select on H1
+alone.** A CPU-generator Feng entry would isolate the cause if a slot is spent on it.
+
 ## 2026-09-10 late evening — Authorized exploratory submission
 
 Bill explicitly instructed submission before 23:30 Toronto and then asked to continue
