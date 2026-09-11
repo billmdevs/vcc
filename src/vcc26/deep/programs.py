@@ -45,7 +45,9 @@ def dense_screen(corpus,work):
 
 
 def fit(corpora,work,rank=128,clip=3.0,seed=19):
-    """Source-only PCA in shared LFC coordinates; each screen has equal total weight.
+    """Source-only PCA in shared LFC coordinates, pooling all source target rows.
+
+    Each target row has equal weight, so larger screens contribute more rows.
 
     Shrinking projections is an explicit candidate, evaluated against raw transfer.
     There is no use of p-values or validation labels to choose the programs.

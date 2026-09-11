@@ -1,5 +1,7 @@
 # VCC 2026: campaign for first place
 
+> September 10 update: use [the executed campaign report](../experiments/SEQUENCE_2026-09-10.md) for current status. The mean-response comparator now explicitly emits identical cells (`--emit tile`); older local scaled scores are superseded by the anchor audit. Published overall is 0.123278; the 0.2762 leader is Bill's latest supplied snapshot. HEK extraction and Feng non-fitness ingestion are complete. Several source-only learned transfer models have now been tested without improvement. The report records independent-context limitations and the next promotion sequence.
+
 Research, workspace audit, and Claude handoff reconciliation: September 8, 2026. This revised execution plan incorporates the existing campaign, current official rules, live submission results, and both follow-up summaries supplied by Bill. It supersedes the strategic assumptions in the September 4 plan while preserving completed work and experiment history.
 
 ## 1. Objective, resources, and current position

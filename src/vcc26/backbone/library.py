@@ -6,7 +6,8 @@ import polars as pl
 
 CONTEXTS = {"replogle_k562_gwps": "K562", "replogle_k562_essential": "K562",
             "replogle_rpe1": "RPE1", "vcc2025_h1": "H1", "xatlas_hct116": "HCT116",
-            "xatlas_hek293t": "HEK293T", "feng_nonfitness": "Feng_iPSC"}
+            "xatlas_hek293t": "HEK293T", "feng_nonfitness": "Feng_iPSC",
+            "xatlas_hct116_global": "HCT116", "xatlas_hct116_matched": "HCT116"}
 
 
 def assert_held_out(corpora, context):

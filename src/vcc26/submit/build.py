@@ -22,6 +22,7 @@ from vcc26.engine.generate import generate_cells
 from vcc26.provenance import stable_seed, digest, file_identity, atomic_json, complete, cache_valid
 from vcc26.backbone.library import TransferLibrary
 from vcc26.engine.calibrated import CalibratedGenerator
+from vcc26.engine.gpu import GPUGenerator
 
 CHALLENGE = Path.home() / "vcc-data" / "challenge2026"
 
@@ -70,10 +71,10 @@ def build_context(
     rs = np.asarray(ctrl_csr.sum(axis=1, dtype=np.int64)).ravel()
     ctrl_cpm = np.asarray(ctrl_csr.multiply(1e6 / rs[:, None]).mean(axis=0)).ravel()
 
-    if generator not in {"bootstrap", "calibrated"}:
+    if generator not in {"bootstrap", "calibrated", "gpu"}:
         raise ValueError(generator)
     library = library or TransferLibrary(corpora, targets, Path.home()/"vcc-data/signatures")
-    engine = CalibratedGenerator(ctrl_csr) if generator == "calibrated" else None
+    engine = CalibratedGenerator(ctrl_csr) if generator == "calibrated" else GPUGenerator(ctrl_csr) if generator == "gpu" else None
     mats, obs_t = [], []
     covered = 0
     for k, tgt in enumerate(targets):
@@ -145,7 +146,7 @@ def build_submission(
                 "axis": file_identity(CHALLENGE/"gene_names.csv"), "panel": file_identity(CHALLENGE/"pert_counts.csv"),
                 "implementation": {str(p): file_identity(p)["sha256"] for p in [Path(__file__),
                   Path(__file__).parents[1]/"backbone/library.py", Path(__file__).parents[1]/"engine/generate.py",
-                  Path(__file__).parents[1]/"engine/calibrated.py", Path(__file__).parents[1]/"provenance.py"]}}
+                  Path(__file__).parents[1]/"engine/calibrated.py", Path(__file__).parents[1]/"engine/gpu.py", Path(__file__).parents[1]/"provenance.py"]}}
     parts_root = out_path.parent/("parts-"+digest(identity)[:16])
     parts_root.mkdir(exist_ok=True)
     marker = out_path.with_suffix(".complete.json")
@@ -201,7 +202,7 @@ if __name__ == "__main__":
     p.add_argument("--max-genes", type=int, default=3000)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--full-effects", action="store_true")
-    p.add_argument("--generator", choices=["bootstrap", "calibrated"], default="bootstrap")
+    p.add_argument("--generator", choices=["bootstrap", "calibrated", "gpu"], default="bootstrap")
     p.add_argument("--top-k", type=int, default=0)
     p.add_argument("--tail-damp", type=float, default=1.0)
     p.add_argument("--target-half-sat", type=float, default=0.0)

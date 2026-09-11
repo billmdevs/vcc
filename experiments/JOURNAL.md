@@ -1,5 +1,55 @@
 # VCC 2026 experiment journal
 
+## 2026-09-10 late evening — Authorized exploratory submission
+
+Bill explicitly instructed submission before 23:30 Toronto and then asked to continue
+after another usage interruption. Selected **GWPS + HCT116 + Feng, shrink0.9, seed0**,
+using the already locally tested GPU generator to meet the short preparation window.
+H1 candidate GPU score is 0.096456 versus published-configuration CPU 0.086997;
+independent broad RPE1 is worse. This is an authorized exploratory entry, not a
+previously passed generalization gate. It changes source and generation backend, so
+the board delta will not isolate Feng alone.
+
+Full artifact built: 360,000 cells × 18,533 genes, 2,064,691,126 stored entries.
+Build completed around 23:24, but the usage interruption delayed prep/upload orchestration
+until 23:34. **The 23:30 deadline was missed.** Official prep passed. Upload completed at **23:40:44 Toronto**, with matching checksum
+and a server scoring job created. Entry: **pPvXJvpe5LtdRrYTNrFH**. Status and immutable input manifests are under
+`~/vcc-data/submissions/20260911_feng_exploratory/`.
+
+## 2026-09-10 — Codex audit: local comparator corrected; previous MSE ceiling withdrawn
+
+Read [the new campaign report](SEQUENCE_2026-09-10.md) before using historical numbers below.
+
+**Round complete: no new submission.** Feng's H1 gain survives three GPU seeds and
+the production CPU generator (0.086997→0.099115), but broad RPE1 regresses
+0.098104→0.087098. Do not add it globally. Batch-matched Orion references were
+extracted from 476 targets and 165,777 controls; they are effectively neutral in
+the tested H1/RPE1 comparisons. Two HCT116 fixtures fail official reference
+validity checks; do not force them through scoring. The broad RPE1 fixture
+`RPE1-dc546cf9f0f9a413` is valid, with its 100-cell real-depth limitation recorded.
+Resume state: `~/vcc-data/campaign/20260910/sequence_state.json`.
+The generic scorer helper had used dispersed baseline cells; the published comparator
+uses identical mean-response cells. Explicit `--emit tile` is now the default, with a
+separate content-identified bundle namespace. Rescoring the same CPU H1 champion changes
+local overall **0.249735 → 0.086997**. The actual board score remains **0.123278**.
+
+Earlier squared-median-cosine reasoning did **not** establish a bound on the official
+noise-corrected MSE ratio, nor a universal 0.100 cosine threshold. The diagnostic now
+separates pooled uncorrected geometry from official numerator/denominator calculations.
+Latest entry raw MSE is **6.333145**; 4.274 referred to an earlier entry.
+
+New source-only PCA, paired-screen ridge, nonlinear calibration and pooled-expression
+PCA were trained and independently tested on H1. None improved the controlled GPU
+reference. A new Feng non-fitness iPSC reference improves corrected GPU H1
+**0.081482 → 0.096456**, but independent confirmation is required. HEK's fidelity
+scale is unstable (span .004212, replicate-split SD .050348); use raw metrics and
+quiet-target behavior, not its extreme scaled overall, for diagnosis.
+
+An oracle known-answer diagnostic recovers MSE1.0; it is explicitly excluded from
+model selection and submission. Full methods, immutable artifact paths, negative
+results and the continuing sequence are in the report. Historical entries follow
+unchanged for provenance; their claims are superseded where corrected here.
+
 ## 2026-09-10 — BOARD 0.1233, rank 183/841. Local ordering now 4-for-4.
 
 Submitted (single slot): calibrated generator, gwps+hct116, shrink **0.9**.
@@ -536,3 +586,8 @@ Depth-matched fixture (h1_fix400: 400 cells/pert, 18,400 ctrl, ~20k UMI — chal
   target genes (trans-effects only); fid narrowest span (leverage); jac 2.8× headroom;
   mse ρ-trap forbids reusing identical cells across perts; all DE metrics key on predicting the
   reference significant set + directions.
+
+## Official result for authorized exploratory entry pPvXJvpe5LtdRrYTNrFH
+
+Status: **published**. Overall: **0.11762999159597935**. Rank: **214**.
+Full result: `~/vcc-data/submissions/20260911_feng_exploratory/official_result.json`.

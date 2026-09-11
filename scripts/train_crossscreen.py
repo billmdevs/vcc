@@ -8,9 +8,10 @@ from pathlib import Path
 import numpy as np
 import torch
 from vcc26.provenance import atomic_json,complete,digest,file_identity,stable_seed
+from vcc26.deep.sources import select_dense_screen
 
 work=Path.home()/'vcc-data/campaign/20260910'
-roots={c:next((work/'matrices').glob(c+'-*')) for c in ['replogle_k562_gwps','xatlas_hct116']}
+roots={c:select_dense_screen(c,work) for c in ['replogle_k562_gwps','xatlas_hct116']}
 identity={'sources':{c:file_identity(r/'complete.json') for c,r in roots.items()},'code':file_identity(__file__),'rank':256,'seed':29}
 root=work/'crossscreen'/digest(identity)[:20];root.mkdir(parents=True,exist_ok=True)
 axes={c:np.load(r/'axes.npz') for c,r in roots.items()}

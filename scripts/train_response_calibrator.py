@@ -4,8 +4,9 @@ import json,time
 import lightgbm as lgb
 import numpy as np
 from vcc26.provenance import atomic_json,complete,digest,file_identity,stable_seed
+from vcc26.deep.sources import select_dense_screen
 work=Path.home()/'vcc-data/campaign/20260910';corpora=['replogle_k562_gwps','xatlas_hct116']
-roots=[next((work/'matrices').glob(c+'-*')) for c in corpora];axes=[np.load(r/'axes.npz') for r in roots]
+roots=[select_dense_screen(c,work) for c in corpora];axes=[np.load(r/'axes.npz') for r in roots]
 targets=np.intersect1d(axes[0]['targets'],axes[1]['targets']);genes=np.intersect1d(axes[0]['genes'],axes[1]['genes'])
 x=[]
 for r,a in zip(roots,axes):
