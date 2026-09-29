@@ -1,4 +1,1556 @@
-## 2026-09-11 — Codex continuation: 0.139611 published; second entry queued
+## 2026-09-13 — The State verdict was measured on demo files; rebuilding it on Orion
+
+**The 09-12 "State loses 16x" result is void.** Its training pool was
+`~/vcc-data/raw/state_subsets/`, Arc's tutorial-sized files: `k562_gwps.h5` holds **184**
+distinct `target_gene` values despite being 8 GB, and jurkat/rpe1/hepg2 hold **69** each,
+k562 **54**. Zero of the 300 challenge targets appear in any of them. A 239M-parameter model
+was asked to generalise to unseen perturbations *and* an unseen cell type from 184 examples.
+That measures the subsets, not the method, and I generalised from it anyway.
+
+**X-Atlas/Orion was on the same disk the whole time**, unconverted: 118 GB, 332 parquet
+shards, **7,943,468 cells** (HCT116 3,409,169 / 109 files; HEK293T 4,534,299 / 223 files),
+genome-wide over 18,903 protein-coding genes, median ~16,000 UMIs/cell, >=140 cells per
+perturbation, two cell lines so a `[zeroshot]` cell-type holdout is possible *within* it.
+
+| | 09-12 run | Orion |
+|---|---|---|
+| perturbations | 184 | **~18,300** |
+| challenge-panel coverage | **0/300** | **300/300** HCT116, 298/300 HEK293T |
+| gene axis vs scored 18,533 | 18,080 | 18,106 (**97.7%**) |
+| cells | ~2M | 7.94M |
+
+With the challenge targets present in training the task stops being "unseen perturbation AND
+unseen context" and becomes **unseen context only** -- the regime where sibling-screen
+transfer measured 0.764 against the ~0.216 that 0.2927 needs.
+
+Other local corpora were checked and rejected: **Replogle GWPS** has 1.99M cells and 272/300
+perturbation coverage but `layers: []`, `raw: none`, `n_vars = 8,248` overlapping the scored
+axis at only **41.4%** -- a model trained there could never predict 59% of the scored genes.
+**T-cell Marson (58 GB)** has the best panel coverage (283-286/300) on challenge chemistry but
+both files are `pseudobulk_merged` and `DE_stats`: no cells. **Nadig Jurkat** is context A's
+exact line but 0/300 overlap. Orion is the only corpus with cells, genome-wide genes, two cell
+lines, and challenge coverage.
+
+### The pre-registered bar
+
+Fixed before any State output exists: **HCT116 -> held-out HEK293T, noise-corrected cosine
+0.0806** on the 260 challenge-panel targets clearing >=50 cells in both. Best of four transfer
+variants on this pair (plain mean of five 0.0740, inverse-variance pooling 0.0570, per-target
+reliability selection 0.0439). `scripts/eval_state_orion.py` **recomputes** it on whatever
+targets survive the >=5-cell filter against State's own output, because the remembered 0.0870
+was measured on a 214-target set and a bar measured on different targets is not a bar.
+
+Clearing 0.0806 proves State beats *transfer*. It does not prove it reaches 0.216. Different
+bars; do not blur them.
+
+### Two converter defects, both mine, both caught before they cost a run
+
+* **Memory.** The first `scripts/orion_to_cellload.py` called `.to_list()` on the sparse list
+  columns, boxing every count as a Python int (28 bytes against 4) for the whole split. Two
+  concurrent splits reached **43.6 GB RSS in 140 seconds** on a 62 GB box and would have been
+  OOM-killed. Rewritten to stay in Arrow/numpy -- explode once per shard, vectorised token
+  lookup, per-shard COO -> CSR, `sum_duplicates()` to collapse duplicate symbols -- peak
+  **7.96 GB** on 3 shards. Run splits **serially**, never concurrently.
+* **Normalisation.** The converter wrote raw integer counts into a loader whose `is_log1p`
+  defaults to **True**, which would have applied `log1p` on top of raw counts. Arc's working
+  files sit at expm1 row sums 13,321-13,989. Fixed to `normalize_total` to **14,000** then
+  `log1p`. Their residual CV of ~0.06 is *not* reproducible here (normalise-then-subset gives
+  CV 0.049, mean 10,664) and **does not matter**: `_maybe_downsample_counts` returns `counts`
+  unchanged unless `downsample` is set, so cell-load passes X through untouched. Verified by
+  distribution rather than by max -- mine median 0.843 / p99 3.067 against Arc 1.236 / 3.432,
+  slightly below across every quantile, with row sums exactly 14,000. An earlier "STILL HOT"
+  alarm compared max values across different datasets and was my bad test: Orion HCT116 simply
+  has a more dominant top transcript (15.5% of library) than Replogle Jurkat (5%).
+
+Also fixed: `embed_key=X_hvg` was a guess and failed with `KeyError: obsm key 'X_hvg' not
+found`; the 09-12 run that trained successfully used `embed_key: null`, `output_space: all`.
+And the run reported `0 val`, so a `[fewshot."orion.hct116"]` slice of **400 non-challenge
+perturbations** now provides a real loss curve -- `_split_fewshot_celltype` builds
+`train_mask = ~(val_mask | test_mask)`, so only val needs naming and all 300 challenge targets
+stay in training.
+
+## 2026-09-14 — What the 2025 winners actually did (should have read this on day one)
+
+Finally read the VCC 2025 wrap-up instead of inferring the field's approach from our own
+results. Four prize-winning methods, and three of them bear directly on what we ship.
+
+**3rd place, Team Outlier / TransPert ($25k), is essentially our pipeline.** "Statistical
+framework using only summary-level data (pseudo-bulk perturbation profiles and Wilcoxon test
+results)... combined gene-level perturbation summaries from multiple reference cell lines...
+similarity-aware aggregation... **global linear scaling optimized for PDS** performance via
+cross-validation." Public Perturb-seq only, no internal data. So transfer-from-public-screens
+is a *podium* method, not a dead end -- and the one parameter they tuned by cross-validation is
+the one we tuned against **mse**, a member that scores 0 for us at any scale.
+
+**1st place, BM_xTVC (xTrimoSCPerturb):** explicitly found "purely AI-based approaches did not
+consistently outperform statistical baselines", and fixed it by adding **training-set DEG
+frequency and mean expression level as explicit features**. Fused loss = PDS + DES +
+small-weight MAE, trained on **pseudo-bulk**.
+
+**2nd place, XLearning Lab:** aggregated control expression + ESM-2 embeddings + UMI indicators,
+"explicitly metric-driven", shifted from single-cell to **pseudo-bulk**, and used **residual
+learning to predict deltas rather than absolute values**.
+
+**Generalist prize, Altos Labs (go-with-the-flow):** flow matching over response
+*distributions* rather than means, ~7M cells pretrained then fine-tuned on the target line.
+Note our Orion corpus is 7.94M cells -- the same order -- so raw data scale was never our
+differentiator.
+
+**The cross-cutting pattern the wrap-up states outright:** hybrid statistical+neural beat pure
+end-to-end, and winners designed around metric properties, "particularly PDS's scale-sensitivity
+and geometric behaviour". Our own `docs/scoring_notes.md` calls pds "scale-free (shrinkage
+safe)", and I measured it flat across a 3.3x alpha sweep *with the emitter* -- worth re-testing,
+because a podium team tuned exactly this by cross-validation.
+
+Corrected raw values for our live entry `fUXl3jXGL1TsQUABdsnz` from `vcc --json status`:
+pds_cosine **0.7922**, mse **5.2204**, nmae **0.9317**, fid **0.5111**, reach **0.2542**,
+jac **0.03034**. Rank is now **93** (was 85; others have submitted).
+
+### Matching the real library-size distribution costs -0.254 nmae. Constant depth is a FEATURE.
+
+`chill` (3rd, 0.2393, the only top team publishing a method) describes "bounded joint integer
+population refinement -- each cell and gene total is preserved, cell-mean LFC drift bounded by
+0.01". Our emitter preserves **gene** totals exactly (`round_columns`) but puts every cell on a
+constant depth. Measured on context A that is badly wrong-looking: real controls have
+library-size **CV 0.459** (p5 6,846 -> p95 38,877) against **CV 0.030** for what we emit --
+15x too uniform, for every submission this campaign.
+
+Added `Emitter.match_depth`: each emitted cell inherits the library size of the control cell it
+was drawn from. Verified before testing -- default path **byte-identical**, gene totals still
+exact, 12/12 emitter tests pass, and with the flag on the emitted CV is **0.462** against the
+real 0.459 (max cell 53,489 vs real max 52,420, inside the 1e6 guard). The mechanism works.
+
+**It scores far worse.**
+
+| arm | overall | pds | mse | nmae | fid | reach | jac |
+|---|---|---|---|---|---|---|---|
+| base | **+0.1118** | +0.7889 | 0 | **-0.0502** | -0.1183 | +0.0540 | -0.0036 |
+| matchdepth | +0.0691 | +0.7892 | 0 | **-0.3038** | -0.1207 | +0.0477 | +0.0024 |
+
+pds flat as predicted (0.7889 -> 0.7892); jac improves trivially (+0.006); **nmae collapses by
+-0.254** and takes overall down 0.1118 -> 0.0691.
+
+**Why, and it is in our own docstring:** "put them on a common depth. Per-cell CPM is unchanged
+by that rescale, so every gene still ranks exactly as a control." Constant depth is
+**deliberate variance reduction**. Variable library sizes add sampling noise to per-cell
+normalised values, so our Wilcoxon-derived lfc gets noisier -- and nmae scores
+`|our lfc - reference lfc|` where the reference's lfc is estimated from 18,400 control cells
+and is far better determined. Matching their depth distribution does not align our noise with
+theirs; it only adds error to ours.
+
+The diagnostic was real, the inference was backwards. `chill`'s qualifier **"cell-mean LFC
+drift bounded by 0.01"** is the load-bearing part: they match totals *while constraining LFC
+drift*, a joint optimisation, not the naive depth inheritance built here. Not pursuing the
+sophisticated variant on a hunch after the naive one cost -0.254.
+
+`match_depth` is left in place, defaulting **off**, as a documented refuted option.
+
+### THE LEADERBOARD IS READABLE — and it refutes my mse conclusion
+
+`GET /api/leaderboard` with the CLI token returns **939 scored entries with full per-member
+breakdowns**. The web leaderboard is a JS SPA that WebFetch cannot render, which is why this
+went unread for the whole campaign. It should have been the first thing I looked at.
+
+| # | team | overall | pds | mse | nmae | fid | reach | jac |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Illumina AI | 0.2812 | 0.8295 | **0.1990** | 0.2613 | 0.0268 | 0.3448 | 0.0258 |
+| 2 | cqawesome | 0.2629 | 0.8239 | **0.3591** | 0.1816 | -0.0402 | 0.2384 | 0.0146 |
+| 3 | chill | 0.2393 | 0.7189 | **0.1503** | 0.2778 | 0.0458 | 0.2327 | 0.0101 |
+| 5 | Aginglab.com | 0.2335 | 0.7545 | 0.2176 | 0.1662 | 0.0220 | 0.2470 | -0.0066 |
+| — | **ours** | **0.1587** | 0.6465 | **0.0000** | 0.1121 | -0.0042 | 0.1979 | -0.0000 |
+
+**`mse` scores for everyone except us.** I concluded twice today that mse "cannot beat a zero
+prediction at any scale" -- measured on the *uncorrected* ratio
+`||aP - T||^2 / ||T||^2`, which floors at 1.0. The official member is **jackknife
+noise-corrected**: `N_p = (||bhat-b||^2 - rho*min(Chat,C) - C)/G_p` subtracts the truth's own
+sampling variance. When our noise is below the truth's, the ratio approaches `1 - c^2`, which
+goes below 1. The field proves it empirically. **Withdrawn: "mse is structurally 0."**
+
+Leader mse 0.199 back-solves to raw `0.989 - 0.199*0.953 = 0.799`, i.e. profile cosine
+`sqrt(1-0.799) ~ 0.45`. Ours is raw **5.2204** -- five times *worse than predicting nothing* --
+against a LOCO cosine of ~0.08-0.14 which should give ~0.99. So our profile is not merely
+weak, it is mis-scaled by roughly the 30x that the measured optimal alpha (0.030) implies.
+
+**fid and jac are near zero for the entire field** (leader 0.0268 / 0.0258; #2 is *negative*
+on fid at -0.0402 and still ranks 2nd). So chance-level direction accuracy is universal, not
+our specific failure, and the four-months-of-work DE levers were always bounded. The real
+differentiators are **pds, mse, nmae, reach**.
+
+### Profile sparsification: +0.08 pds on effect vectors, -0.22 pds through emission
+
+Best-looking lever of the day, and it survived every confound check that killed the earlier
+ones -- then died on the only test that counts.
+
+**Held out, on effect vectors**, zeroing all but the top-k entries of the predicted profile
+raised pds sharply and **replicated cross-platform**, with an interior optimum (not a monotone
+rise, which is what the circular z-score result showed):
+
+| held out <- source | all | 300 | 100 | 50 | 30 |
+|---|---|---|---|---|---|
+| hek293t <- hct116 | 0.6425 | 0.6933 | 0.7262 | 0.7413 | 0.7575 |
+| k562_gwps <- hct116 | 0.7229 | 0.7890 | 0.8130 | **0.8245** | 0.8180 |
+| hek293t <- k562_gwps | 0.7288 | 0.7653 | **0.7856** | 0.7836 | 0.7704 |
+
+**Decoupling verified first** (this part is sound and reusable): `bulk_tilt` acts on
+`sign(calls)` *after* `match_mean` sets the profile from `q = proportions * 2**lfc`, so a gene
+with `lfc = 0` can still be tilted into significance -- measured **148 of 150**. Profile and
+call set are genuinely independent channels, so the profile can be sparse while the call budget
+stays at 12,000. Added a `topk` arm key to `emission_probe.py` to test exactly that.
+
+**Through emission, on the H1 fixture at pool:scoring, it inverts:**
+
+| arm | overall | pds | nmae | fid | reach | jac |
+|---|---|---|---|---|---|---|
+| base12000 (live) | **+0.1118** | **+0.7889** | -0.0502 | -0.1183 | +0.0540 | -0.0036 |
+| topk300 | +0.0815 | 0.6737 | -0.0418 | -0.1450 | +0.0288 | -0.0269 |
+| topk100 | +0.0651 | 0.5731 | -0.0303 | -0.1472 | +0.0225 | -0.0277 |
+| topk50 | +0.0602 | 0.5369 | -0.0227 | -0.1463 | +0.0211 | -0.0279 |
+
+pds **falls** 0.7889 -> 0.5731, monotonically worse with more sparsification, and every arm
+loses to the shipped configuration.
+
+**The lesson, which generalises past this experiment:** the scorer reads pds from *emitted
+cells*, and emission quantises to integer counts (`round_columns`). Pinning 18,433 of 18,533
+genes at the control level leaves the real signal in 100 genes swamped by rounding noise across
+the rest. On raw effect vectors there is no quantisation, so the sparse vector looked cleaner.
+**Effect-vector space and emitted-cell space are different spaces, and only the second one
+scores.** Any future lever measured on effects must be re-measured through the emitter before
+it is believed.
+
+Useful by-product: `base12000` is confirmed the best of four variants, so the live entry's
+configuration is locally optimal.
+
+### pds transformations: consistent, replicated, and far too small to matter
+
+pds is our best member (raw 0.7922, scaled 0.6465, r = 0.952) and, unlike everything else
+tested today, it does not depend on predicting *which* genes are significant -- it is pure
+trans-effect discrimination with all 300 panel target genes excluded from the vectors. Tested
+whether removing the shared "generic response" component sharpens ranking, on three held-out
+contexts:
+
+| transform | hek293t | tcell_stim48hr | k562_gwps |
+|---|---|---|---|
+| raw | 0.6425 | 0.6446 | 0.7229 |
+| **panel-mean centred (pred only)** | **+0.0050** | **+0.0023** | **+0.0020** |
+| centred both sides | +0.0070 | +0.0025 | +0.0058 |
+| centred + per-gene z-scored | +0.0067 | -0.0023 | +0.0010 |
+| rank-transformed | **-0.0203** | **-0.0213** | **-0.0552** |
+
+Only prediction-side centring is available to us (we do not control the truth vectors), and it
+is worth about **+0.003 pds raw**, replicated in all three contexts. Through
+`(raw - 0.5)/0.452` that is scaled 0.6465 -> ~0.6531, i.e. **+0.0011 overall** -- half the error
+bar of my last forecast, indistinguishable from noise on a single submission. Rank-transforming
+is clearly harmful and per-gene z-scoring is inconsistent.
+
+Refines the earlier journal note that per-target centring "moves no metric": it moves pds by
++0.003, which rounds to nothing. **Sixth idea measured in this family today; every
+transformation of the estimates we already hold lands between -0.05 and +0.007.**
+
+### z-score ordering: looked like the breakthrough, was truth-proxy circularity
+
+Ranking genes by `|effect|/sqrt(variance)` instead of `|effect|` appeared to transform sign
+purity: **0.9031 @10%** against `|lfc|`'s 0.5181, with a reach-proxy of 0.3370 vs 0.0009, and it
+replicated on a second hold-out. First signal all session to move a member by a large factor.
+It was an artefact, and two checks found it.
+
+**Circularity.** My truth set was `R = {z_h > thr}`, and `z_h` is built from variance. Redefine
+truth by effect size alone -- no variance anywhere -- and it collapses:
+
+| truth rule | median \|R\| | `\|lfc\|` | `\|z\|` | `1/var` |
+|---|---|---|---|---|
+| z_h > 4 | 5107 | 0.5239 | 0.8701 | 0.7666 |
+| z_h > 8 | 3430 | 0.5181 | **0.9031** | 0.7663 |
+| z_h > 16 | 2182 | 0.5143 | **0.9221** | 0.7284 |
+| **\|effect\| > 0.05** | 4824 | **0.5361** | 0.5170 | 0.4967 |
+| **\|effect\| > 0.15** | 191 | **0.6431** | 0.5580 | 0.5136 |
+
+`corr(source variance, target variance) = +0.833`. So a z-truth selects low-noise genes and a
+z-ranker ranks low-noise genes: both pick the same set, and quiet genes have consistent signs.
+Under a variance-free truth, **`|lfc|` beats `|z|`**.
+
+**Cross-platform.** `|z|` only wins with an Orion source: tcell<-k562 **0.5154**, k562<-tcell
+**0.5150**, hek293t<-k562 **0.5169** -- chance everywhere. The apparent 0.9020 on
+tcell<-orion is the same z-truth circularity.
+
+The tell-tale I should have caught first: `1/variance` alone -- carrying **no effect information
+at all** -- scored 0.4498 reach-proxy, beating `|z|`. A ranker with no signal cannot beat one
+with signal unless the evaluation is measuring something other than signal.
+
+**Refuted.** Fifth prior tested for the same job (`|lfc|`, DEG frequency, control stability,
+context expression, z-score); the non-circular result stands unchanged: sign signal exists only
+at the very top of our ordering (~0.64 at |effect|>0.15) and is chance at full coverage (0.511),
+while `fid`'s coverage penalty makes under-calling catastrophic. That is the wall, now measured
+five ways.
+
+### Context-local priors: a wash, not a win
+
+The challenge hands us 18,400 control cells per context, so a prior built from the *target
+context's own controls* needs no platform transfer -- unlike every prior tested above. Tested
+log expression and control split-half stability as significance rankers:
+
+| held out | `\|lfc\|` (needs transfer) | context log-expression | control stability |
+|---|---|---|---|
+| orion_hek293t | **0.0544** | 0.0506 | 0.0391 |
+| replogle_k562_gwps | 0.0264 | **0.0495** | 0.0022 |
+| tcell_stim48hr | **0.0553** | 0.0447 | 0.0490 |
+
+Expression wins decisively in exactly one of three (K562, 1.9x) and loses the other two; the
+product of the two signals is worse than either everywhere. The one real observation: expression
+is **stable across platforms** (0.045-0.051) while `|lfc|` swings 0.026-0.055 depending on
+whether source and target share a chemistry. More reliable, not better. A wash does not justify
+rebuilding call selection.
+
+**Four priors now tested for the same job** -- `|lfc|`, DEG frequency, control stability,
+context expression -- all landing in 0.03-0.05. The convergence is itself the result:
+**membership prediction is the binding constraint, and no reweighting of existing signals moves
+it.**
+
+### Both 2025 podium levers tested against our pipeline; both closed
+
+**"Global linear scaling optimized for PDS" (3rd place) does not apply to the effect vector.**
+Measured on held-out HEK293T: pds is **0.6453 at every alpha from 0.1 to 5.0**, identical to
+four decimals, because a global scalar cancels in the cosine normalisation and cannot reorder
+anything. `docs/scoring_notes.md` was right to call pds scale-free. Their scaling must have
+acted through the **generator** -- how effects become counts -- which is the lever our emitter
+already occupies. Loose end closed, no action.
+
+**"DEG frequency as an explicit feature" (1st place) is a platform artefact for us.** First look
+was spectacular: ranking genes by how often they are DE across source targets beat ranking by
+`|predicted lfc|` at every truth-set size, and the margin *widened* as the set tightened
+(0.2025 -> 0.3499 at z>2; 0.0380 -> 0.2168 at z>12). That ruled out the dilution confound. But
+the prior was Orion-derived and the truth was Orion, so I tested the platform jump:
+
+| held out | `\|lfc\|` | best prior | verdict |
+|---|---|---|---|
+| replogle_k562_gwps | **0.0265** | 0.0011 | priors **25x worse** |
+| tcell_stim48hr | 0.0551 | 0.1672 | priors win |
+
+And the correlations name the mechanism. In `replogle_k562_gwps` the "DEG frequency" prior is
+corr **+0.995** with per-gene **detection rate** and **+0.963** with expression -- it is a
+detection map, not a promiscuity map. Across platforms the priors **anticorrelate** (-0.28 to
+-0.32) while the same screens' **expression profiles correlate +0.72 to +0.88**. Real biology
+would agree across platforms the way expression does; these disagree in the opposite direction.
+
+So the 1st-place feature works *within* one consistent platform. Contexts A/B/C are 10x Flex and
+our best-covering sources are not, so it does not transfer. **Refuted.**
+
+Worth keeping from the wrap-up regardless: 3rd place ($25k) used summary-level transfer from
+public Perturb-seq -- essentially our pipeline -- so this family is a **podium method**, and the
+gap to the leaders is in effect-estimate quality, not in the approach being wrong.
+
+### VERDICT: 4x the training made it WORSE. Orion/State closed on measured evidence.
+
+Ran the one-hot config (the fastest measured, 6.0 steps/min) to step 4,000, preserved
+`ckpt_safe/onehot_best_step4000.ckpt`, predicted, and scored.
+
+| | noise-corrected cosine |
+|---|---|
+| State step 1,000 | 0.0156 |
+| **State step 4,000** | **-0.0038** |
+| transfer bar (recomputed on the scored targets) | **0.0806** |
+| ceiling (12-cell subsample vs full atlas) | 0.4286 |
+
+**Validation loss fell monotonically over exactly this interval** -- 2.8190 -> 2.6644 ->
+2.6347 -> 2.6033 -- while the metric we are scored on went from 0.0156 to *below zero*. That
+is the pre-registered "keep the money" case, named before the run: the model is fitting the
+training corpus, not the cross-context transfer problem. More steps are not the fix; more steps
+were actively counterproductive on the only axis that counts.
+
+**Withdrew the cloud GPU request after it had been approved.** The hardware case was real and
+correctly measured -- 34 GB base + 4 GB/worker, 32 workers -> 185 GB, ~8x throughput, 12,000
+steps in 3-4 h instead of 33 -- but throughput only matters if training helps, and it does not.
+Renting hardware would have bought a worse number, faster. Better to retract a request made an
+hour earlier than to let it be funded on an argument the next measurement refuted.
+
+Also learned: `ckpt_every_n_steps=1000` does **not** emit per-step checkpoints; only
+`best.ckpt` and `last.ckpt` exist, so the planned 4-point trajectory was only ever a 2-point
+one. Check what a checkpoint callback actually writes before planning an experiment around it.
+
+### Result: step-1000 checkpoint scores 0.0156 against a 0.0806 bar and a 0.4286 ceiling
+
+Stopped the run at step 1,449 (user decision, with the numbers in front of them) and evaluated
+the preserved step-1000 checkpoint.
+
+| | noise-corrected cosine |
+|---|---|
+| **State, step 1,000** | **0.0156** |
+| transfer bar, recomputed on these 260 targets | **0.0806** |
+| positive control -- real subsample cells | **0.4286** |
+
+**The control needs explaining, and the explanation changes the reading.** The Jurkat control
+returned 1.5179 because the "prediction" was the same cells the split-half truth was built
+from, so it shared noise with both halves. Here it returns only 0.4286 -- because truth is
+`Screen.load('orion_hek293t')`, the pseudobulk atlas over the **full 4.53M-cell** split, while
+`adata_real` is my **12-cells-per-target subsample**: 3,592 cells against the atlas's 66,289 for
+the panel targets, an **18.5x ratio**, 5.3% of the split. So 0.4286 is not self-consistency, it
+is *subsample-vs-full-atlas agreement* -- the **achievable ceiling** for anything trained on
+this corpus. Transfer's 0.0806 is computed from atlas halves and is unaffected, so the
+head-to-head comparison stands.
+
+State reached **3.6% of its own ceiling**. To match transfer it needs 5x; to reach the ~0.216
+that 0.2927 requires, ~14x.
+
+**The model has NOT collapsed to the basal state**, which is the failure I expected and did not
+find. Pairwise cosine *between different targets* is **0.5504** (median), not ~1.0, with
+per-target effect norms in a tight 44-63 band. It emits genuinely perturbation-specific
+profiles that simply do not align with the truth yet. That is a different condition from
+"learned nothing", and it means more steps are not obviously the fix.
+
+Held to the pre-commitment: a step-1000 floor is **not** a refutation of State-on-Orion. But it
+is also not encouraging, and 8% of a schedule is too little to extrapolate a trajectory from.
+
+### The real fix was a config key, not hardware: ESM2 features instead of one-hot
+
+`config.yaml` had `perturbation_features_file: None`, so the model conditioned on a **dense
+18,320-dim one-hot** for perturbation identity. That one default caused everything: it is why
+`pert_onehot_map.pt` is 1.34 GB, why 12 workers were OOM-killed, why 2-4 workers starved the
+GPU to a 12% duty cycle, and why a 3-4 h job became 30 h. It also means the model can only
+memorise per-perturbation effects with **no mechanism to generalise across perturbations** --
+which is the entire point of conditioning on ESM2 in the first place.
+
+Arc ships `raw/state_subsets/ESM2_pert_features.pt` (411 MB, 19,790 entries, 5,120-dim).
+Coverage of our vocabulary: **18,101 / 18,294 Orion targets (98.9%)** and **300/300 challenge
+panel targets**.
+
+`perturbation_dataloader.py:566-588` settles every concern without code changes:
+* line 585 `self.pert_onehot_map = featurization_dict` -- the features **replace** the one-hot
+  map; `generate_onehot_map` is the `else` branch and is never called for perturbations.
+* lines 571-576 -- names missing from the dict are **auto-zero-filled** ("Set %d missing
+  perturbations to zero vectors"), so `Non-Targeting` (absent from ESM2) and the 193 uncovered
+  genes need no intervention.
+* line 369 -- `pert_dim` is read from the first value's shape, so it becomes **5,120**.
+
+**Sizing, stated honestly:** per-worker map 1.34 GB -> 405 MB is **3.3x**, not the "orders of
+magnitude" first claimed. Enough for ~8 workers instead of 2-4, and `pert_encoder` shrinks with
+pert_dim. Caveat accepted: zero-filling makes `Non-Targeting` and the 193 missing genes share
+an identical embedding, so the model cannot distinguish those 193 from "no perturbation" --
+1.1% of the vocabulary and none of the challenge panel.
+
+**First ESM2 attempt was OOM-killed before step 1, and the cause was my arithmetic.** The
+config change worked exactly as the code promised -- `pert_dim` 18,320 -> **5,120**, map on disk
+1,287 MB -> **396 MB**, splits identical, RAM healthy at launch. Then I raised `num_workers`
+2 -> 8, cell-load spawned **16** (it consistently doubles the request: 2 -> 4, 8 -> 16), and net
+memory went *up*:
+
+```
+t+0m avail=19G shared=24G workers=16
+t+1m avail=10G shared=31G workers=16
+t+2m avail= 0G shared=22G workers=14   <- dying
+```
+
+**I spent a 3.3x saving four times over.** And the deeper lesson is in the numbers: 16 x 396 MB
+is 6.3 GB, but `shared` reached 31 GB -- so a worker's footprint is dominated by the dataset and
+control-mapping structures, **not** the perturbation map. Shrinking the map does not buy
+proportional worker headroom, which is why the memory win never converts into throughput.
+Third OOM of the session, same root shape each time: a per-worker cost that was invisible at
+184 perturbations.
+
+Relaunched as `runs/orion_esm2` with **ESM2 + `num_workers=2`** (4 actual) and checkpoints every
+1,000 steps. Expectation stated in advance: throughput near the one-hot baseline of ~6
+steps/min, **not** better, since the bottleneck is the 8,192 cells (batch 16 x sentence 512)
+gathered per step.
+
+**Measured: ESM2 is SLOWER, and the run was stopped.** Step 49 at 10.8 min, still step 49 at
+13.8 min -- rate fell 4.52 -> **3.54 steps/min** against the one-hot baseline of 6.1, projecting
+**18.6 h to step 4,000** and **56 h to step 12,000**. Worse than the run already abandoned for
+being too slow at 30 h. Plausible cause: a 5,120-dim dense feature lookup per cell is more work
+per sample than a sparse one-hot index, and the dataloader was already the constraint. The
+prediction was half right -- ESM2 bought memory headroom, but it cost speed rather than being
+neutral.
+
+| config | steps/min | to step 4,000 | outcome |
+|---|---|---|---|
+| one-hot, 2 workers (4 actual) | 6.1 | 7.4 h | ran; stopped at step 1,449 |
+| ESM2, 8 workers (16 actual) | - | - | **OOM before step 1** |
+| ESM2, 2 workers (4 actual) | **3.54** | 18.6 h | stopped: slower |
+
+**Conclusion: this box cannot run the Orion experiment at a usable cadence in any configuration
+tried.** RAM is the binding constraint and a worker costs ~5.5 GB *regardless* of the
+perturbation map -- mis-modelled four times tonight by sizing workers from the map alone, which
+is the visible part rather than the dominant one. That throttles the dataloader, which starves a
+GPU measured as genuinely capable (peak 100%, idle 88-98%). Sixteen workers need ~90 GB; at 256
+GB the GPU should saturate and 12,000 steps should take 3-4 h instead of 30-56.
+
+That is the measurement that justifies renting hardware, and it is the first one this campaign
+has produced. It does **not** justify the science: the only evaluated checkpoint (step 1,000)
+scored **0.0156** against a **0.0806** bar and a **0.4286** ceiling, with no trajectory showing
+the gap closes.
+
+### The training run: RAM is the binding constraint, not the GPU
+
+Split assignment verified correct, and the arithmetic closes exactly:
+
+```
+HCT116   233,056 train   24,799 val   0 test
+HEK293T   20,000 train        0 val   238,805 test
+```
+
+HCT116 holds 217,855 perturbed + 20,000 control cells. The 400-perturbation fewshot slice at
+~12 cells each gives 4,799 perturbed -> val, plus the 20,000 controls shared as basal = 24,799.
+The remaining 17,894 perturbations give 213,056 + 20,000 = 233,056 train. HEK293T contributes
+its **20,000 controls to train** while all 238,805 cells go to test -- the correct zero-shot
+setup, where the model sees the unseen context's basal state and none of its responses.
+
+**Two runs died before step 1; the third is training.**
+
+* `num_workers: 12` was **OOM-killed by the kernel**, confirmed in the log:
+  `oom-kill: ... task=pt_data_worker, pid=847344`. Cause is `pert_onehot_map.pt`, a **dense
+  18,320 x 18,320 float32 one-hot = 1.34 GB** (file 1.35 GB), held per worker: 12 x 1.34 = 16.1
+  GB before anything else, driving `shared` to 38 GB on a 62 GB box. The demo run's equivalent
+  map was **0.135 MB**, which is why 12 workers were harmless at 184 perturbations. Everything
+  that was fine at 184 perturbations is not fine at 18,320.
+* The `num_workers=2` relaunch died because **I killed its workers myself**, reaping orphans
+  from the dead run by process *name* (`pt_data_worker`) rather than by parent. Pattern-matching
+  processes caused four separate incidents in one session: two stranded `until` loops that
+  self-matched via `pgrep -f`, one command that `kill -9`'d its own shell, and this. **Match by
+  PID, always.**
+
+**Measured behaviour of the surviving run** (step 1,399 of 12,000 at 3.8 h):
+
+| | measured |
+|---|---|
+| rate | 0.099 steps/s = 6.1 steps/min -> **~30 h** for 12,000 steps |
+| GPU duty cycle | **12%** busy (5 of 40 samples), peak 100% |
+| memory | stable: avail 15 GB, shared 35 GB, swap 3 GB |
+| workers | **4 spawned despite `num_workers=2`** |
+| val_loss @ step 999 | **2.7951** against train 2.92-3.09 (val *below* train, healthy) |
+
+**The GPU idles 88% of the time.** This box is dataloader-bound, and RAM is why: 62 GB caps us
+at ~2-4 workers because each holds the 1.34 GB one-hot, and 4 workers cannot feed a 258M-param
+model. A 256 GB machine could run 12-16 workers, saturate the GPU, and finish this run in
+**3-4 h instead of 30** -- an ~8x speedup from memory alone. That is the first measured
+justification in this campaign for renting hardware; every earlier offer was correctly declined
+because compute was never the constraint while tuning emission or hunting data.
+
+`best.ckpt` is preserved at `campaign/20260913/ckpt_safe/best_step1000.ckpt` (2.67 GB). Note it
+is from **step 1000**, not 4000: `ckpt_every_n_steps=4000` never fired, and the file came from
+the validation hook (`global_step 1000`, `best_model_score 2.7950849`). I had copied it as
+`best_step4000.ckpt` and renamed it after reading the checkpoint -- a mislabelled artifact is
+how one ends up reporting a result from a different model than claimed.
+
+## 2026-09-13 — Why mse is structurally 0: our effects cannot beat a zero prediction
+
+Held out `orion_hek293t`, 214 challenge-panel targets present in all five sources, own gene
+zeroed, nmae gate = sign-agreeing split halves in the top decile of |truth| (median 788
+genes/target). Swept a global alpha over our own transfer-style effects -- not H1's fixture
+effects, and not the confounded depmap board entry.
+
+| alpha | best single (hct116) nmae | mse-ratio | mean-of-5 nmae | mse-ratio |
+|---|---|---|---|---|
+| 0.1 | 0.9953 | **1.0050** | 0.9976 | **0.9993** |
+| 0.5 | **0.9788** | 1.3048 | 0.9880 | 1.0741 |
+| 1.0 | 1.0039 | 2.3086 | **0.9803** | 1.3421 |
+| 2.0 | 1.2488 | 6.4138 | 0.9980 | 2.4598 |
+
+**The mse-ratio never falls below 1.0 at any alpha.** Ratio 1.0 is "predict nothing". Best
+single bottoms at 1.0050 (worse than zero); the blend at 0.9993 (0.07% better). So the board's
+mse of exactly 0 on every entry is not a scale error, not the `[0,1]` clamp, and not the
+`1-cos^2` story I told twice today -- the transferred effects simply carry no exploitable
+squared-error signal across lineages. This supersedes all three earlier explanations.
+
+**Alpha is closed on clean evidence.** For the blend we actually ship, the nmae optimum is
+**alpha = 1.0**, the shipped scale; 0.5 is worse (0.9880 vs 0.9803). The earlier refutation
+reached the right answer through a confounded comparison (the depmap entry changed source and
+scale together); this one varies scale alone against held-out truth.
+
+**Cosine 0.2+ is attainable -- within a system, not across lineages.** Holding out
+`tcell_stim48hr`, its sibling screens predict it at **+0.764** and **+0.599** (same CD4+ T
+cells, different activation state). Every cross-lineage pair in the atlas sits at 0.03-0.14,
+best being orion->orion at +0.139. Required for 0.2927 is ~0.216. The metric is not the
+obstacle and neither is the emitter; cross-lineage generalisation is.
+
+**Correction to an overclaim.** Earlier I wrote "STATE is dead". What was measured is that
+State at 4,000 steps / 239M params / 5 cell types / 184 perturbations loses to transfer 16x
+(0.0178 vs 0.2844). That is a verdict on *that run*, which failed its pre-registered bar for
+funding an atlas conversion -- not a verdict on State trained at scale, which is what Arc
+themselves do and which remains the only untested approach with real headroom.
+
+## 2026-09-13 — New best 0.15872 (rank 85); the forecast held, the members did not
+
+Entry `fUXl3jXGL1TsQUABdsnz`, submitted 00:31:25Z. **Overall 0.15872212369037478, rank 85.**
+Previous best 0.142876 (rank 125); the regression it replaces was 0.1251 (rank 190). A clean
+single-variable change: same sha256-pinned deseq-confident effects, engine swapped from the
+gamma-multinomial sampler to the deterministic emitter at `calls=12000, push=0.6`.
+
+| member | forecast | actual | error |
+|---|---|---|---|
+| pds | 0.620 | 0.6465 | +0.027 |
+| mse | 0 | 0 | 0 |
+| nmae | 0.118 | 0.1121 | -0.006 |
+| fid | 0.046 | **-0.0042** | **-0.050** |
+| reach | 0.169 | 0.1979 | +0.029 |
+| jac | 0.016 | -0.0000076 | -0.016 |
+| **overall** | **0.161** | **0.15872** | **-0.0023** |
+
+**The forecasting method is vindicated at the aggregate and not at the member level.**
+Delta-transfer on an effects-controlled A/B missed the overall by -0.0023, against -0.036 for
+last round's absolute extrapolation from H1. But that accuracy is partly luck: fid missed by
+-0.050 and jac by -0.016, offset almost exactly by pds +0.027 and reach +0.029. Claiming the
+method predicts members would be overclaiming; it predicted the sum.
+
+**The H1 fid gain did not transfer at all.** The fixture showed fid -0.159 -> -0.118 for the
+emitter; the board went 0.0052 -> **-0.0042**, i.e. the emitter *cost* fidelity. Whatever the
+fixture is measuring in `direction_fidelity_yield_raw`, it is not what the board measures, and
+the call-budget ladder that looked so clean on H1 bought nothing here. Budget tuning against
+that member on the fixture should be treated as unvalidated from now on.
+
+**pds is set by the emitter almost independently of the effects.** This entry scored pds
+0.6465; the depmap-effects emit entry scored 0.6473 -- two unrelated effect matrices, the same
+number to three decimals. The sampler scored 0.5815 on the same effects as this entry. So the
++0.065 is an emission property, and the effects are nearly irrelevant to discrimination.
+
+Board delta, sampler -> emitter, same effects: pds +0.0651, nmae -0.0004, fid -0.0094,
+reach +0.0319, jac +0.0079, mse 0 -- sum +0.0951, i.e. +0.0159 on the overall.
+
+**Three of six members now score at or below zero**: mse (raw 6.19), fid at -0.0042 and jac
+at -0.0000076, the latter two sitting on their baselines.
+
+**Correction, same day -- I was wrong about mse, and wrong in a way already on record.**
+Throughout this session I asserted `mse = 1 - cos^2` at the optimal global scale and
+concluded the member was structurally unreachable at pooled cosine 0.063. That claim was
+**withdrawn on 2026-09-10** and saved as withdrawn; I re-derived it instead of reading
+`docs/scoring_notes.md`. The official member is `expr_mse_unbiased_capped_norm` =
+`sum_p N_p / sum_p D_p` with `N_p = (||bhat_p - b_p||^2 - rho*min(Chat_p, C_p) - C_p)/G_p`
+under a delete-one jackknife. Cosine does not bound it.
+
+What raw 6.19 actually means: the b anchor (0.986-0.992) **is** the context-mean no-skill
+comparator, so we are 6x *worse than no-skill*, not 6x from a threshold. The likely cause is
+scale, not reachability -- the LOCO benchmark put the optimal global scale at **0.006-0.04**
+against the **0.9** we ship, and candidate_v2, whose effects were 17.75x smaller, read raw
+**0.997**, sitting right at the anchor. Since pds is documented **scale-free (shrinkage
+safe)**, shrinking to repair mse should not cost the 0.6465 the emitter bought. mse is a
+live lever, not a closed one.
+
+**The fid call budget is also wrong, and the spec says so.** `docs/scoring_notes.md`: "Must
+call ~ n_real genes", and "Null/NaN/0-lfc calls = misses", so over-calling into
+non-adjudicable genes dilutes `k/n_pred` directly. We call **6,214** where H1's median
+n_real is **120**. The board agrees with the spec and against the H1 sweep: sampler at ~2,400
+calls scored fid 0.0052, emitter at 6,214 scored -0.0042. Tuning the budget upward on a
+fixture whose fid does not transfer was a mistake; fid also has the narrowest span
+(0.28-0.33), i.e. the highest scaled leverage per raw point of any member.
+
+The emission channel is not exhausted after all -- the *budget* saturates at 12,000, but the
+budget was pointed the wrong way. Direction accuracy (0.515, chance) remains the wall for
+fid/jac precision, but coverage sizing and global scale are both unexploited.
+
+### mse crosses its anchor for the first time -- and the crossing is worth ~nothing
+
+Swept the probe's global multiplier `alpha` and read **raw** metrics from each arm's
+`score/agg_results.csv` (the scaled printout clamps mse to 0 and hides everything).
+
+| arm | RAW mse | nmae | pds | fid | jac | reach | n_pred |
+|---|---|---|---|---|---|---|---|
+| anchor b | 0.986-0.992 | 1.001 | 0.500 | 0.513 | 0.029 | 0.072 | |
+| sampled | 3.5332 | 0.9874 | 0.8477 | 0.5001 | 0.0481 | 0.1931 | 2400 |
+| emit a1.0 | 3.0613 | 0.9845 | 0.8654 | 0.5122 | 0.0560 | 0.1952 | 6214 |
+| **emit a0.30** | **0.9560** | 0.9639 | 0.8647 | 0.5092 | 0.0512 | 0.1887 | 5389 |
+| emit a0.10 | 0.9911 | 0.9788 | 0.8640 | 0.5064 | 0.0488 | 0.1838 | 5213 |
+| emit a0.03 | 1.0049 | 0.9850 | 0.8617 | 0.5046 | 0.0481 | 0.1694 | 5157 |
+
+**a0.30 scored `mse +0.0042` -- the first non-zero mse of the campaign.** Raw is
+non-monotonic in alpha with a minimum near 0.2-0.3; at 0.03 it is back above 1.0, i.e. worse
+than no-skill. The LOCO-implied optimum of 0.006-0.04 was wrong; measuring beat deriving.
+
+pds is 0.7889 -> 0.7873 across a 3.3x scale change, confirming the spec's "scale-free
+(shrinkage safe)" directly. nmae improves a lot (-0.0502 -> -0.0146): our effects are too
+large for that member too, which refutes my assumption that shrinking would gut it.
+
+**But the net is +0.0010 overall**, because fid (-0.0102), jac (-0.0143) and reach (-0.0079)
+give back the mse (+0.0042) and nmae (+0.0356) gains. Cause is visible in `build_arm`: alpha
+scales `lfc` *after* the call set is ranked, and scaling is monotonic, so **the call set and
+its signs are identical at every alpha** -- only emitted signal strength changes, dropping
+realized n_pred 6214 -> 5389 and with it the DE members.
+
+**The empirical bound this establishes.** At the optimum, `mse_min = baseline * (1 - c^2)`.
+H1 reaches 0.956 against a ~0.99 baseline, implying pooled cosine ~0.184 on this fixture. Our
+board cosine is 0.063, so the board's best possible raw mse is ~0.99 * (1 - 0.004) = 0.986 --
+exactly the anchor, scaling to ~0. **mse is inert on the board for arithmetic reasons, and
+this is now measured rather than derived** (the third time I have visited this claim; the
+first two were wrong in opposite directions).
+
+### Decoupling half-worked; a gentler alpha did the real work; push 1.2 is a cliff
+
+| arm | overall | pds | mse | nmae | fid | reach | jac | n_pred | RAW mse | RAW nmae |
+|---|---|---|---|---|---|---|---|---|---|---|
+| emit a1.0 p0.6 | +0.1118 | +0.7889 | 0 | -0.0502 | -0.1183 | +0.0540 | -0.0036 | 6214 | 3.0613 | 0.9845 |
+| a0.30 p0.6 | +0.1128 | +0.7873 | **+0.0042** | -0.0146 | -0.1285 | +0.0461 | -0.0179 | 5389 | 0.9560 | 0.9639 |
+| a0.30 p0.9 | +0.1140 | +0.7873 | **+0.0042** | -0.0028 | -0.1291 | +0.0387 | -0.0140 | 5635 | 0.9560 | 0.9570 |
+| **a0.50 p0.6** | **+0.1180** | +0.7880 | 0 | -0.0021 | -0.1223 | +0.0572 | -0.0124 | 5619 | 1.1647 | 0.9566 |
+| a0.30 p1.2 | **-0.0873** | **-0.1590** | 0 | -0.0715 | -0.1791 | -0.0839 | -0.0304 | 5302 | 1.2281 | 0.9969 |
+
+**`push` 1.2 is a cliff, not a knob.** Raw pds collapses to **0.4263, below the 0.500
+all-ties baseline** -- a tilt that strong scrambles the very rank structure the emitter exists
+to set, and takes reach and nmae down with it. Keep push <= 0.9; 0.6 remains best.
+
+**Decoupling only half-worked.** push 0.9 at alpha 0.30 lifted realized n_pred 5389 -> 5635,
+nowhere near the 6214 of alpha 1.0, so push cannot buy back the significance that shrinking
+the profile costs. What actually won was simply a **gentler alpha**: `a0.50 p0.6` at
+**+0.1180**, i.e. **+0.0062** over the submitted configuration, and the best arm measured.
+
+**Note the mse/nmae tension.** alpha 0.30 puts raw mse under the anchor (0.9560) and scores
++0.0042; alpha 0.50 does not (1.1647, scores 0) but wins nmae and reach. The two members want
+different scales and alpha 0.50 wins the trade -- which only matters because mse's ceiling is
++0.004 anyway.
+
+**Caveat that blocks acting on this.** The a0.50 gain is almost entirely nmae (+0.0481), and
+board raw nmae is **0.9315 -- already better than H1's best of 0.9566.** Our challenge effects
+may already sit near their nmae optimum, so this delta may not transfer, or may invert. Not
+spending a submission slot on a +0.006 forecast that rests on the single member whose board
+level already beats the fixture's ceiling.
+
+**Refuted: the alpha gain does not transfer to the board.** Inverted every board entry's
+scaled nmae back to raw (all three share panel `vcc2026-val-1` and one anchor set; the exact
+raw/scaled pair in `official_result.json` pins b=1.001, r=0.3833):
+
+| entry | effects | RAW nmae |
+|---|---|---|
+| 4ek9R9eU deseq scale 0.9, sampler | absmean 0.0852 | 0.93153 |
+| fUXl3jXG deseq scale 0.9, emit 12k | absmean 0.0852 | 0.93178 |
+| SHegW1CJ depmap scale 0.50, emit 6k | absmean 0.0048 (**17.75x smaller**) | **0.98207** |
+
+The one board entry built from genuinely smaller effects reads **worse** (0.982 against
+0.932) -- the opposite of the H1 shrinkage gain -- and our shipped scale already beats H1's
+*optimum* (0.9674). That entry changed source as well as scale, so it is confounded on its
+own; combined with the level gap it is enough. **The challenge effects sit in a different,
+better-scaled regime. Alpha shrinkage is a fixture artifact. Lever dead, slot not spent.**
+
+**Keep the analytic nmae harness.** It validated itself en route: predicted raw 0.9846 at
+alpha 1.0 against the scorer's measured 0.9845, four decimals. So
+`sum|a*pred - truth| / sum|truth|` over the reference's significant set reproduces the
+official member exactly, and any future scale question is a millisecond calculation instead
+of a 90-second emit-and-score arm. H1's optimum is a flat basin at alpha 0.5-0.7 (0.9674);
+alpha 1.5 is worse (1.0533), so the H1 effects really are oversized -- the challenge ones
+are not.
+
+**The alpha bracket, and the identity that ends the argument.**
+
+| alpha | overall | RAW mse | RAW nmae | reach | n_pred |
+|---|---|---|---|---|---|
+| 0.30 | +0.1128 | 0.9560 | 0.9639 | 0.1887 | 5389 |
+| **0.40** | **+0.1195** | **0.9407** | 0.9588 | 0.1977 | 5502 |
+| 0.50 | +0.1180 | 1.1647 | 0.9566 | 0.1978 | 5619 |
+| 0.60 | +0.1186 | 1.4468 | 0.9559 | 0.1953 | 5780 |
+| 0.70 | +0.1194 | 1.7773 | 0.9579 | 0.1991 | 5894 |
+| 1.00 | +0.1118 | 3.0613 | 0.9845 | 0.1952 | 6214 |
+
+Flat from 0.40 to 0.70 (span 0.0015, i.e. noise). The raw-mse minimum (~0.35-0.40) and the
+raw-nmae minimum (~0.60) are in different places, so those two members want different scales
+and no single alpha satisfies both.
+
+**Why none of it transfers, quantitatively.** Solve the H1 bundle's own mse baseline from the
+a030 pair (raw 0.9560 <-> scaled +0.0042, r ~ 0.036): **b ~ 0.960**, not the competition's
+0.989 -- the fixture has its own anchors. Since `mse_min = baseline * (1 - c^2)`, H1's floor
+of 0.9407 implies pooled cosine **c ~ 0.141** on that fixture. Our board cosine is **0.063**.
+Run the same identity on the board's anchors: `0.989 * (1 - 0.063^2) = 0.985` against b =
+0.986, so **mse tops out near +0.001 on the board at any alpha.** The H1 mse gain exists
+purely because that fixture carries ~2.2x the signal our challenge predictions do. Combined
+with the nmae inversion above (board raw 0.932 already beats H1's optimum 0.956), the alpha
+lever is closed on measurement, not on argument.
+
+**Every emission-side lever is now bounded and small**: call budget saturates at 12,000;
+push is a cliff above 0.9 (pds falls below its all-ties baseline at 1.2); alpha does not
+transfer; DEG-count sizing tops out at +0.022 with a *perfect* oracle; mse tops out near
++0.004 because its floor is `baseline*(1-c^2)` and c=0.063. The only quantity that moves four
+of six members at once is direction accuracy, measured at 0.515 -- chance. Next work belongs
+in the effect estimates, not the emitter.
+
+### The DEG-count lever: ceiling measured at +0.022, then filed
+
+`de_counts.csv` shows `real_n_sig` spanning **1 to 5,988** (median 120) while we emit a flat
+5,000-7,000 for every target -- ZNF426 real 6 / pred 5,954; CAMSAP2 real 1 / pred 6,594;
+SMARCA4 real 5,988 / pred 6,640. The spec says to call ~n_real and that calling *nothing* can
+be optimal for tiny responses (empty union scores 1). That looked like a large miss.
+
+Measured the **ceiling before building the predictor** (the discipline that made STATE cheap
+to kill): give ourselves a perfect n_real oracle, truncate our own confidence ordering
+(p_adj asc, ties by |pred lfc| desc) to exactly the true count, recompute from the scorer's
+own `de_real`/`de_pred` parquets.
+
+| | current | oracle-sized |
+|---|---|---|
+| jac raw | 0.0560 | 0.0649 |
+| fid raw | 0.5122 | 0.5443 |
+| jac scaled | +0.0730 | +0.0971 |
+| fid scaled | -0.0025 | +0.1042 |
+| **overall** | | **+0.0218** |
+
+**+0.022 with a perfect oracle.** Inverting `J = p/(2-p)` at the oracle Jaccard gives
+membership precision **p = 0.122** -- our top-n_real genes are 12% correct against a 1.1%
+base rate, so real signal but weak, and far below the 0.3 my back-of-envelope assumed.
+Best available count predictor is `n |lfc|>0.1` at Spearman **+0.274** (p=0.0065); l1 norm
++0.217, l2 +0.184, max|lfc| +0.124 (n.s.). Control-expression features are dead: own-gene
+control CPM gives **+0.041, p=0.69**.
+
+Two reasons this is filed rather than built: a ρ=0.27 predictor captures only a fraction of
+a +0.022 ceiling, and **+0.107 of the +0.13 member total sits in fid -- the one member proven
+today not to transfer from H1 to the board.** Marginal improvement, not a path to 0.2927.
+
+Gap to the 0.2619 leader: +0.1032. Gap to the 0.2927 target: +0.1340.
+
+## 2026-09-12 — The emitter's win is a call-budget effect, and two earlier claims were wrong
+
+Ran the emission arms with **effects held fixed** (`confident_cpu`, the same deseq lineage
+as the 0.142876 entry) and `pool:scoring`, which matches the challenge: the 18,400 released
+control cells per context *are* the scorer's reference group, so the fixture's batch split
+is an artefact we should not be charged for.
+
+| arm | overall | pds | mse | nmae | fid | reach | jac | n_pred |
+|---|---|---|---|---|---|---|---|---|
+| sampled | +0.0935 | +0.7507 | 0 | -0.0552 | -0.1589 | +0.0514 | -0.0271 | 2400 |
+| emit3000 | +0.0920 | +0.7889 | 0 | -0.0485 | -0.1837 | +0.0481 | -0.0527 | 2191 |
+| emit6000 | +0.1072 | +0.7889 | 0 | -0.0488 | -0.1311 | +0.0608 | -0.0269 | 4027 |
+| emit12000 | **+0.1118** | +0.7889 | 0 | -0.0502 | -0.1183 | +0.0540 | -0.0036 | 6214 |
+
+Real truth calls a median of **120** significant genes per target. Matching that would be
+the worst thing to do: `fid = k/max(n_pred, n_conf)` pins the denominator at `n_conf` while
+`n_pred < n_conf`, so raw yield keeps rising with more calls even at chance sign accuracy.
+That is the whole ordering -- 117 calls -> -0.660, 1000 -> -0.386, 2191 -> -0.184,
+4027 -> -0.131, 6214 -> -0.118. `jac` tracks it (-0.053 -> -0.027 -> -0.004). `pds` is flat
+at +0.7889 across every emit arm: the call budget moves the bulk tilt, not the realized
+mean.
+
+The ladder **saturates at 12,000**. emit12000, emit15000 and emit18000 return identical
+scores to the last decimal with `n_pred` pinned at 6,214, because selection filters to
+`ranked[top] > 0` and the deseq effects are only 57% nonzero: once the budget covers every
+*tested* gene carrying a nonzero effect, more budget buys nothing. The worry that this
+degenerates into calling all 18,533 genes was unfounded -- it cannot. `push` is a losing
+lever: at 0.9 it lifts `n_pred` to 6,366 and marginally helps jac (-0.0021 vs -0.0036) but
+costs nmae (-0.0603 vs -0.0502) and reach (+0.0417 vs +0.0540), net -0.0036.
+
+**Optimum: calls 12,000, push 0.6 -> overall +0.1118, i.e. +0.0183 over the sampler.**
+
+A ceiling mismatch that nearly shipped silently: the probe's
+`np.argpartition(-ranked, n - 1)` is unclipped and raised `kth(=19999) out of bounds
+(18080)` on a 20,000-call arm, while the builder's `min(calls, ranked.size - 1)` clips
+without erroring. Below the gene count the two select the same set, so an H1-tuned budget
+transfers; at or above it they diverge quietly. 12,000 sits well under both ceilings, so
+probe and builder provably agree there.
+
+**Two claims in the earlier entries were wrong and are corrected here.**
+
+* "On H1 the emitter beat the sampler on every member" -- it does not. At 3,000 calls it is
+  a **wash** (+0.0920 against +0.0935): the pds gain of +0.038 is given back entirely by
+  fid (-0.025) and jac (-0.026). The emitter only wins once the budget is large.
+* The board's pds jump 0.5815 -> 0.6473 was credited to the emitter. It is **confounded**:
+  that entry changed the effects source *and* the engine *and* the scale at once. Effects
+  held fixed, the emitter is worth +0.038 on pds, not +0.066.
+
+The deseq and depmap effects are not on comparable scales, which is why the two cannot be
+compared casually: deseq absmean 0.0852, max 8.0, 57% nonzero; depmap absmean 0.0048,
+max 3.0, 100% nonzero -- a 17.75x magnitude gap and opposite sparsity.
+
+Raw board values for the 0.142876 entry, which locate every member against its scale ends:
+pds 0.7633 (b 0.500, r 0.955, 58% of the way), mse **6.189** (b 0.989 -- 6.3x away, not
+marginal), nmae 0.9315 (11%), fid **0.5139** (b 0.513 -- 0.3% above baseline), reach 0.2262
+(17%), jac 0.0275 (below baseline). Four of six members are DE-direction members and all
+four are gated by sign accuracy, measured at 0.515. That is the wall, and no emission
+scheme moves it.
+
+Forecasting method changed. Last round predicted an absolute score from H1 and was
+optimistic by 0.036, because the fixture's absolute level does not transfer (it predicted
+cosine 0.20 where the board implied 0.055). This round applies **effects-controlled deltas
+to a known board baseline**, which only requires the delta to transfer.
+
+## 2026-09-12 — STATE zero-shot dies on its own test; transfer holds at 0.2844
+
+Pre-registered decision rule, fixed before any output existed: a trained transition model
+has to beat our weighted transfer on held-out Jurkat to justify converting atlas-scale raw
+data to cell-load format. It did not, by 16x.
+
+`arc-state 0.11.1` in an isolated venv (it pulls the 2025 `cell-eval` alongside torch
+2.14.0+cu130, and the project venv holds the cell-eval2 scorer everything depends on).
+4,000 steps on the 3090, 239M params / 214M trainable, five-cell-type pool (k562_gwps,
+rpe1, jurkat, k562, hepg2), Jurkat held out entirely via `[zeroshot] "support.jurkat" =
+"test"`. `competition_train.h5` excluded on measured evidence: expm1 row sums CV 0.441
+against 0.027-0.066 for the five kept files, i.e. genuinely different normalisation.
+
+Val loss 1.1780 -> 0.8892, best 0.8776 at step 3499, plateaued from ~step 2000. Converged,
+not starved of steps.
+
+| predictor | cosine | mse at best scale | scaled |
+|---|---|---|---|
+| transfer (pinned) | 0.2844 | 0.9191 | +0.0733 |
+| **State zero-shot** | **0.0178** | 0.9997 | +0.0000 |
+| real cells (positive control) | 1.5179 | - | - |
+
+55 comparable perturbations, 18,077 shared genes, each target's own gene zeroed throughout.
+
+**The positive control is what makes this readable.** Feeding `adata_real` -- the genuine
+held-out cells -- through the identical conversion returns 1.5179. A cosine above 1 is
+impossible for a true cosine, but this one is noise-corrected: the denominator uses the
+cross-energy of two independent split halves, so a "prediction" that shares noise with
+both halves inflates past 1. That is the signature of correct wiring. A broken gene axis or
+a double-aggregated pseudobulk would have returned ~0. So 0.0178 measures State, not our
+harness.
+
+Two silent traps in `_predict.py`, both worth recording:
+
+* the pseudobulk branch (lines 478-537) is gated on `--pseudobulk`; the default path (line
+  732) writes cells. Feeding its pseudobulk to our evaluator would double-aggregate, since
+  the evaluator does its own expm1 -> sum -> renormalise.
+* the output AnnData is built as `anndata.AnnData(X=..., obs=obs)` with `var=` commented
+  out, so `var_names` come back '0','1','2',.... Matching those against `gene_names.csv`
+  intersects to nothing and would score an empty overlap as though it were a result.
+  `eval_state_jurkat.py --var-dims` now takes the axis from the run's own `var_dims.pkl`
+  and checks its length against `n_vars`.
+
+The failure is structural, not budgetary: 12,013 of 21,412 cells in the held-out split are
+non-targeting, and reproducing basal expression minimises the loss while ignoring the
+perturbation token. Zero-shot to an unseen cell type *and* unseen perturbations rests
+entirely on ESM2 features generalising, and at 184 perturbations of vocabulary they do not.
+**Path closed** -- no atlas conversion, no cloud spend, on a result at 6% of the incumbent.
+
+## 2026-09-12 — Two channels measured: emission is fixable, the prediction is the wall
+
+No submissions. Goal for this block: find what separates us (0.142876) from the leader.
+Two independent channels were isolated and measured separately, which the campaign had
+never done: how effects are turned into cells, and whether the effects are right.
+
+### The emission channel is real, and worth about +0.04 on discrimination
+
+The four Wilcoxon members read the rank position of each gene's per-cell values against
+the real control cells; the two expression members read the group's summed profile. A
+count matrix sets both independently — the mean of a gene's 400 values fixes the profile
+and the fold change, how that mass is spread fixes whether the gene is called. Sampling
+cells from a fitted model couples them and spends the second channel on noise. New
+`src/vcc26/emit.py` sets them separately: mass moved into or out of each gene's top 5% of
+cells hits the predicted mean without moving the bulk's rank, and a mean-preserving bulk
+tilt makes a chosen gene significant in a chosen direction. Offline it realizes the
+profile to **0.05%** while the call count moves from 2 to 768.
+
+Scored on the H1 fixture with Codex's own published effects held fixed
+(`scripts/emission_probe.py`, 7 arms):
+
+| arm | overall | pds | nmae | fid | reach | jac | pred n_sig |
+|---|---|---|---|---|---|---|---|
+| sampled (production) | +0.0982 | +0.7532 | −0.0415 | −0.1341 | +0.0383 | −0.0266 | 2591 |
+| emit, no calls, a1.0 | +0.0594 | **+0.7959** | −0.0399 | −0.3774 | +0.0631 | −0.0856 | 524 |
+| emit, 1000 calls, a0.35 | +0.0529 | +0.7829 | −0.0105 | −0.3864 | +0.0412 | −0.1098 | 667 |
+| emit, auto calls, a0.35 | +0.0033 | +0.7829 | −0.0103 | −0.6600 | +0.0395 | −0.1321 | 117 |
+| emit, no calls, a0.2 | −0.1093 | +0.7354 | −0.0313 | −1.2095 | +0.0056 | −0.1562 | 6 |
+
+Deterministic emission buys **+0.043 on pds**. It currently loses on fidelity: the
+realized call sets score 0.315 precision, below chance, and under-calling is punished
+hard — `direction_fidelity_yield_raw` is `k/max(n_pred, n_conf)`, so silence collapses it
+(−1.21 at six calls). Hypothesis under test: the fixture builds cells from the *visible*
+control batch while the scorer ranks them against the *evaluation* batch, so a batch shift
+scrambles the ranks. **The challenge has no such gap** — the 18,400 control cells released
+per context are the same cells the scorer uses as the reference group (`manifest.json`:
+`control_cells` 18,400, `ground_truth_cells` 138,400 = 300x400 + 18,400). Arms drawing
+from the scoring pool are running.
+
+### The prediction carries almost no response signal
+
+Measured on the H1 fixture with split halves, own gene removed throughout:
+
+- **Pooled noise-corrected cosine with the truth: 0.063.** The expression error is
+  `1 - cos^2` at the best global scale, so 0.996 — the member's zero. This is not a
+  magnitude problem: with **oracle per-target rescaling** it only moves to 0.9805.
+  The predicted direction is close to orthogonal to the truth.
+- **Sign accuracy 0.515 at every depth** over all 10,774 tested genes, 0.643 over the top
+  decile of the reference's own budget. Chance. That is why fidelity and Jaccard sit at or
+  below their baselines however the calls are sized.
+- Confirmed independently by the leave-one-context-out benchmark, held-out HCT116 with
+  K562/HEK293T/T-cell sources (`scripts/transfer_bench.py`): every predictor — per-source,
+  mean, agree, empirical-Bayes, neighbour-only — lands at cosine 0.02–0.085 and
+  `mse_at_alpha` 0.993–1.000, on both the strong and the random panel. Best optimal global
+  scale is 0.006–0.04, against the 0.9 we have been submitting.
+
+### The truth is low dimensional, but its directions are not borrowable
+
+Response energy is concentrated: the top 5 of 97 targets carry 45% of the panel's
+noise-corrected total, the top 20 carry 79%. The true effect matrix is low rank — rank 10
+carries 54% of its squared mass, rank 20 carries 67%. So a model that got a few programs
+and each target's loading right would earn most of the member.
+
+With loadings fitted on half A and scored on half B (`scratchpad/basis_test.py`):
+
+| basis, rank 50 | cosine | mse | scaled |
+|---|---|---|---|
+| the context's own responses (illegal) | 1.006 | −0.01 | +1.000 |
+| the context's own control cells | 0.561 | 0.685 | +0.319 |
+| borrowed K562 / HCT116 / HEK293T programs | 0.27–0.30 | 0.91–0.93 | +0.07–0.08 |
+
+And carrying the *existing transfer's* loadings instead of oracle ones, the context's own
+response basis at rank 20 lifts it from cosine 0.063 to **0.361** (mse 0.869, sign accuracy
+over the top decile 0.754). That is the whole prize, and **no legal basis reproduces it**:
+pooled sources at rank 200 give 0.075, pooled-plus-control 0.083, the control covariance
+alone 0.101 — and every projection costs pds (0.866 → 0.68–0.74). The control-cell
+covariance spans the truth but not the transfer's alignment with it.
+
+Caveat on that table: in `scratchpad/legal_basis.py` the oracle rows are invalid, because
+`components()` is randomized and was called twice per arm, projecting with one basis and
+reconstructing with another. The borrowed-basis rows call it once and stand. The valid
+oracle numbers are from `scratchpad/project_test.py`.
+
+### Where this leaves the score
+
+Our 0.142876 is almost entirely pds (0.5815 of the 0.857 summed scale). Fixing emission
+and sizing the calls correctly is worth roughly +0.03 to +0.04 overall and no more, because
+five of the six members are gated on a directional accuracy the model does not have. The
+leader's row is the mirror image: raw mse 0.723 means a pooled cosine near **0.53**, and
+raw reach 0.367 means 90% sign purity over a third of the reference's budget, while their
+fidelity (0.522) and Jaccard (0.036) sit at chance — a strong predictor emitted through the
+same coupled sampler we are abandoning.
+
+### The ceiling on transfer, and why every predictor reads 0.05
+
+`scripts/transfer_ceiling.py` asks the question that owes nothing to any model: hand a
+predictor the *measured* effect of the same target in another context, correct both sides
+for sampling noise with split halves, and see what cosine it reaches. 400 shared
+non-essential targets per pair, own gene removed.
+
+| pair | noise-corrected cosine | plug-in cosine |
+|---|---|---|
+| K562 x HCT116 | 0.348 | 0.019 |
+| HCT116 x HEK293T | 0.240 | 0.023 |
+| K562 x HEK293T | 0.126 | 0.016 |
+| K562 x T-cell rest | 0.121 | 0.010 |
+| HCT116 x T-cell rest | 0.117 | 0.008 |
+| HEK293T x T-cell rest | 0.038 | 0.006 |
+
+**The measured source effects are about 95% noise.** The plug-in agreement is 0.019 where
+the true biological agreement is 0.348, so the attenuation on each side is about
+sqrt(0.055). That single fact explains every 0.05 in this journal: the transfer models are
+not wrong about biology, they are averaging noise, and at ~186 cells per target in Orion
+that is what a per-target effect estimate is.
+
+It also says where the headroom is. Write a source's effect as a universal part plus a
+context-specific part; a conservation of 0.35 between two contexts means the universal
+part carries 35% of the variance, so the universal part *alone* correlates with any single
+context at sqrt(0.35) = **0.59** -- above the 0.53 that the leader's raw expression error
+of 0.723 implies. Recovering it is an estimation problem across many sources and many
+targets, not a new idea. `scripts/multisource_bench.py` measures how much is recoverable.
+
+### Two hypotheses tested and refuted
+
+- **Control-batch shift does not explain the poor fidelity.** The fixture builds emitted
+  cells from the visible control batch while the scorer ranks against the evaluation
+  batch; the challenge has no such gap. Re-running the arms drawing from the scoring pool
+  itself gives pds 0.7889 / fid -0.3893 / jac -0.0886 against 0.7959 / -0.3774 / -0.0856 --
+  statistically identical. The low precision is genuinely our predicted signs.
+- **The sampling-correction channel is worth ~0.02 raw, not 0.5.** The numerator subtracts
+  `rho * min(C_hat_p, C_p)`, the jackknife of our own submitted cells; a submission whose
+  cells are dispersed but whose group total is exact earns that credit without paying the
+  matching variance. The algebra suggested a large gain, `rho` bounds it, and the bound
+  binds: raw `expr_mse_unbiased_capped_norm` over the emission arms is
+
+  | arm | raw mse | raw pds |
+  |---|---|---|
+  | sampled (production) | 3.558 | 0.8489 |
+  | emit, no calls, a1.0 | 3.090 | 0.8687 |
+  | emit, no calls, a0.35 | **0.9761** | 0.8627 |
+  | emit, no calls, a0.2 | 1.0005 | 0.8406 |
+
+  against the 0.996 an honest prediction of this cosine gives. Not a route. What the table
+  *does* confirm is the scale error we have been submitting: raw mse 3.56 at the published
+  scale against 0.976 at a fifth of it, and raw pds 0.849 -> 0.869 from emission alone.
+
+`scripts/program_bench.py` was killed rather than finished: its `basis_from` uses a full
+`np.linalg.svd` on 2000 x 18106 matrices, hours of work per arm, and `legal_basis.py` had
+already answered its question on H1.
+
+**Conclusion: the transfer family as implemented is finished, but not because the biology
+does not transfer -- because the estimates are 95% noise.** The next block is multi-source
+denoised estimation of the universal response component, which has a measured ceiling near
+0.59 and needs estimation care rather than a new model class.
+
+### The contexts are identifiable, and that is the largest finding of the day
+
+Each context ships 18,400 control cells. Their pooled profile against DepMap's ~1,100
+characterised lines (`scripts/identify_contexts.py`):
+
+| context | best match | r | runner-up | the next six matches |
+|---|---|---|---|---|
+| A | **JURKAT** | 0.893 | PF382 0.801 | all T-ALL lines |
+| B | **HELA** | 0.852 | ABMT0732 0.727 | mixed epithelial |
+| C | **CAL33** | 0.842 | CAL27 0.785 | all HNSCC lines |
+
+Every context's neighbourhood is one lineage, which is what an identification looks like
+rather than a coincidence. It matters because cross-context conservation is 0.24-0.35 while
+within-cell-type conservation is 1 by construction. Measured on a held-out T-cell context
+over the challenge panel (271 targets, `scripts/multisource_bench.py`):
+
+| predictor | cosine | raw mse | scaled mse |
+|---|---|---|---|
+| matched sources, combined | **0.725** | 0.475 | **+0.540** |
+| single matched source | 0.605 | 0.634 | +0.372 |
+| unmatched (K562 / HCT116 / HEK293T) | 0.025-0.056 | ~0.998 | 0.000 |
+
+Two matched sources land *above* either pairwise ceiling (0.46-0.59), which is the
+sqrt-of-conservation argument working as predicted.
+
+**But matching by lineage is not enough, and the T-cell blend is misallocated.** Primary
+CD4+ T cells transfer to Jurkat at only 0.200 -- below their transfer to RPE1 (0.375) --
+and on a held-out Jurkat panel the T-cell sources reach cosine 0.03-0.05 where K562 reaches
+0.27. Context A is Jurkat, and the published entries blend T-cell evidence at 25% into
+every context.
+
+### Similarity has to be measured off-platform
+
+Basal correlation between a context's control cells and a source screen's control cells
+predicts conservation well *within* the atlas (Pearson 0.794, Spearman 0.895 over twelve
+pairs). Applied to the challenge it ranks chemistry instead of biology -- the challenge,
+the T-cell screens and H1 are all 10x Flex -- and gave context A weights of T-cell 0.74 /
+K562 0.12, the exact inverse of the measured order. It also gave `vcc2025_h1` 0.42 of
+context B's weight while H1 covers **9 of 199** panel targets.
+
+Bridging through DepMap instead, comparing the context's identified line to each source's
+line as bulk profiles, reproduces the measured order (Jurkat: K562 0.483 > HCT116 0.394 >
+HepG2 0.299) and was validated before shipping:
+
+| held out | uniform mean | line-weighted best | delta cosine |
+|---|---|---|---|
+| Jurkat (= context A) | 0.2959 | **0.3266** (gamma 2) | +0.031 |
+| HepG2 | 0.4661 | 0.4642 (gamma 1) | -0.002 |
+| HCT116, challenge panel | 0.1790 | **0.1844** (gamma 1) | +0.005 |
+
+Never harmful at gamma <= 2, harmful at gamma 4. Shipping gamma 1, the value the
+challenge-panel regime prefers. New weights for context A: K562 0.38, HCT116 0.25,
+HEK293T 0.15, T-cell 0.18 total, H1 0.04.
+
+### Two numbers that bound what is reachable now
+
+Per-source signal share on the **challenge** panel -- K562 0.111, HEK293T 0.201, T-cell
+0.119-0.167 -- against 0.37-0.74 on essential panels. The panel deliberately excludes
+common essentials, so we work where the sources are 80-89% noise, and the best legal
+predictor reaches cosine 0.184, i.e. scaled mse 0.024. The expression member stays near
+zero for A/B/C until matched data exists.
+
+And the scale: the optimum for the combined estimator is **0.38-0.39**, against the **0.9**
+every published entry has used. That alone moves raw mse from 5.13 toward 1.0.
+
+### A production bug worth recording, because it looked like a finding
+
+The first production builder estimated and combined effects as log2 proportion ratios, and
+`scripts/calibrate_scale.py` reported cosine 0.040 against the benchmark's 0.184 on the
+same held-out context, panel, sources and weights -- with median row norms of 196-263 and a
+recommended scale of 0.004, which is an estimator asking to predict nothing. The cause was
+the space: in ratio space a gene expressed at a few counts carries both a huge ratio and a
+huge apparent signal, so the per-gene empirical-Bayes weight fails to suppress it. Rebuilt
+in scored space -- `log1p(TS*p)` differences, what the metric reads -- the same construction
+gives **cosine 0.1909** on held-out HCT116 and 0.1264 on held-out K562, with row norms near
+1.0. A 4.6x discrepancy between two implementations of "the same" estimator was the signal;
+it would have shipped silently as a poor score.
+
+The conversion back to the emitter's parameterisation needed two guards, both measured:
+99.9% of the converted |lfc|^2 mass sat on genes below 1 CPM in the context's own controls,
+where our estimate is noise and where `log1p(TS*p)` is 0.049, so the effect is gated on
+context expression and the multiplier is clipped.
+
+### Scale, and the emitter on real challenge data
+
+The optimal global scale for the combined estimator is **0.34-0.41** across two held-out
+contexts, with a flat error curve between 0.2 and 0.5, against the **0.9** every published
+entry has used. On held-out HCT116 the best raw mse is 0.9636, scaled +0.0267.
+
+`src/vcc26/emit.py` was run against the real context A control cells through
+`build_from_effects.py --engine emit`: 400 integer cells per target, per-cell totals around
+20,047 (max 22,222, far under the 10^6 cap), **profile error 0.045%**, 0.5 s per target, and
+**2.10 billion stored entries against the 4.75 billion cap**. The emission path is ready;
+what it carries is the open question.
+
+### The production configuration, and what each piece is worth
+
+Settled by held-out measurement, not by argument. Sources are K562 GWPS, Orion HCT116,
+Orion HEK293T, the three T-cell conditions and VCC2025 H1; per source the effect is a
+scored-space split-half estimate with per-gene empirical-Bayes shrinkage; sources are
+combined by DepMap line similarity to the context's identified line at gamma 1; the
+combined effect is scaled by 0.50 in scored space; conversion to the emitter's multiplier
+gates genes below 1 CPM in the context's own controls and clips |lfc| at 3.
+
+Three configuration choices were tested and two of them went against my expectation:
+
+- **gamma 1, not 2 or 4.** Validated on three held-out contexts; gamma 4 hurt everywhere.
+- **Ungrouped sources, not one vote per cell type.** Grouping the three T-cell conditions
+  is the biologically tidy choice and it LOST on both held-out contexts -- HCT116 0.1968 vs
+  0.2009, K562 0.1503 vs 0.1535. Three correlated screens with independent noise denoise
+  each other. It also lifted H1, which covers 9 of 199 panel targets, from 0.08 to 0.14.
+- **Scale 0.50, measured on the round trip** rather than on the pre-conversion estimate,
+  which recommends 0.34-0.41 and is the wrong quantity: the gate changes the optimum.
+
+A regression run confirms the shipped builder and its validator agree exactly: round-trip
+cosine 0.2009, scaled mse +0.0307 on held-out HCT116, and +0.0131 on held-out K562.
+
+### The call budget wants to be large, which was not the expectation
+
+With precision at chance, `fid = k/max(n_pred, n_conf)` is `p*n_pred/n_conf` when
+under-calling and `p` when over-calling, so under-calling is punished linearly and
+over-calling only through precision decay. The reference budget is also almost
+unpredictable per target: median 121 but quartiles 9 and 612, range 2-5989, and our
+predicted magnitude correlates with it at Spearman **0.187**. Measured on H1 with identical
+effects:
+
+| calls | overall | pds | fid | reach | jac | realized n_sig |
+|---|---|---|---|---|---|---|
+| 524 (no deliberate calls) | +0.0594 | +0.7959 | -0.3774 | +0.0631 | -0.0856 | 524 |
+| 2000 | +0.0911 | +0.7959 | -0.2065 | +0.0591 | -0.0606 | 1670 |
+| 2500 | +0.0975 | +0.7959 | -0.1877 | +0.0733 | -0.0551 | 1998 |
+| 4000 | +0.1059 | +0.7959 | -0.1508 | +0.0717 | -0.0399 | 3006 |
+| **6000** | **+0.1135** | +0.7959 | -0.1219 | +0.0729 | -0.0234 | 4316 |
+| 9000 | +0.1138 | +0.7959 | -0.1114 | +0.0472 | -0.0044 | 6129 |
+| sampler, for reference | +0.0982 | +0.7532 | -0.1341 | +0.0383 | -0.0266 | 2591 |
+
+Monotone up to 6000, then a plateau: 9000 ties on overall (+0.1138 vs +0.1135) but trades
+reach (+0.0472 vs +0.0729) for fid and jac. **6000 is chosen** -- reach's span is 0.896
+against jac's 0.370 and fid's 0.300, so giving up 0.026 of reach to gain 0.010 of fid and
+0.019 of jac is a bad exchange even at equal overall, and the composition is more robust to
+A/B/C having a different budget than H1.
+
+At 6000 **the emitter beats the production sampler on every member**: pds +0.7959 vs
++0.7532, fid -0.1219 vs -0.1341, reach +0.0729 vs +0.0383, jac -0.0234 vs -0.0266, nmae
+-0.0423 vs -0.0415, overall +0.1135 vs +0.0982.
+
+`pds` is identical to four decimals across every budget, which is the mean-preserving tilt
+working exactly as designed: the call set moves the four Wilcoxon members and leaves the
+profile alone. That separation is what the sampler never had, and it is why the emitter
+holds +0.043 on pds while the DE members are tuned independently.
+
+⚠️ The budget is calibrated on H1, whose reference budget has median 120; A/B/C's budgets
+are unknown and cannot be measured. The risk is one-sided: `fid` tends to the directional
+precision itself as `n_pred` grows past `n_conf`, so a large budget degrades gracefully
+whatever the true budget turns out to be, while under-calling is punished linearly -- which
+is what the 524-call arm's -0.3774 is.
+
+The tilt magnitude is settled at `push` 0.6: at 6000 calls, 0.6 / 0.9 / 1.2 give overall
++0.1135 / +0.1130 / +0.1127, a monotone slight decline driven entirely by nmae (-0.0423 /
+-0.0472 / -0.0491). Two things follow. The realized call count saturates (4316 / 4347 /
+4356), so push is NOT the lever that decides how many intended calls clear BH -- the binding
+constraint is genes whose bulk is mostly zeros, where a rank tilt has nothing to move. And
+the nmae drift has a mechanism: a larger tilt needs a larger compensating adjustment in the
+top cells, which is exactly mean-preserving in the POOLED sum but not in the mean of
+per-cell CPM that the DE fold change uses, because those two differ by the
+depth-composition covariance (cell_eval2 issue #286).
+
+### A verified candidate, and what it is forecast to score
+
+`~/vcc-data/campaign/20260912/candidate_v1/prediction.h5ad`, built from `effects_v3`
+through `build_from_effects.py --engine emit --calls 6000 --push 0.6 --workers 3`:
+(360,000 x 18,533), **1,878,638,827 stored entries** against the 4.75 billion cap, 15.05 GB,
+about 250 s per context. Contract checks, independently of the builder's own:
+
+| check | result |
+|---|---|
+| gene axis vs `gene_names.csv`, order-strict | exact match |
+| 3 contexts x 300 targets, 400 cells each | holds |
+| no `non-targeting` rows | holds |
+| target set equals the panel exactly | holds |
+| 3,000 sampled cells | integral, non-negative, totals median 19,703, max 26,531 (cap 10^6) |
+
+Forecast **0.161**, range 0.15-0.18, against the current published 0.142876. Per member:
+pds ~0.62 (emitter measured +0.043 at identical effects), mse ~+0.02 (the shipped
+construction measured +0.0307 and +0.0131 on two held-out contexts), nmae ~+0.112, fid
+~+0.004, reach ~+0.201, jac ~+0.008. The four DE members are forecast by applying the H1
+emitter-vs-sampler DELTAS to the board row rather than H1's absolute values, because those
+do not transfer: H1's sampled arm reads fid -0.134 / reach +0.038 / jac -0.027 while the
+same model on the board read -0.003 / +0.166 / +0.005. The two largest uncertainties are
+pds, where the predictor changed and its effect on A/B/C is unmeasured, and that delta
+transfer.
+
+⚠️ No local fixture can score this end to end. The predictor is validated only on held-out
+atlas contexts and the emitter only on the H1 fixture, whose panel (97 targets) and axis
+(18,080 genes) cannot accept `effects_v3`. The forecast is a composition of two separately
+measured pieces, not a measurement.
+
+The shipped artifact is the **rebuild from corrected code**,
+`~/vcc-data/campaign/20260912/candidate_v2/`: (360,000 x 18,533), **1,870,438,346** stored
+entries, `prediction.vcc` 3,050,260,480 bytes, SHA-256
+`c465847fceb7ae6589d49968b3fa37036be51c6abe59e9c4b67898bb8003de1c`. `vcc prep` passed
+(A=B=C=120,000, targets verified against the official list, counts-preserved) and an
+independent check confirmed the order-strict gene axis, 3 x 300 targets at exactly 400
+cells, no non-targeting rows, and 3,000 sampled cells integral and non-negative with totals
+median 19,642 and max 30,623 against the 10^6 cap. The first build, from code carrying the
+`bulk_tilt` defect, was retired once this one passed the identical checks.
+
+**Submitted** as entry `SHegW1CJIgmQZvLWxFSe` after Bill approved it, and **published at
+0.1251097, rank 191 -- a regression against 0.142876.** I forecast 0.161, so I was
+optimistic by 0.036, and the way I was wrong matters more than the amount.
+
+| member | previous (4ek9) | this entry | delta | forecast |
+|---|---|---|---|---|
+| pds | 0.5815 | **0.6473** | **+0.066** | ~0.62 |
+| mse | 0 (raw 5.129) | 0 (**raw 0.9970**) | 0 | +0.02 |
+| nmae | 0.1125 | 0.0306 | -0.082 | +0.112 |
+| fid | 0.0052 | -0.0211 | -0.026 | +0.004 |
+| reach | 0.1660 | 0.1099 | -0.056 | +0.201 |
+| jac | -0.0079 | -0.0161 | -0.008 | +0.008 |
+
+Three findings, one of which is a failure of my own validation.
+
+**The emission channel is confirmed on the board.** pds 0.5815 -> 0.6473 is the largest
+single-member gain of the campaign, and it beat the forecast. Raw pds is 0.7922.
+
+**The scale correction did what it was built to do.** Raw expression error fell from 5.129
+to **0.9970**, against a baseline near 0.989 -- we are 0.008 from the point where this
+member starts scoring at all, on the widest span of the six. That is a far more tractable
+target than the 5.13 we were carrying.
+
+**But the scale was calibrated for mse alone, and mse scores zero either way.** Shrinking
+effects from 0.9 to 0.5 pushes fold changes toward no-change, which is precisely what nmae
+measures, and it cost reach as well. The members disagree about scale and I optimised one of
+them in isolation.
+
+⚠️ **The held-out fixtures are not representative of A/B/C, and I over-trusted them.** They
+predicted a cosine near 0.20; raw mse 0.9970 implies about **0.055** on the real contexts, a
+3.6x over-estimate. On H1 the emitter beat the production sampler on *every* member; on the
+board it lost five of six. Held-out HCT116 and K562 are an easier task than A/B/C -- sources
+inside the same study, no chemistry gap -- and no future forecast of mine should lean on
+them without that discount.
+
+Bill's three decisions this round: submit this candidate; spend the next effort hunting for
+matched-lineage data rather than renting GPU (compute is not the binding constraint -- the
+measured conservation ceiling bounds any model built from what we hold); and use
+NC-licensed assets with explicit disclosure if Pisces or X-Cell release before November 5.
+
+### Directional accuracy of the new construction, and one negative result
+
+`scripts/direction_bench.py` measures what gates five of the six members: whether the sign
+of the prediction is right on the genes the held-out context confidently moves, and how far
+down our own confidence ranking that survives. The reference set is defined from the
+held-out data alone -- the two halves agree on a gene's sign and the full effect clears 2x
+its split-half noise -- so it is identical for every predictor compared.
+
+| held out | top 5% | top 10% | top 25% | top 50% | all | top 6000 by our confidence |
+|---|---|---|---|---|---|---|
+| HCT116 | 0.5501 | 0.5394 | 0.5252 | 0.5065 | 0.3753 | 0.5164 |
+| K562 | 0.5671 | 0.5521 | 0.5363 | 0.5240 | 0.5136 | 0.5093 |
+
+The last column is the population `fid` actually draws from, and at 0.509-0.516 against a
+baseline of 0.513 it is chance. So the expression member is the only one the new
+construction moves, and `reach` comes from the emitter's ranking rather than from biology.
+
+HCT116's 0.3753 at full depth is *below* chance while its cosine is +0.20, which means the
+prediction anti-correlates with the truth across the bulk of confidently-moved genes and the
+cosine is carried by a minority of high-magnitude ones. The mechanism is compositional:
+renormalising after concentrating change on a few genes pushes every other gene the other
+way, and our few genes are not the truth's few genes. **Centring each target's effect across
+genes confirms the mechanism and fixes nothing worth having**: full depth rises 0.3753 ->
+0.4879, but the top of the ranking is unchanged (0.5501 -> 0.5507), the top-6000 population
+is flat (0.5164 -> 0.5154) and the cosine falls (0.2009 -> 0.1959). K562 is unchanged
+throughout. Not adopted.
+
+### Borrowing strength across similar targets: a clean negative
+
+The source estimates are 80-89% noise on the challenge panel, so averaging each target with
+its functional neighbours should multiply the effective cell count instead of shrinking the
+estimate toward zero. `scripts/kernel_bench.py`, held-out HCT116 on the challenge panel,
+neighbourhoods from DepMap co-essentiality and from cross-half effect similarity (built on
+one half, applied to the other, so a target's own noise never enters its own weights):
+
+| arm | HEK293T source | K562 source |
+|---|---|---|
+| plugin | 0.1329 | 0.0971 |
+| **shrunk (shipped)** | **0.1389** | **0.1078** |
+| depmap k20 / k50 | 0.0704 / 0.0738 | 0.0593 / 0.0680 |
+| effect similarity k20 / k50 | 0.1262-0.1322 | 0.0775-0.0963 |
+
+Every smoothing arm is below plain per-gene shrinkage on both sources, and DepMap
+co-essentiality roughly halves the cosine. The neighbours are drawn from a pool where each
+estimate is itself ~85% noise, so averaging k of them replaces target-specific signal with a
+neighbourhood mean, and functionally similar but distinct targets do not conserve well
+enough to pay for that. Not adopted. This was the last lever available without new data.
+
+The first version of this benchmark was killed rather than finished: 27 configurations over
+a 4,203-target pool is order 1e11 Python-loop operations, and it prints nothing until the
+end. The pool size is pure benchmark cost -- production smooths the 300 panel targets -- so
+it was retried with 6 configurations over 1,200 and answered the same question in minutes.
+
+### A latent defect in the emitter, caught by writing its first test
+
+`tests/test_emit.py` pins what the emission design rests on, and immediately found that
+`bulk_tilt` does not preserve column sums: the compensation was spread EQUALLY over the top
+k cells, which drives the smallest of them negative -- `room` bounds the total the tail can
+give, not the per-cell share -- and the `np.maximum(out, 0)` clamp then silently put that
+mass back. Columns tilted +0.6 gained mass and -0.6 lost it. Fixed by taking the
+compensation in PROPORTION to each tail cell, which is non-negative exactly under the
+condition `room` already enforces.
+
+**The submitted artifact is unaffected.** `Emitter.generate` calls `match_mean` again after
+the tilt, which restores the column sums exactly, and that is confirmed independently by the
+measured 0.045% profile error on real challenge controls and by the profile test passing.
+The defect was a contract violation in a helper, not a wrong prediction -- but it is exactly
+the kind of thing that survives indefinitely in code nobody tests.
+
+Re-measured after the fix, same configuration (6000 calls, push 0.6, H1): overall +0.11332
+against +0.1135, **pds identical at +0.79589**, fid -0.1254 vs -0.1219, reach +0.07684 vs
++0.0729, jac -0.02507 vs -0.0234, nmae unchanged, realized calls 4151 vs 4316. Within noise.
+pds being identical to five decimals is the expected signature: the profile was already
+exact through `match_mean`, and only which genes clear BH moved. 69 tests pass.
+
+A second provenance defect, same class, found by reading back what was actually recorded:
+`build_matched_effects` stored `gamma`, `scale` and the similarity floor in its identity but
+NOT `floor_cpm` or `clip` -- so `cache_valid` would have treated a rebuild at a different
+gate as a cache hit and skipped it, and the shipped effects had no record of a parameter
+worth +0.013 cosine. Fixed, and verified to be provenance-only: rebuilt effects are
+byte-identical to the originals (A `8761d771`, B `2a25b5ba`, C `7619695d`), so the candidate
+built from them stays valid while the lineage is now complete.
+
+### The search for matched-lineage data: four routes, all negative
+
+Contexts A/B/C are Jurkat, HeLa and CAL33, and a matched cell type is the only intervention
+measured to reach the score we need (+0.540 scaled mse against +0.03 cross-context). So the
+question is whether a perturbation screen exists in those lineages. Four independent routes:
+
+- **Keyword search**: no HeLa Perturb-seq, no CAL27/CAL33 Perturb-seq. HNSCC has genome-wide
+  CRISPR *knockout* screens (cisplatin resistance) and patient scRNA-seq (GSE139324,
+  GSE195832), neither of which is a per-perturbation transcriptomic response.
+- **The curated `theislab/sc-pert` index**: K562, HEK293T, MCF10a and mESC. Its only Jurkat
+  entry is Datlinger CROP-seq (GSE92872) at roughly 5,900 cells over ~30 targets -- three
+  orders of magnitude too small for a 300-gene panel.
+- **`vcc datasets list`**: Arc distributes only the controls bundle we already hold.
+- **A direct GEO query** for Perturb-seq/CROP-seq/single-cell CRISPR in HeLa, cervical, head
+  and neck or squamous: 39 items, and every series in the visible set is mouse.
+
+The last lead, **VIPerturb-seq** (bioRxiv 2026.02.12.705613, Zenodo 18460279), resolves to
+no lineage match either: the genome-wide CRISPRi screen is **K562** (57,050 sgRNAs, ~880,000
+cells), the cell-line mixing pilot is K562/HEK293/HAP1 with only 100 sgRNAs against mTOR
+regulators, and the vimentin screen is K562 again. No HeLa, no HNSCC, no Jurkat. **The
+matched-lineage hunt is exhausted.**
+
+Two facts about it are still worth holding. It is **10x Flex**, the challenge's own
+chemistry, where our K562 source (Replogle GWPS) is 10x 3' -- and chemistry demonstrably
+confounds similarity here, since ranking contexts by control-cell correlation ranked
+platform over biology. And it is **CC BY 4.0**, cleaner than Pisces. K562 carries the
+largest weight for context A (0.25) while having the worst measured signal share on the
+challenge panel (0.111), so a second independent genome-wide K562 screen would average that
+noise down. Sized honestly, though, K562 is one source of seven: expect the combined cosine
+to move from about 0.20 to about 0.22, roughly +0.005 scaled mse, against 17.3 GB of Seurat
+objects to parse. Recorded rather than acted on.
+
+### Neighbouring-gene knockdown is already exploited, and could not have mattered anyway
+
+The obvious response to weak `fid` and `reach` is to lean on the one piece of the response
+that is measured, sign-certain and context-independent: CRISPRi knocks down genes near the
+target's TSS. `reach` demands 0.9 purity at the HEAD of our ranking, so promoting those
+pairs looks like a free gain. Measured on `effects_v3` against the Ensembl 110 TSS table:
+
+| context | expressed scored neighbours | median rank percentile | in our top 5% | predicted DOWN, <1 kb |
+|---|---|---|---|---|
+| A | 92 (48 within 1 kb) | 0.020 | 59.8% | 95.8% |
+| B | 81 (45 within 1 kb) | 0.011 | 63.0% | 95.6% |
+| C | 86 (43 within 1 kb) | 0.013 | 65.1% | 95.3% |
+
+The transfer already puts them in the top 1-2% of its own confidence ordering and already
+gets their direction right 95% of the time within 1 kb. There is nothing to promote.
+
+And the ceiling was never there: **117 pairs within 10 kb across all 300 targets**, about 85
+of them expressed and scored, against a `reach` denominator of roughly 36,000
+reference-significant pairs. Even perfect handling of every neighbour moves the member by
+less than a percent. Killed on arithmetic rather than on a failed experiment, which is the
+cheaper way to kill an idea.
+
+### A scale diagnostic that answered the wrong question
+
+`mse` is clamped at zero and unreachable, so the global scale should be chosen for `nmae`,
+which is magnitude-driven. The board says raise it: the previous entry at 0.9 scored raw
+nmae 0.959 and this one at 0.5 scored 0.9829, both better than the no-skill point of 1.0.
+
+A held-out diagnostic said the opposite -- optimum at 0.25, raw nmae >= 1.0000 at *every*
+scale, degrading monotonically to 1.157 at scale 6 -- and it is the diagnostic that is
+wrong. Its gate was a split-half proxy (halves agree on sign, |effect| > 2x noise) which
+admits **7,576 genes per target**, 42% of the axis, where the metric's gate is a
+BH-corrected Wilcoxon set an order of magnitude smaller. On a large, mostly-weak gate the
+true |lfc| is small and any predicted magnitude adds error, so the proxy necessarily
+recommends shrinking to nothing. It measured a different population, not a different answer.
+
+Recorded because the number looked decisive and was not. The valid instruments are the two
+board points and the H1 arms, which use cell-eval2's actual BH-corrected Wilcoxon.
+
+**And then the valid instrument refuted the hypothesis too.** H1 arms on the real gate:
+alpha 1.0 gives nmae -0.0423, alpha 1.5 gives -0.1661, alpha 2.0 gives -0.3620, with overall
+falling +0.1135 -> +0.0964 -> +0.0642. Larger effects make nmae monotonically *worse*, which
+is what the discredited proxy also said. The board comparison that suggested otherwise --
+0.9 scoring raw 0.959 against 0.5 scoring 0.9829 -- is confounded: those two entries differ
+in predictor and emitter as well as scale, so the nmae difference cannot be attributed to
+the scale at all. I flagged that confound when I first wrote it down and then reasoned past
+it. **The scale does not go up.**
+
+The push sweep does confirm its hypothesis, modestly: reach +0.0729 at push 0.6 against
++0.0875 at 0.30 and +0.0884 at 0.15, with realized calls falling 4316 -> 3854 -> 2668 and
+push 0.30 giving the best overall (+0.1163). Weaker push, less saturated p-values, a better
+ordering for reach to read. Worth a few thousandths on H1, which has already mispredicted
+the board's sign on every DE member once.
+
+Net: the emission and scale knobs are measured out at roughly +/-0.02 around where we are.
+Nothing in this family reaches 0.2927.
+
+### Arc's State model: available, installable, and trained on a corpus far too small
+
+I had never tried State, which was a real gap: it is Arc's own model for this exact task, the
+rules ask finalists to disclose how they used it, and its source was already vendored in
+`third_party/state`. `arc-state 0.11.1` installs cleanly into an isolated venv (torch
+2.14.0+cu130, the 3090 verified at sm_86) -- isolated deliberately, because it pulls the 2025
+`cell-eval` alongside torch, transformers, peft, hydra and wandb, and the project venv holds
+the `cell-eval2` scorer every measurement in this journal depends on.
+
+`state tx infer` is the right shape for us: control cells in via `--adata`, a perturbation
+list, `--all-perts`, and `--virtual-cells-per-pert`, which maps onto 400 cells per target.
+And `state tx train` takes a cell-load TOML whose `[zeroshot]` section holds out entire cell
+types -- the README's own example holds out jurkat, which is context A's line.
+
+Two facts decide how much this can be worth.
+
+**The published checkpoints are useless to us.** All four Replogle ST repos
+(`ST-HVG-Replogle`, `ST-SE-Replogle`, `st-se-replogle-full`, `st-x-replogle-full`) contain
+only `fewshot/hepg2/` or `hepg2_0.99/` directories: models fine-tuned for a few-shot HepG2
+benchmark, specialised to a cell type we do not have, with cell-type maps that do not contain
+Jurkat, HeLa or CAL33 -- and *few-shot* presumes perturbation data from the target context,
+which this challenge withholds by construction.
+
+**And `state_subsets` is Arc's 2025 support set, not a genome-scale corpus.** I assumed a
+7.6 GB `k562_gwps.h5` meant genome scale; it is 111,605 cells over **184 perturbations**.
+The union across all six files is **198 distinct perturbations** covering **17 of the 300
+challenge targets**, in five cell types, none of them HeLa or CAL33. Our transfer already
+uses Replogle GWPS at 1.99M cells over 9,867 targets and Orion at 8M cells over ~18k. The
+bundle is a toy beside it.
+
+The gene axis is not a problem: 18,077 of 18,533 challenge genes are shared, the 456 missing
+carry 0.82% of context A's control expression mass, and 123 of them are DE-tested out of
+9,929.
+
+Standing the run up surfaced one real data fact. cell-load refuses to mix log1p-transformed
+with raw data, and it flagged `competition_train.h5` as marked and `k562_gwps.h5` as
+unmarked. The five unmarked files turn out to be log1p after all -- their `expm1` row sums
+cluster at 13,200-14,200 with **CV 0.027-0.066**, the signature of `normalize_total` to a
+fixed target -- so the missing `uns/log1p` marker is an omission. But `competition_train.h5`
+is genuinely different: row sums 29,123-114,234 with **CV 0.441**, normalised to nothing.
+The metadata mismatch was pointing at a real discrepancy rather than a bookkeeping slip, so
+H1 is dropped rather than marked. That costs the largest cell type and the only
+Flex-chemistry match to A/B/C, which is a real loss -- but training across two
+normalisations, or asserting a marker onto data that does not match it, would be worse.
+
+**The comparison is pinned before any State output exists.** Held-out `jurkat.h5` carries 68
+perturbations (median 88 cells, control `non-targeting` at 12,013 cells), written to
+`heldout_jurkat_perts.txt`. Our transfer, weighted by DepMap line similarity to Jurkat
+(K562 0.483, RPE1 0.300, HepG2 0.299), scores **cosine 0.2844** on the 54 of them our atlas
+can measure -- mse 0.9191 at best scale, scaled +0.0733. State has to beat that number on
+those perturbations to justify converting our atlas-scale raw data to cell-load format.
+
+⚠️ That set has **zero overlap with the 300-target challenge panel** and is an
+essential-gene library, the regime where conservation runs 0.35-0.60 rather than the
+0.04-0.35 of non-essential targets. A State win here is an upper bound on what it gives on
+A/B/C, not a forecast of it.
+
+The pipeline stands up: a 20-step smoke run completes in 46 s (239M parameters -- a 100M
+Llama bidirectional backbone, a 29.4M gene decoder) and writes every artifact `state tx
+infer` requires, so evaluation is unblocked. It also wrote 6.9 GB for twenty steps, which is
+worth watching against the disk.
+
+So training on this bundle is unlikely to beat transfer -- which is exactly why it is worth
+an hour of GPU rather than a day. Holding out jurkat entirely and comparing against our
+transfer on the same held-out cell type answers the one question no other experiment can:
+whether a trained transition model generalises across cell types *at all* better than a
+weighted average. A win justifies converting our atlas-scale raw data to cell-load format; a
+loss kills the path cheaply.
+
+### External options, both closed today
+
+X-Atlas/Pisces contains genome-wide CRISPRi in Jurkat resting and activated -- an exact
+match for context A -- and its HuggingFace repository still reads "Coming Soon". X-Cell,
+built for this task and reporting Pearson-delta 0.51 on held-out contexts against STATE's
+0.10, says "model weights and inference code coming soon". Both are CC BY-NC-SA 4.0, which
+is a licence question for a $100,000 prize and Bill's call, not mine. Worth re-checking
+before the November 5 deadline; neither is actionable now.
 
 Reviewed Claude's `c4d19b8` changes and completed the atlas/denoising work. The useful improvement was the authors' donor-adjusted T-cell DESeq2 estimates combined with the existing GWPS/HCT116 backbone. First entry **`xtnwIjx3k3rdbbNAclcP`: 0.1396112391, rank 126**, versus previous entry 0.1176299916 and previous best 0.1232778329. All five non-MSE scaled metrics improve; raw MSE falls from 6.5403 to 5.1292 but still scores zero. Leader `iCell` remains 0.2872087252.
 
@@ -816,3 +2368,8 @@ Depth-matched fixture (h1_fix400: 400 cells/pert, 18,400 ctrl, ~20k UMI — chal
 
 Status: **published**. Overall: **0.11762999159597935**. Rank: **214**.
 Full result: `~/vcc-data/submissions/20260911_feng_exploratory/official_result.json`.
+
+
+## 2026-09-12 — second authorized entry result
+
+Queued second entry published: `4ek9R9eUoWKdhOru7CDK`; overall **0.14287615713492846**, rank 125. Previous official overall 0.13961123914626497. Full six-metric receipt: `/home/billmdevs/vcc-data/submissions/20260912_deseq_confident/official_result.json`.

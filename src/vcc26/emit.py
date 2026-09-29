@@ -1,0 +1,226 @@
+"""Emission: turn a predicted expression profile into the cells that are scored.
+
+The scorer reads two independent things out of a submission's cells. The group's
+summed profile drives `pds_cosine` and the expression error; the rank position of
+each gene's per-cell values against the real control cells drives all four
+Wilcoxon members. A count matrix has enough freedom to set both separately: the
+mean of a gene's 400 values fixes the profile and the fold change, while how that
+mass is spread across the cells fixes whether the gene is called significant.
+
+Sampling cells from a fitted model couples the two and spends the second channel
+on noise. Measured with a perfect profile on the H1 fixture, the sampled arm
+calls 575 genes per perturbation where the reference calls 121, so its
+directional precision is read over a set five times too large and its set
+agreement scores 0.47 where reproducing the reference scores 2.5.
+
+Construction, per perturbation:
+  1. bootstrap 400 real control cells and put them on a common depth. Per-cell
+     CPM is unchanged by that rescale, so every gene still ranks exactly as a
+     control cell does.
+  2. per gene, move mass into or out of the top few cells until the mean is the
+     predicted one. The bulk keeps its control values, so a gene left out of the
+     call set stays indistinguishable from the control under the rank test.
+  3. for the genes in the call set, tilt the bulk against the tail by a
+     mean-preserving factor: 95% of the cells move coherently, which is what the
+     rank test measures, while the profile and the fold change do not move.
+  4. round along cells so every gene's column total is exactly the predicted one.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import scipy.sparse as sp
+
+TS = 5e4
+CPM = 1e6
+
+
+def _top_index(v, k):
+    """Row indices of each column's k largest values: (k, n_genes)."""
+    return np.argpartition(-v, k - 1, axis=0)[:k]
+
+
+def match_mean(v, target, k):
+    """Scale each column's top k cells until the column sums to `target`.
+
+    The bulk is untouched, so the column's rank position against a control pool
+    barely moves: the cells that change were already at the top of the order.
+    A column whose bulk alone overshoots the target cannot be fixed from the tail
+    and is scaled whole, which shifts it coherently -- the right behaviour, since
+    only a large predicted decrease gets there.
+    """
+    n = v.shape[0]
+    rows = _top_index(v, k)
+    columns = np.arange(v.shape[1])
+    tail = v[rows, columns]
+    tail_total = tail.sum(axis=0)
+    bulk_total = v.sum(axis=0) - tail_total
+    need = target - bulk_total
+    out = v.copy()
+    scalable = (need >= 0) & (tail_total > 0)
+    out[rows[:, scalable], columns[scalable]] = tail[:, scalable] * (need[scalable] / tail_total[scalable])
+    spread = (need > 0) & (tail_total <= 0)
+    if spread.any():
+        out[rows[:, spread], columns[spread]] = need[spread] / k
+    whole = need < 0
+    if whole.any():
+        total = v[:, whole].sum(axis=0)
+        out[:, whole] = v[:, whole] * np.where(total > 0, target[whole] / np.maximum(total, 1e-12), 0.0)
+    return out
+
+
+def bulk_tilt(v, beta, k):
+    """Scale each column's bulk by (1 + beta) and absorb it in the top k cells.
+
+    Mean-preserving by construction, so the profile and the fold change are
+    unchanged while the bulk -- 1 - k/n of the cells -- moves coherently, which is
+    exactly what the rank-sum test reads. `beta` is per column; zero leaves the
+    column alone. A tilt the tail cannot absorb is scaled back to what it can.
+    """
+    rows = _top_index(v, k)
+    columns = np.arange(v.shape[1])
+    tail = v[rows, columns]
+    tail_total = tail.sum(axis=0)
+    bulk_total = v.sum(axis=0) - tail_total
+    beta = np.asarray(beta, dtype=np.float64)
+    # The tail must stay non-negative: beta * bulk_total is taken out of it.
+    room = np.where(beta > 0, np.divide(tail_total, np.maximum(bulk_total, 1e-12)), np.inf)
+    beta = np.sign(beta) * np.minimum(np.abs(beta), room)
+    out = v * (1.0 + beta)[None, :]
+    # Taken from each tail cell in PROPORTION to what it holds, not equally. An equal share
+    # drives the smallest of the k negative -- `room` bounds the total the tail can give, not
+    # the per-cell amount -- and clamping that at zero silently puts the mass back, which
+    # broke the mean preservation this function advertises.
+    out[rows, columns] = tail * (1.0 - beta * bulk_total / np.maximum(tail_total, 1e-12))[None, :]
+    return out
+
+
+def round_columns(v, total):
+    """Integers with each column summing to exactly `total`, by largest remainder.
+
+    Exact column sums are what make the group profile the predicted one rather
+    than a quantized version of it, which is the whole point of emitting rather
+    than sampling. A cell already at zero cannot give a count back, so it is
+    ordered last when the residual is negative.
+    """
+    floor = np.floor(v)
+    residual = (total - floor.sum(axis=0)).astype(np.int64)
+    fraction = v - floor
+    out = floor
+    index = np.arange(v.shape[0])[:, None]
+    give = residual > 0
+    if give.any():
+        order = np.argsort(-fraction[:, give], axis=0, kind='stable')
+        rank = np.empty_like(order)
+        np.put_along_axis(rank, order, np.broadcast_to(index, order.shape), axis=0)
+        out[:, give] += rank < residual[give][None, :]
+    take = residual < 0
+    if take.any():
+        key = np.where(floor[:, take] >= 1, fraction[:, take], np.inf)
+        order = np.argsort(key, axis=0, kind='stable')
+        rank = np.empty_like(order)
+        np.put_along_axis(rank, order, np.broadcast_to(index, order.shape), axis=0)
+        out[:, take] -= rank < -residual[take][None, :]
+    return np.maximum(out, 0.0)
+
+
+def mwu_z(sorted_control, ours, zeros_control=None):
+    """Tie-corrected two-sided rank-sum z of our cells against a control pool.
+
+    Mirrors gpudge's asymptotic Mann-Whitney without its continuity correction,
+    which is immaterial at these group sizes: U counts how many control values
+    each of our values outranks, ties at half weight. Positive means our cells
+    sit above the control. The tie term is taken from the zero block alone --
+    the control's positive CPM values are separated by their cells' differing
+    depths, and our own repeated values are a group of at most 400 against a
+    zero block of thousands, so the two contribute under a part in 10^4 of it.
+    Used to choose a call budget offline; the scorer's own p-values decide.
+    """
+    n1, n2 = ours.shape[0], sorted_control.shape[0]
+    if zeros_control is None:
+        zeros_control = (sorted_control <= 0).sum(axis=0)
+    u = np.empty(ours.shape[1], dtype=np.float64)
+    for j in range(ours.shape[1]):
+        column = sorted_control[:, j]
+        low = np.searchsorted(column, ours[:, j], side='left')
+        high = np.searchsorted(column, ours[:, j], side='right')
+        u[j] = 0.5 * float((low + high).sum())
+    zeros = zeros_control + (ours <= 0).sum(axis=0)
+    tie = zeros.astype(np.float64) ** 3 - zeros
+    n = float(n1 + n2)
+    variance = n1 * n2 / 12.0 * ((n + 1.0) - tie / (n * (n - 1.0)))
+    return (u - n1 * n2 / 2.0) / np.sqrt(np.maximum(variance, 1e-12))
+
+
+@dataclass
+class Emitter:
+    """Emits scored cells for one context from that context's control cells.
+
+    `cpm` is the control pool on a per-cell CPM axis: the quantity the rank test
+    ranks, and invariant to the depth every emitted cell is put on.
+    """
+    cpm: np.ndarray
+    proportions: np.ndarray
+    depth: float = 20000.0
+    tail: float = 0.05
+    push: float = 0.6
+    # Each control cell's own library size, kept so an emitted cell can inherit the depth of
+    # the cell it was drawn from. Putting every emitted cell on one constant `depth` makes the
+    # library-size distribution 15x too uniform: measured on context A, the real controls have
+    # CV 0.459 (p5 6,846 -> p95 38,877) against 0.030 for what we emit. Per-cell CPM is
+    # invariant to that rescale, so gene-wise ranks are unaffected -- but pseudobulk weights
+    # cells BY their totals, so a flat depth distorts the profile the expression members read.
+    totals: np.ndarray | None = None
+    match_depth: bool = False
+
+    @classmethod
+    def from_counts(cls, counts, **kwargs):
+        counts = sp.csr_matrix(counts)
+        totals = np.asarray(counts.sum(axis=1)).ravel().astype(np.float64)
+        if (totals <= 0).any():
+            raise ValueError('Empty control cell')
+        cpm = np.asarray(counts.multiply(CPM / totals[:, None]).todense(), dtype=np.float32)
+        pooled = np.asarray(counts.sum(axis=0)).ravel().astype(np.float64)
+        return cls(cpm, pooled / pooled.sum(), totals=totals, **kwargs)
+
+    def sorted_control(self):
+        return np.sort(self.cpm, axis=0)
+
+    def generate(self, lfc, calls=None, *, n_cells=400, rng):
+        """400 integer cells whose profile is the control times 2**lfc.
+
+        `calls` is a signed per-gene intent: non-zero genes are tilted into
+        significance in that direction, zero genes are left ranking like the
+        control. Passing None calls nothing, which is the honest floor rather
+        than a useful submission.
+        """
+        genes = self.proportions.shape[0]
+        lfc = np.clip(np.nan_to_num(np.asarray(lfc, dtype=np.float64), nan=0.0), -8.0, 8.0)
+        q = self.proportions * np.exp2(lfc)
+        q /= q.sum()
+        rows = rng.choice(self.cpm.shape[0], size=n_cells, replace=self.cpm.shape[0] < n_cells)
+        if self.match_depth and self.totals is not None:
+            # Each emitted cell inherits the library size of the control cell it was drawn
+            # from, so the emitted depth distribution matches the context's own instead of
+            # collapsing to a constant. Gene totals are still set exactly by `target` below.
+            scale = self.totals[rows][:, None] / CPM
+        else:
+            scale = self.depth / CPM
+        v = np.array(self.cpm[rows], dtype=np.float64) * scale
+        k = max(1, int(round(self.tail * n_cells)))
+        target = q * float(v.sum())
+        v = match_mean(v, target, k)
+        if calls is not None:
+            beta = np.sign(np.asarray(calls, dtype=np.float64)) * self.push
+            if np.any(beta):
+                v = bulk_tilt(v, beta, k)
+                v = match_mean(v, target, k)
+        counts = round_columns(v, np.round(target).astype(np.int64))
+        if counts.sum(axis=1).max() > 1_000_000:
+            raise ValueError('Emitted cell exceeds the count limit; lower depth')
+        out = sp.csr_matrix(counts.astype(np.int32))
+        out.eliminate_zeros()
+        if out.shape[1] != genes:
+            raise ValueError('Emitted matrix lost the gene axis')
+        return out

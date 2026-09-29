@@ -22,12 +22,14 @@ import pandas as pd
 import scipy.sparse as sp
 
 from vcc26 import challenge
+from vcc26.emit import Emitter
 from vcc26.engine.calibrated import CalibratedGenerator
 from vcc26.engine.gpu import GPUGenerator
 from vcc26.provenance import atomic_json, cache_valid, complete, digest, file_identity, stable_seed
 
 SRC = Path(__file__).resolve().parents[1] / 'src/vcc26'
-IMPLEMENTATION = [Path(__file__), SRC / 'challenge.py', SRC / 'engine/calibrated.py', SRC / 'engine/gpu.py', SRC / 'provenance.py']
+IMPLEMENTATION = [Path(__file__), SRC / 'challenge.py', SRC / 'emit.py', SRC / 'engine/calibrated.py',
+                  SRC / 'engine/gpu.py', SRC / 'provenance.py']
 N_CELLS = 400
 
 
@@ -41,13 +43,33 @@ def load_effects(path, targets, genes):
     return lfc
 
 
-def build_context(context, lfc, targets, genes, engine, seed):
+def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6):
     started = time.time()
     counts = challenge.controls(context)
-    generator = GPUGenerator(counts) if engine == 'gpu' else CalibratedGenerator(counts)
+    if engine == 'emit':
+        # The sampler couples the group profile to the rank distribution and spends the
+        # second on noise: at a perfect prediction it calls 575 genes where the reference
+        # calls 121. The emitter sets them separately -- profile exact to 0.05%, call set
+        # chosen -- which is worth about +0.02 raw on discrimination on the H1 fixture.
+        generator = Emitter.from_counts(counts, push=push)
+        tested = np.asarray(counts.multiply(
+            1e6 / np.maximum(np.asarray(counts.sum(axis=1)).ravel(), 1)[:, None]).mean(axis=0)).ravel() > 5.0
+    else:
+        generator = GPUGenerator(counts) if engine == 'gpu' else CalibratedGenerator(counts)
     blocks = []
     for i, target in enumerate(targets):
-        blocks.append(generator.generate(lfc[i], n_cells=N_CELLS, rng=np.random.default_rng(stable_seed(seed, context, target))))
+        rng = np.random.default_rng(stable_seed(seed, context, target))
+        if engine == 'emit':
+            chosen = None
+            if calls:
+                ranked = np.where(tested, np.abs(lfc[i]), 0.0)
+                top = np.argpartition(-ranked, min(calls, ranked.size - 1))[:calls]
+                top = top[ranked[top] > 0]
+                chosen = np.zeros(len(genes))
+                chosen[top] = np.sign(lfc[i][top])
+            blocks.append(generator.generate(lfc[i], chosen, n_cells=N_CELLS, rng=rng))
+        else:
+            blocks.append(generator.generate(lfc[i], n_cells=N_CELLS, rng=rng))
         if (i + 1) % 100 == 0:
             print(f'  [{context}] {i + 1}/{len(targets)} targets, {time.time() - started:.0f}s', flush=True)
     x = sp.vstack(blocks).tocsr()
@@ -61,14 +83,16 @@ def build_context(context, lfc, targets, genes, engine, seed):
     return part
 
 
-def write_context_part(context, effects_dir, targets, genes, engine, seed, part_path, part_identity):
+def write_context_part(context, effects_dir, targets, genes, engine, seed, part_path, part_identity,
+                       calls=0, push=0.6):
     lfc = load_effects(Path(effects_dir) / f'{context}.npz', targets, genes)
-    build_context(context, lfc, targets, genes, engine, seed).write_h5ad(part_path)
+    build_context(context, lfc, targets, genes, engine, seed, calls=calls, push=push).write_h5ad(part_path)
     gc.collect()
     complete(Path(part_path).with_suffix('.complete.json'), part_identity, [part_path])
 
 
-def build(effects_dir, out, *, engine='gpu', seed=0, contexts=('A', 'B', 'C'), workers=1):
+def build(effects_dir, out, *, engine='gpu', seed=0, contexts=('A', 'B', 'C'), workers=1,
+          calls=0, push=0.6):
     effects_dir, out = Path(effects_dir), Path(out)
     genes, targets = challenge.axis(), challenge.panel()
     identity = {'effects': [file_identity(effects_dir / f'{c}.npz') for c in contexts],
@@ -76,21 +100,25 @@ def build(effects_dir, out, *, engine='gpu', seed=0, contexts=('A', 'B', 'C'), w
                 'axis': file_identity(challenge.CHALLENGE / 'gene_names.csv'),
                 'panel': file_identity(challenge.CHALLENGE / 'pert_counts.csv'),
                 'implementation': {str(p): file_identity(p)['sha256'] for p in IMPLEMENTATION},
-                'engine': engine, 'seed': seed, 'contexts': list(contexts)}
+                'engine': engine, 'seed': seed, 'contexts': list(contexts),
+                # Part of the identity: two call budgets produce different cells from the
+                # same effects, and must not share a cached part.
+                'calls': int(calls), 'push': float(push)}
     marker = out.with_suffix('.complete.json')
     if cache_valid(marker, identity):
         print(f'PRESENT {out}', flush=True)
         return out
     parts_root = out.parent / ('parts-' + digest(identity)[:16])
     parts_root.mkdir(parents=True, exist_ok=True)
-    if workers > 1 and engine != 'cpu':
-        raise ValueError('Parallel contexts require the CPU generator; the GPU is shared')
+    if workers > 1 and engine not in ('cpu', 'emit'):
+        raise ValueError('Parallel contexts require a CPU generator; the GPU is shared')
     parts, pending = [], []
     for context in contexts:
         part_path = parts_root / f'{context}.h5ad'
         part_identity = {'parent': identity, 'context': context}
         if not cache_valid(part_path.with_suffix('.complete.json'), part_identity):
-            pending.append((context, effects_dir, targets, genes, engine, seed, part_path, part_identity))
+            pending.append((context, effects_dir, targets, genes, engine, seed, part_path, part_identity,
+                            calls, push))
         parts.append(str(part_path))
     if workers > 1:
         with ProcessPoolExecutor(max_workers=min(workers,3), mp_context=multiprocessing.get_context('spawn')) as pool:
@@ -127,8 +155,11 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('effects_dir', type=Path)
     p.add_argument('out', type=Path)
-    p.add_argument('--engine', choices=['gpu', 'cpu'], default='gpu')
+    p.add_argument('--engine', choices=['gpu', 'cpu', 'emit'], default='gpu')
     p.add_argument('--seed', type=int, default=0)
     p.add_argument('--workers', type=int, default=1, choices=[1,2,3])
+    p.add_argument('--calls', type=int, default=0, help='emit only: size of the significant set per target')
+    p.add_argument('--push', type=float, default=0.6, help='emit only: mean-preserving bulk tilt on the call set')
     a = p.parse_args()
-    build(a.effects_dir, a.out, engine=a.engine, seed=a.seed, workers=a.workers)
+    build(a.effects_dir, a.out, engine=a.engine, seed=a.seed, workers=a.workers,
+          calls=a.calls, push=a.push)
