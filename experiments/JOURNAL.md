@@ -1,3 +1,128 @@
+## 2026-09-30 (bundle) — official scorer: nothing beats the shipped configuration, and my invariance claim was wrong
+
+Bundled the three measured-positive levers and put them through the real generator and scorer.
+`grade` is an EMITTER parameter and `trans_cap`/confidence are EFFECTS parameters, so the test
+is: build H1 effects with and without per-target confidence, emit both with grade 0.9, score both
+officially at two global scales.
+
+| arm | BOARD | pds | mse | nmae | fid | reach | jac | raw mse |
+|---|---|---|---|---|---|---|---|---|
+| **shipped, alpha 0.70** | **+0.1869** | +0.8189 | 0 | +0.0785 | +0.0051 | +0.1529 | +0.0661 | 1.7529 |
+| **shipped, alpha 1.00** | +0.1845 | +0.8163 | 0 | +0.0459 | +0.0106 | +0.1636 | +0.0706 | 3.0467 |
+| + confidence (mean-normalised) | +0.1794 | +0.8144 | 0 | +0.0368 | +0.0115 | +0.1438 | +0.0702 | 3.2881 |
+| + confidence (shrink-only, fixed) | +0.1840 | +0.8141 | 0 | **+0.0746** | +0.0063 | +0.1434 | +0.0655 | **1.8320** |
+
+**Nothing beats what we already ship.** The shrink-only form is a wash (-0.0005); the first form
+was -0.0051 because of an ordering bug of mine (below). The expression channel improves a lot --
+raw mse 3.0467 -> 1.8320 and nmae +0.0459 -> +0.0746 -- and the DE members pay all of it back
+(reach -0.0202, jac -0.0051, fid -0.0043). The same accuracy-versus-other-channel trade, in a
+third form.
+
+### Two corrections to my own claims, both found by running it properly
+
+**1. "Per-target weighting is provably pds-free" is FALSE for a submission.** It is true for the
+effect matrix -- asserted at 0.00e+00, and the two effect files score pds identically (1.000000
+both) -- and it is destroyed by emission. Even after fixing the implementation to a verified pure
+per-row shrink (max deviation **4.4e-16**, scale range 0.376-1.000), emitted raw `pds_cosine`
+still moved 0.8681 -> 0.8672. Per-target magnitude changes which genes clear the 400-cell
+detection threshold and where log1p and rounding land, and none of that is scale-invariant.
+**An invariance proved on the effect matrix says nothing about the scored submission.** This is
+the same category of error as optimising per-target cosine: reasoning about the wrong object.
+
+**2. An ordering bug: the weight was applied BEFORE `trans_cap` clips.** Rows scaled above 1
+then hit the +-3 clip at different points, so the operation was not a per-row rescaling at all --
+measured max deviation **1.334** from the nearest per-row scaling of the baseline. Fixed by
+normalising the weight to max 1 (shrink only, which is also the honest statement of the intent --
+decline to bet where the perturbation did not work) and applying it after the clip. That recovered
+-0.0051 to -0.0005, so most of the apparent harm was my bug rather than the idea.
+
+### Standing position
+
+The shipped configuration -- `trans_cap 3.0` + `Emitter.grade 0.9`, corpora K562-GWPS + HCT116
+equal-weighted, mix 0.5, scale 0.9, calls 12000, push 0.6 -- has now survived challenges from
+co-dependency pooling, a third corpus, a corpus swap, corpus reweighting, per-gene reliability
+shrinkage, the ESM-2 residual, the cross-study reliability calibration, and per-target confidence
+weighting. Eight measured refutations, all end-to-end or board-confirmed.
+
+The one open question is the global scale: H1 prefers alpha 0.70 (+0.1869 against +0.1845), worth
++0.0024 there, but the board has refuted global shrinkage before -- its raw nmae 0.9317 is already
+better than H1's alpha-optimum and the 17.75x-smaller entry read 0.982. H1 alone does not license
+it, and its DE gains transfer at 26-44%. Not shipping on that evidence.
+
+## 2026-09-30 (filtered subset) — guide quality predicts reproducibility 3.4x, and per-target weighting is provably pds-free
+
+Pulled `genome_wide_filtered.rds` (3.61 GB, MD5 verified `ac52c412...`, CC-BY-4.0) -- one of three
+files in the VIPerturb Zenodo record that had not been downloaded. Imported and built as
+`atlas/viperturb_k562_filtered` (326,247 cells, 6,724 targets, 18,111 genes) with
+`scripts/viperturb_filtered_atlas.py`, kept separate from Codex's three-bin builder so its
+manifest-census, cross-bin NTC-duplication and gene-axis checks are not weakened; the checks
+dropped are named in the identity record.
+
+**As a transfer source it is worse, not better.** The authors' filter selects clean guide
+FINGERPRINTS, not depth: 124 of 300 challenge targets survive against 300, 52 reach 50 cells
+against 109, none reach 100, and only 7,949 control cells remain. So the filter halves usable
+panel coverage at unchanged depth.
+
+### But the filter predicts cross-study reproducibility, 3.4x
+
+Tested on ONE screen against ONE independent study, splitting identical estimates by whether the
+target survived the filter -- no processing or composition confound:
+
+| split | w (VIPerturb as x) | w (Replogle as x) | n |
+|---|---|---|---|
+| **passed filter** | **0.0379** | **0.0400** | 1171 |
+| failed filter | 0.0109 | 0.0118 | 1649 |
+| all shared | 0.0224 | 0.0241 | 2820 |
+
+It holds in BOTH directions, so the filter marks perturbations whose response is genuinely more
+reproducible rather than ones a single assay measured well -- the only version that could transfer.
+
+### The mechanism is on-target knockdown, which every screen carries
+
+A passing fingerprint should mean the guide achieved real knockdown. Splitting by the source's own
+on-target delta instead, reliability is **monotone across quintiles**:
+
+| knockdown quintile | w | % passing fingerprint |
+|---|---|---|
+| strongest | **0.0428** | 49.1% |
+| q2 | 0.0283 | 47.0% |
+| q3 | 0.0251 | 44.0% |
+| q4 | 0.0235 | 38.9% |
+| weakest | **0.0161** | 38.2% |
+
+2.7x from weakest to strongest, tracking fingerprint passage, and available for **all 300 panel
+targets in every screen**. The fingerprint annotation was the clue; on-target knockdown is the
+usable form of it.
+
+### Per-target weighting: the first lever with a provably zero pds cost
+
+`pds_cosine` is a cosine retrieval score and every pairwise cosine is invariant to per-ROW
+scaling, so weighting a target's whole effect vector cannot move pds. **Asserted, not assumed**
+(delta 0.00e+00), and confirmed in every arm below -- pds is bit-identical throughout. That makes
+per-target scaling a provably safe class, unlike every per-gene or cross-target operation this
+campaign has tried.
+
+Each scheme scored at its OWN optimal global scale, because raw mse is dominated by total energy
+and a shared scale would just re-measure which scheme carries less:
+
+| held out | plain | confidence-weighted | confidence^2 | inverse-confidence (control) |
+|---|---|---|---|---|
+| orion_hek293t | 0.9891 (0.0000) | **0.9875 (+0.0006) SCORES** | 0.9873 (+0.0008) | 0.9920 (0.0000) |
+| orion_hct116 | 0.9723 (+0.0166) | **0.9673 (+0.0219)** | 0.9661 (+0.0231) | 0.9806 (+0.0078) |
+| replogle_k562_gwps | 0.9845 (+0.0038) | **0.9834 (+0.0050)** | 0.9838 (+0.0045) | 0.9875 (+0.0006) |
+
+Improves raw mse in 3/3 at zero pds cost, and the **inverse-confidence control is worse in 3/3** --
+so the direction of the signal is real rather than an artifact of any per-target reweighting.
+
+**Size, honestly: +0.0024 mean scaled mse, about +0.0004 overall.** And the CEILING of the whole
+lever is modest by construction: per-target weighting can at best put every target at its own
+floor `1 - c_p^2`, so with c_p ~ 0.1-0.2 the best reachable is raw ~0.96-0.99, i.e. **at most
+about +0.03 scaled mse, +0.005 overall**, even with a perfect confidence signal. Worth taking as
+part of a bundle; not worth a slot alone.
+
+The durable results of the round are the two facts: **guide quality / on-target knockdown predicts
+cross-study reproducibility by 2.7-3.4x**, and **per-target scaling is provably pds-free.**
+
 ## 2026-09-30 (rich calibration) — the reproducible part of an effect is SHARED, and that explains the whole campaign
 
 `scripts/rich_reliability.py`: gradient-boosted `w(features)` on eleven continuous features,

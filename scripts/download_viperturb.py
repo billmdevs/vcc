@@ -27,9 +27,19 @@ def download(item):
     partial.replace(path);atomic_json(path.with_suffix('.verified.json'),dict(source=item['links']['self'],bytes=item['size'],md5=actual,license='CC-BY-4.0',record='https://zenodo.org/records/18460279'))
     print('VERIFIED',path.name,actual,flush=True);return str(path)
 
+DEFAULT=['genome_wide_binA.RDS','genome_wide_binB.RDS','genome_wide_binC.RDS','genome_wide_manifest.txt']
+
 if __name__=='__main__':
+    import argparse
+    ap=argparse.ArgumentParser();ap.add_argument('--files',nargs='*',default=DEFAULT,
+        help='keys from the Zenodo record; default is the unfiltered genome-wide release')
+    a=ap.parse_args()
     ROOT.mkdir(parents=True,exist_ok=True)
     response=requests.get('https://zenodo.org/api/records/18460279',timeout=45);response.raise_for_status();record=response.json();atomic_json(ROOT/'record.json',record)
-    items=[x for x in record['files'] if x['key'] in ['genome_wide_binA.RDS','genome_wide_binB.RDS','genome_wide_binC.RDS','genome_wide_manifest.txt']]
+    available={x['key'] for x in record['files']}
+    missing=set(a.files)-available
+    if missing:raise SystemExit('Not in record: '+', '.join(sorted(missing))+'; available: '+', '.join(sorted(available)))
+    items=[x for x in record['files'] if x['key'] in set(a.files)]
     with ThreadPoolExecutor(max_workers=3) as pool:paths=list(pool.map(download,items))
-    atomic_json(ROOT/'downloads.complete.json',dict(files=paths,record='https://zenodo.org/records/18460279'));print('COMPLETE',flush=True)
+    atomic_json(ROOT/('downloads.complete.json' if set(a.files)==set(DEFAULT) else 'downloads.extra.json'),
+                dict(files=paths,record='https://zenodo.org/records/18460279'));print('COMPLETE',flush=True)
