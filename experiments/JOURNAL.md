@@ -1,3 +1,125 @@
+## 2026-09-29 (ESM-2) — the untried podium feature, tried; not shippable, and cheap to learn
+
+Arc's `ESM2_pert_features.pt` was already on disk (19,790 symbols x 5,120 dims), so no embedding
+run was needed. `scripts/esm_model.py` is the 2025 runner-up's shape -- a small fully connected
+net on pseudobulk taking the perturbed gene's ESM-2 embedding plus the context's aggregated
+control profile, predicting the DELTA -- with two changes taken from this round's measurements:
+an InfoNCE term over cosine similarity (a differentiable stand-in for pds, because a pure MSE
+objective is minimised by predicting the conditional mean, which is exactly how pooling failed),
+and a low-rank learned response basis, since 3 contexts and ~24k pairs cannot support a dense
+head.
+
+**ESM-2 alone loses badly.** Held out on hek293t, 300 epochs: pds 0.6050 against plain transfer's
+0.6985. Expected in hindsight and worth stating: a protein sequence is much weaker evidence about
+a gene's transcriptional consequences than a MEASUREMENT of that same perturbation in a different
+cell type. The runner-up used ESM-2 *alongside* public Perturb-seq, not instead of it.
+
+**As a residual on transfer it improves pds in every context and is still not shippable.**
+Transfer is an input and a skip connection, with a zero-initialised gain, so the model starts at
+the baseline and must earn its way above it:
+
+| held out | baseline pds | best pds (epoch) | pds gain | nmae change | between-target |
+|---|---|---|---|---|---|
+| orion_hek293t | +0.4385 | +0.4643 (3) | +0.0258 | -0.0142 | 0.0168 -> 0.0990 |
+| orion_hct116 | +0.4260 | **+0.5732** (2) | +0.1472 | -0.0181 | 0.0195 -> 0.1896 |
+| replogle_k562_gwps | +0.4249 | +0.4392 (3) | +0.0143 | -0.0218 | 0.0156 -> 0.2385 |
+
+Weighted by measured transfer (pds 0.41, nmae 1.49): **+0.0056 / -0.0018 / -0.0044, mean
+-0.0002**, negative in two of three. Four separate reasons not to ship it:
+
+1. nmae degrades in every context, and nmae transfers 3.6x better than pds.
+2. **Between-target cosine inflates 6-15x** (to 0.099-0.239 against the truth's 0.0125). Not
+   identical to the pooling failure -- pooling REPLACED target-specific signal and local pds fell,
+   while this ADDS a shared component and local pds rises -- but it is the same direction of
+   travel on the one quantity the board punishes, and unverified at the emitter.
+3. **The best epoch is 2 or 3 and differs by context**, so it needs a validation context to stop
+   on. We have three screens in total; spending one on early stopping leaves two to train from.
+4. Unstable: epoch-1 pds read +0.4984 at lr 1e-3 and +0.4391 at lr 3e-4 -- a spread the size of
+   the claimed gain.
+
+**The local suite paid for itself immediately.** This whole result -- two model formulations, three
+held-out contexts, a learning-rate and lambda sweep -- cost about half an hour. Through the
+emitter and the official scorer it would have been roughly 20 configurations x 40 minutes, i.e.
+most of a day, for the same negative.
+
+One real bug found on the way: zero-initialising BOTH the residual gain and the head's last layer
+makes the correction a product of two zeros, whose gradient with respect to both factors is zero.
+The output sat frozen at the transfer baseline for 300 epochs, reporting the baseline's numbers
+exactly. Zero the gain only (ReZero/LayerScale). Worth remembering for any future residual head.
+
+What would change the verdict is the same thing as everywhere else today: more independent
+contexts, for training AND for an honest early-stopping split.
+
+## 2026-09-29 (podium review) — pds is computable offline, which changes what is testable
+
+Bill sent the 2025 wrap-up again. The useful pattern is not any single architecture, it is that
+**all three podium teams optimised against the metric suite rather than against accuracy**:
+1st a fused PDS + DES + small-weight MAE loss, 2nd "explicitly metric-driven, recognizing PDS
+carried roughly twice the weight of DES", 3rd a global linear scaling "optimized for PDS". This
+round measured exactly why that is the right call -- transfer cosine and pds are anti-correlated
+across source configurations, so accuracy-driven tuning buys a member we already have at the
+price of the one we cannot afford.
+
+### The enabler: `pds_cosine` needs only the effect matrix
+
+From `cell_eval2/metrics/discrimination.py`, `pds_p = 1 - rank_p / D` with rank_p the number of
+OTHER perturbations whose real effect is nearer (cosine) to our predicted effect for p than p's
+own real effect is. **No emitted cells are required.** `src/vcc26/evalx/local_suite.py` computes
+pds, mse and nmae from effect matrices on the board's scale, and validated:
+
+- truth as prediction -> 1.0; pure noise -> 0.4973; all-zero -> 0.0.
+- **Ordering parity with the official scorer.** Local raw pds ranks 2-corpora-equal 0.6985 >
+  k562-down-weighted 0.6890 > hct116-only 0.6237 > pooled 0.6185; the scorer, end to end, gave
+  0.8488 > 0.8443 > ... > 0.7782. Same order, including both regressions that cost 40 minutes
+  each to discover, and it flags pooled's between-target cosine (0.4124) in the same call.
+
+A configuration now costs about a second instead of a 40-minute emit-and-score. That is the
+round's most durable result: **any future effect model can be screened on pds before it is
+allowed near a fixture run or a submission slot.**
+
+**One limit, respected in the harness:** local pds is a cosine retrieval score and therefore
+exactly scale-invariant (identical to 4 dp across alpha 0.7/1.0/1.5), while EMITTED pds is not
+(0.8693 at alpha 0.7 falling to 0.8240 at 0.15 through the real scorer, because emission noise
+does not scale with the signal). So it chooses DIRECTION; the emitter still chooses magnitude.
+
+### Weight the objective by measured transfer, or it recommends the wrong trade
+
+`scripts/suite_search.py`, three leave-one-screen-out folds, joint over second-source weight,
+per-gene reliability shrinkage and cap:
+
+| objective | best config | verdict |
+|---|---|---|
+| unweighted pds+mse+nmae | w2 5.0, shrink 0.20 | SUM +0.534 vs shipped +0.508, **+0.026** |
+| **weighted by measured transfer** (pds 0.41, nmae 1.49) | w2 1.5, shrink **0.0** | **+0.0002 overall** |
+
+The unweighted objective loves reliability shrinkage because it trades nmae for pds. The board
+transfers nmae at 149% and pds at 41%, so that trade is worth **-3.6x** what it looks like, and
+every shrink > 0 falls below no-shrink once weighted. Selecting on the WORST fold rather than the
+mean also matters: the mean-optimal w2 = 5 has worst-fold +0.4609 against +0.4916 at w2 = 2.
+
+**Conclusion: the shipped configuration is within +0.0002 of optimal in this space.** Third
+independent confirmation today that the profile channel is saturated for our source set -- knobs
+are exhausted, and only a better predictor (more independent screens) moves it.
+
+### Untried podium feature: ESM-2 protein embeddings
+
+2nd place ($50k) was a **streamlined fully connected network** on pseudobulk taking ESM-2
+embeddings of the perturbed gene, aggregated control expression and UMI indicators, predicting
+the delta rather than the absolute profile. 1st place also used protein embeddings. We have never
+used any. The obvious hazard is the pooling failure mode -- a learned map from a gene embedding
+can collapse toward the panel mean and annihilate pds -- but that is now a one-second check
+rather than a 40-minute one, which is what makes the attempt reasonable.
+
+### Data leads, both currently closed
+
+- **Bradu et al. 2026, VIPerturb-seq** (Satija lab, bioRxiv 2026-02-12): two genome-wide CRISPRi
+  screens. The project site carries protocols and an Addgene library but **no processed data**,
+  and the preprint lists no accession. Re-check before Nov 5.
+- **X-Atlas/Pisces**: still three files and `usedStorage: 0`. The X-Cell paper states Xaira "is
+  making a subset of the Pisces dataset and X-Cell model available to the scientific community",
+  so a release is intended. Concrete routes: a Discussion on the HuggingFace repo (public and
+  usually answered) and a direct academic request to the paper's corresponding author.
+
 ## 2026-09-29 (corpus weighting) — retested after the fix: equal weighting is already optimal
 
 ### First, a correction to what I wrote about the bug's reach
