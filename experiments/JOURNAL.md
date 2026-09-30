@@ -1,3 +1,55 @@
+## 2026-09-30 (submission) — alpha 0.70 is flat, and "transfer ratios" are not member constants
+
+Entry **`p99vVwWMDh52Ye6mU60p` = 0.16360, rank 250/1229**, from 0.16396 / rank 249. A regression
+of **-0.00036**: flat. Forecast recorded before submission was central **0.161**, range
+0.149-0.171; actual 0.16360, error **+0.0026**, at the top of the range. User-directed after I
+twice advised against shipping on H1 evidence.
+
+A pure global rescale of the previous entry by 0.70 (trans cap moved 3.0 -> 2.1 so the clip binds
+at the same relative point; `cos(previous, new) = 1.0000` per context, so a genuine single
+variable).
+
+| member | previous | new | board delta | H1 delta | transfer |
+|---|---|---|---|---|---|
+| pds | +0.6460 | **+0.6490** | +0.0029 | +0.0026 | 113% |
+| mse | 0 | 0 | 0 | 0 | -- |
+| nmae | +0.1321 | **+0.1371** | +0.0050 | +0.0326 | **15%** |
+| fid | -0.0018 | -0.0069 | -0.0052 | -0.0055 | 94% |
+| reach | +0.2060 | +0.2031 | -0.0029 | -0.0107 | 27% |
+| jac | +0.0014 | -0.0006 | -0.0020 | -0.0045 | 45% |
+
+### My specific objection was wrong, and the outcome was still flat
+
+I argued the board might sit past its nmae optimum, because its raw nmae (0.9207) was already
+better than H1's shrunk value (0.9533). **It does not: nmae improved, +0.0050.** So board nmae has
+an interior optimum and we had not passed it. What actually happened is that the gain arrived at
+**15% of H1's size** while the DE losses arrived at 27-94%, and the two cancelled. Right call to
+be cautious, wrong reason -- worth separating.
+
+### The methodological result, which outlives the entry
+
+**Fixture-to-board transfer ratios are NOT properties of a member.** The cap round moved nmae at
+**149%**. This round moved *the same member* at **15%**. Ten-fold apart, same metric, same fixture,
+same board. The ratio is a property of the CHANGE -- which genes move and by how much -- not of the
+metric.
+
+That invalidates a tool I built yesterday: `scripts/suite_search.py` weights a fixture objective
+by stored per-member ratios (pds 0.41, nmae 1.49) and rejects configurations on the result. Those
+weights are not constants, so that objective is unsound and its conclusions are worth only what
+the unweighted version says. Codex's criticism that n = 1 was insufficient was right, and the
+defect is worse than sample size: the quantity is not well defined as a per-member constant at all.
+
+Two rounds of controlled A/B now agree on only one thing, and weakly: profile-channel changes tend
+to transfer at or above 100% (pds 113%, nmae 149% once, jac 127% once) and DE-ordering changes
+below it (reach 26-27% twice, fid 44-94%). Direction only; no magnitudes.
+
+### Board position
+
+Displayed score is the LATEST entry, so we now show 0.16360 rather than our best 0.16396 -- rank
+249 -> 250. The gap is 0.00036 and restoring it would cost the day's remaining slot, which is not
+a trade worth making. Best configuration on record remains `trans_cap 3.0` + `grade 0.9` at
+scale 0.9 (`20260929_cap_grade`), rebuildable from its config.
+
 ## 2026-09-30 (bundle) — official scorer: nothing beats the shipped configuration, and my invariance claim was wrong
 
 Bundled the three measured-positive levers and put them through the real generator and scorer.
