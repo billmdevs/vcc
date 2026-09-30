@@ -1,3 +1,269 @@
+## 2026-09-30 (rich calibration) — the reproducible part of an effect is SHARED, and that explains the whole campaign
+
+`scripts/rich_reliability.py`: gradient-boosted `w(features)` on eleven continuous features,
+constrained to `yhat = w * x` so the calibrated effect is always a rescaling of what the screen
+measured. Fitted on half the K562 shared-deep targets, validated on the disjoint other half.
+
+**It finds real structure.** Out-of-sample squared error against the independent study:
+predicting nothing 102662.63, constant w = 0.0234 gives 102602.96, rich gives **101950.26**. That
+reduction is `cos^2`, so the constant corresponds to cross-study correlation 0.024 and the rich
+model to **0.083 -- 3.5x** -- validated on held-out targets.
+
+**Applied to screens it was never fitted on, it doubles transfer cosine and crosses the mse gate
+in every context** -- the first thing this campaign has done that does:
+
+| held out | c plain -> rich | mse floor | gate | pds plain -> rich | between-target |
+|---|---|---|---|---|---|
+| orion_hek293t | 0.1046 -> **0.2090** | 0.9563 | **SCORES** | +0.4348 -> +0.0633 | 0.0168 -> **0.9055** |
+| orion_hct116 | 0.1665 -> **0.2659** | 0.9293 | **SCORES** | +0.4141 -> +0.0795 | 0.0195 -> **0.8979** |
+| replogle_k562_gwps | 0.1182 -> **0.2403** | 0.9423 | **SCORES** | +0.4985 -> +0.0980 | 0.0156 -> **0.7836** |
+
+And it annihilates pds, with between-target cosine at **0.78-0.91** against the truth's 0.0125.
+The blend curve has no interior optimum -- every mixing ratio is worse than plain transfer, and
+monotonically so (net -0.0005 at beta 0.95 through -0.0371 at beta 0):
+
+| beta (plain weight) | mse scaled | pds | nmae | net overall |
+|---|---|---|---|---|
+| 1.00 (shipped) | 0.0000 | +0.4348 | +0.0820 | -- |
+| 0.95 | +0.0010 | +0.4237 | +0.0892 | -0.0005 |
+| 0.80 | +0.0088 | +0.3658 | +0.1132 | -0.0048 |
+| 0.40 | +0.0319 | +0.1860 | +0.1791 | -0.0200 |
+| 0.00 | +0.0334 | +0.0633 | +0.1977 | -0.0371 |
+
+### The structural result, which is the point
+
+**In a single measured screen, the part of an effect that reproduces in an independent study is
+largely a SHARED gene-level signature; the target-specific part is largely noise.** Isolating the
+reproducible component -- which is what a reliability calibration does by construction -- therefore
+concentrates the shared signature and discards specificity. Three independent measurements agree:
+cross-study reliability is 2.4%, the earlier shared-response fraction was f ~ 0.05, and the
+isolated reproducible component has between-target cosine 0.9.
+
+That is the single explanation for **every refutation of this campaign**, which I had been
+treating as separate results:
+
+| refutation | what it extracted | pds cost |
+|---|---|---|
+| co-dependency pooling | neighbour-shared structure | -0.155 |
+| third corpus / corpus swap | more of the shared component | -0.058 / -0.131 |
+| per-gene reliability shrinkage | gene-level reproducibility | c fell |
+| ESM-2 residual | embedding-shared structure | between-target 6-15x |
+| **rich cross-study calibration** | **reproducibility itself** | **-0.37** |
+
+They are all the same operation seen from different angles, and the anti-correlation between
+accuracy and specificity I kept re-measuring is this fact.
+
+### What it implies about the leader, and about our ceiling
+
+The leader holds pds **0.8837** and mse **0.6629** at once. That requires reproducible signal that
+is also target-SPECIFIC. Our sources do not contain it: at 2.4% cross-study reliability the
+specific part is noise, and no reweighting of noise makes it signal. So the leader is not doing
+summary-level transfer from these corpora -- matched-context data or a different model class -- and
+**our architecture's ceiling is set by source reliability, not by search over its knobs.** That is
+now a measurement rather than an inference from failed searches.
+
+The hopeful half: clearing the mse GATE (c > 0.109) needs only `r_eff = 0.08-0.22`, i.e. **3-11
+independent studies** at rho 0.235-0.389 -- achievable. Matching the leader needs 60-113, or is
+impossible at the low end of rho. So the reachable goal is to score on mse at all while holding
+pds, and the rich calibration shows the gate is crossable; it just cannot be crossed with the
+shared component alone.
+
+## 2026-09-30 (idea 2) — cross-study reliability is 0.024, and split-half overstated it 3x
+
+Codex's second idea: use the new K562 study as supervision rather than as another averaging
+source. Implemented in `scripts/learn_reliability.py`. With x one study's effect and y an
+independent study's, and their noise independent, `E[xy] = ||signal||^2` while
+`E[x^2] = ||signal||^2 + noise`, so `w = sum(xy)/sum(x^2)` is the least-squares optimal
+multiplier -- the reliability of x. Fitted on the 2,821 targets x 7,539 genes (21.3M pairs) that
+are deep in BOTH `replogle_k562_gwps` and `viperturb_k562`.
+
+### The headline number
+
+**Unconditional w = 0.0241.** Two independent genome-wide CRISPRi studies of the SAME cell line
+share 2.4% of a single study's measured effect magnitude. Given Replogle's value for a
+(target, gene), the best estimate of VIPerturb's is 0.024x it.
+
+**Within-study split-half reliability (0.075 on all targets) overstates this by ~3x**, because it
+sees only sampling noise while cross-study disagreement also carries lab, guide and chemistry
+differences -- and transferring to an unseen cell line faces all of those. Every reliability
+number this campaign has quoted was the optimistic kind. This is the first measurement against an
+independent study rather than against itself.
+
+It also predicts our transfer cosine from first principles: `sqrt(2*0.024/1.024) * 0.35 = 0.076`
+against the 0.077-0.105 measured on the wide gene axis. The model is consistent.
+
+**And it re-prices the data requirement much harder.** With r = 0.024 and rho = 0.35, reaching the
+leader's implied c ~ 0.30 needs `r_eff = 0.735`, i.e. **N ~ 113 independent studies**, not the ~19
+the split-half figure suggested. At rho = 0.235 it is impossible at any N. So pure multi-study
+transfer cannot reach the leader's mse at any realistic study count -- **the leader is
+near-certainly not doing transfer**; they have matched-context data or a different class of model.
+
+### The calibration helps pds and costs nmae, and the sign depends on n=1 ratios
+
+The learned surface is nearly FLAT in the features tried -- |effect| decile, internal half-
+agreement, expression decile -- ranging only 0.0095-0.0495 and non-monotone. A constant w is a
+global scale, which pds and cosine cannot see, so only the variation can help. It does, applied
+to screens it was never fitted on (fitted on K562, applied to HCT116/HEK293T), per-target
+norm-matched so only direction is tested:
+
+| held out | c | pds | nmae | between-target |
+|---|---|---|---|---|
+| orion_hek293t | 0.1046 -> 0.1160 | +0.4348 -> **+0.5101** | +0.0820 -> +0.0285 | 0.0168 -> **0.0151** |
+| orion_hct116 | 0.1665 -> 0.1836 | +0.4141 -> **+0.4556** | +0.0867 -> +0.0540 | 0.0195 -> **0.0176** |
+| replogle_k562_gwps | 0.1182 -> 0.1324 | +0.4985 -> **+0.5342** | +0.0660 -> +0.0548 | 0.0156 -> **0.0136** |
+
+pds improves in all three (+0.036 to +0.075 scaled) and between-target cosine **improves** toward
+the truth's 0.0125 -- so this is not the pooling pathology. But nmae degrades in all three even
+after norm matching, because the calibration redistributes magnitude ACROSS genes and nmae reads
+only the reference's strongest ones.
+
+Net: **+0.003 equal-weighted, -0.005 weighted by the n = 1 transfer ratios.** The sign of the
+answer is determined by evidence I do not have. Exactly the limitation Codex identified, arriving
+at the first candidate where it decides the verdict.
+
+**So this is the candidate that has earned an end-to-end official-scorer test** -- all six
+members, production baseline, repeated emission seeds -- rather than another fixture argument.
+Integration needed first: the calibration is defined on atlas split halves, while production
+effects come from the signature parquets through `HybridPredictor`.
+
+Untested and worth trying before that: a richer calibration (more features, gradient boosting).
+A flat surface across three weak features is not proof that reliability has no exploitable
+structure.
+
+## 2026-09-30 — Codex's review: three corrections accepted, one miss that was mine, one framing I keep
+
+Verified Codex's criticisms against my own code and data rather than taking them on trust. Most
+of them hold.
+
+### Accepted: the ESM experiment leaked the held-out context into training features
+
+Confirmed by reading `34aeb84:scripts/esm_model.py`. My `transfer_for` did
+`for s in SCREENS: if s == target_screen: continue`, and with three screens that leaves the
+HELD-OUT screen inside every training example's transfer feature, while evaluation used only the
+two training screens. The docstring said "the same rule the evaluation uses"; it was not. So the
+ESM numbers measured a train/test feature mismatch, not zero-shot transfer. The conclusion
+(not shippable) survives -- Codex's corrected run also failed against production -- but the
+measurement did not support it, which is the part that matters.
+
+### Accepted: my local pds deviated from the official metric in two ways
+
+- **Exclusion scope.** I relied on the own gene already being zeroed per row, which is the
+  `exclusion_scope="row"` path that `discrimination.py` marks "legacy, v1 parity only". vcc2026
+  excludes the WHOLE panel's genes from every row. Codex's `exclude=np.isin(genes, targets)` is
+  right.
+- **Zero-effect rows.** I scored an all-zero prediction as rank D, i.e. pds 0. The official
+  scorer ties it at 0.5. No arm of mine was all-zero so no result moves, but the implementation
+  was wrong.
+
+And its relabelling is more honest than my own: nmae here is a top-|truth| proxy for the
+Wilcoxon-gated significant set, mse is a split-half cross product rather than the official
+jackknife, and the anchors are a regression to aggregated board values. I wrote those caveats
+down and then leaned on the surrogate harder than they justify.
+
+**But the scope of that criticism matters.** The knob conclusions -- pooling, the third corpus,
+the corpus swap, corpus weighting -- all went through `confirm_atlas` and the OFFICIAL scorer,
+not the surrogate. The surrogate carries only the ESM/architecture claim, and there Codex is
+right.
+
+### Accepted: the transfer ratios are n = 1, and "exhausted" was too broad
+
+nmae 149% / pds 41% / reach 26% came from a single controlled A/B with small, noisy member
+deltas. I then used them to weight a search objective and to reject configurations. The
+DIRECTION (profile members transfer better than DE-ordering members) has weak support from two
+rounds; the MAGNITUDES do not support "-3.6x" arithmetic. Downgrade accordingly. Likewise
+"the knobs are exhausted" described a specific finite search, not modelling in general.
+
+### My miss, and it was the important one
+
+**VIPerturb-seq is public on Zenodo (record 18460279) and I said it was not.** I checked the
+bioRxiv page and the project site, found no accession, and concluded "no public data yet";
+I never checked Zenodo or GEO directly. That was my stated binding constraint, which makes it
+the worst possible place to stop searching. Codex imported 906,837 cells covering all 300
+challenge targets, now at `~/vcc-data/atlas/viperturb_k562`.
+
+Verified on disk: 18,886 targets, **18,111 measured genes** (against Replogle's 7,679), 300/300
+panel targets present -- but only **109 of the 300** clear the >=25-cells-per-half bar, so it is
+shallow per target. It is also **K562**, the same context as `replogle_k562_gwps`, so it adds an
+independent MEASUREMENT of existing biology rather than a new context.
+
+Measured with the corrected suite, naive inclusion does not help:
+
+| held out | sources | genes | c | pds |
+|---|---|---|---|---|
+| hek293t | hct116 + replogle (shipped) | 7543 | **0.1046** | +0.4348 |
+| hek293t | + viperturb as well | 7539 | 0.1019 | +0.4345 |
+| hct116 | hek293t + replogle | 7543 | **0.1665** | +0.4141 |
+| hct116 | + viperturb as well | 7539 | 0.1597 | +0.4135 |
+
+Consistent with Codex's own finding that simple mixtures reduced PDS in three held-out contexts.
+Its value, if any, is as the independent replicate needed to LEARN reliability (its idea 2), not
+as another averaging source.
+
+### A confound that corrects me in the harder direction
+
+Transfer cosine falls as the gene axis widens: `hct116 alone` reads c = 0.0950 on the 7,543-gene
+common set and **0.0769** on 18,106 genes. Every c I have reported was measured on 7,543 genes
+because Replogle's panel capped it, while the board scores all 18,533. **So the real
+challenge-panel cosine is LOWER than the 0.105-0.167 I published, and the mse gate is harder
+than I said, not easier.** Rows in the table above are only comparable within a fixed gene set.
+
+### The framing I keep
+
+Codex reads the seven points as +0.07 and sets 0.48846 as the target without qualification. On
+today's board (1229 entries, leader **0.41846**), awarding one entry EVERY member's field maximum
+gives **0.41713**. So 0.48846 is **1.17x the best combination anyone has demonstrated**, and even
+the third-decimal reading (0.42550) is above it. Worth restating whenever a target is quoted.
+
+### Where we agree, and it is the useful part
+
+Codex's own H1 gain (0.07299 -> 0.07658) vanished against production (0.12323 -> 0.12022), and
+it rejected the candidate. That is the same lesson my pooling result taught on the board, reached
+independently: **a gain over a weak baseline is not a gain.** Its rule -- every candidate faces
+the production baseline, all six official metrics, several contexts and repeated emission seeds
+-- is the right standard and I adopt it.
+
+## 2026-09-30 — validation audit, independent K562 data, and controlled residual tests
+
+**No submission.** Published incumbent remains `eZLJHFHoCxf8aLgXYztu`, overall **.1639604**.
+Verified leader **.4184629**; interpreting Bill's +7-point objective as **.4884629**.
+Full review, evidence, and prioritized experiments: `experiments/REVIEW_2026-09-30.md`.
+
+Corrections to prior conclusions:
+- `esm_model.py` leaked held-context responses through training transfer features. Fixed explicit
+  source exclusion and added mutation tests. Legacy best-epoch results are exploratory, not
+  independent zero-shot validation; source-only checkpoint selection is implemented separately.
+- Fast PDS now excludes the whole evaluated panel and gives zero-vector midrank .5. NMAE/MSE
+  diagnostics are labeled proxies. One-submission metric transfer ratios are no longer fixed
+  search weights. Aggregate board anchors are approximations, not exact context normalization.
+- Three-screen/common-gene neural experiments used 7,543 genes, not all available evidence.
+  We now have 12 atlas datasets (not 12 independent biological contexts). A masked union-gene,
+  grouped-context model is the next priority; it has not yet been validated.
+
+Completed new data: VIPerturb-seq processed genome-wide K562, Zenodo 18460279, CC-BY-4.0.
+All three bins MD5/size verified. Atlas: 906,837 unique cells, 18,885 perturbation targets,
+18,111 challenge-axis genes, 7,949 controls. Removed 15,898 repeated control rows. All RNA
+cell totals and target counts match author metadata; four CPU/GPU summed targets agree exactly.
+Manifest covers 300/300 challenge targets, median 47 cells/target. Guide/sample metadata kept.
+Naive fixed/count-weighted mixtures lowered PDS in all three held contexts. A source-only
+null-background correction did not fix this. More data alone is not a validated improvement.
+
+Five leakage-isolated bounded neural runs: source validation chose identity for HEK293T seed 0
+and HCT116 seeds 0/1. K562 seeds 0/1 selected epoch 1 and improved raw PDS by .01723/.02273,
+with positive conditional query-bootstrap intervals. These intervals do not quantify new-context
+uncertainty. Official H1 emission increased the weaker matched model .072990 -> .076580, but
+that did NOT establish improvement over production.
+
+Final additive test on the current cap/grade production configuration, with its call ranking
+held fixed: two paired official H1 runs average **0.123234 -> 0.120224**
+(**-0.003010**). Both seeds regress; PDS improves but NMAE/reach/fidelity regress.
+**Reject this candidate.** Do not submit or extrapolate the weaker-baseline gain to the board.
+K562's 100-cell fixture could not form a valid fidelity reference scale; no overall was reported.
+
+Software checks: 80 tests passed. Experiment directory: `~/vcc-data/campaign/20260930/`.
+No cloud spend, no credential changes, no commits. All new experiments completed; no submission
+job was queued. This entry supersedes optimistic interpretations of the Sept 29 proxy suite,
+not the genuine published cap/grade improvement.
+
 ## 2026-09-29 (ESM-2) — the untried podium feature, tried; not shippable, and cheap to learn
 
 Arc's `ESM2_pert_features.pt` was already on disk (19,790 symbols x 5,120 dims), so no embedding

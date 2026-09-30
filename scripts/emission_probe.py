@@ -65,7 +65,7 @@ def call_budget(lfc_row, spec, energy_reference):
     return int(spec)
 
 
-def build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference):
+def build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference, call_lfc_all=None):
     if arm['mode'] == 'sampled':
         engine = GPUGenerator(controls)
     else:
@@ -81,21 +81,22 @@ def build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference):
     started = time.time()
     for i, target in enumerate(targets):
         lfc = lfc_all[i] * arm['alpha']
+        call_lfc = lfc if call_lfc_all is None else call_lfc_all[i] * arm['alpha']
         rng = np.random.default_rng(stable_seed(int(arm['seed']), 'probe', target))
         if arm['mode'] == 'sampled':
             blocks[target] = engine.generate(lfc, rng=rng)
             n = 0
         else:
-            n = call_budget(lfc_all[i], arm['calls'], energy_reference)
+            n = min(len(genes), call_budget(lfc_all[i] if call_lfc_all is None else call_lfc_all[i], arm['calls'], energy_reference))
             calls = None
             if n:
-                ranked = np.where(tested, np.abs(lfc), 0.0)
+                ranked = np.where(tested, np.abs(call_lfc), 0.0)
                 chosen = np.argpartition(-ranked, n - 1)[:n]
                 chosen = chosen[ranked[chosen] > 0]
                 calls = np.zeros(len(genes))
                 # Carry the MAGNITUDE, not just the sign: `grade` reads |calls| to order the
                 # emitted p-values, and sign() alone would throw that ordering away here.
-                calls[chosen] = lfc[chosen]
+                calls[chosen] = call_lfc[chosen]
             # `topk` sparsifies the PROFILE only. pds reads the emitted mean, and on held-out
             # contexts cosine discrimination sharpens sharply when the many near-zero, pure-noise
             # genes are dropped (hek293t<-hct116 0.6425 -> 0.7262 at k=100; k562<-hct116 0.7229 ->
@@ -138,6 +139,9 @@ def run(arm, fixture, work, effects, scorer=None):
         if list(f['targets'].astype(str)) != list(targets):
             raise ValueError('Effects targets differ from the fixture panel')
         genes, lfc_all = f['genes'].astype(str), f['lfc'].astype(np.float64)
+        call_lfc_all = f['call_lfc'].astype(np.float64) if 'call_lfc' in f else None
+        if call_lfc_all is not None and (call_lfc_all.shape != lfc_all.shape or not np.isfinite(call_lfc_all).all()):
+            raise ValueError('Invalid independently supplied call effects')
     visible = ad.read_h5ad(fixture / 'visible.h5ad')
     if list(visible.var_names) != list(genes):
         raise ValueError('Effects gene axis differs from the fixture axis')
@@ -150,10 +154,10 @@ def run(arm, fixture, work, effects, scorer=None):
         controls = sp.csr_matrix(visible.X, dtype=np.int32)
     totals = np.asarray(controls.sum(axis=1)).ravel().astype(np.float64)
     tested = np.asarray(controls.multiply(1e6 / totals[:, None]).mean(axis=0)).ravel() > 5.0
-    energy_reference = float(np.median(np.linalg.norm(lfc_all, axis=1)))
+    energy_reference = float(np.median(np.linalg.norm(lfc_all if call_lfc_all is None else call_lfc_all, axis=1)))
     del visible
     gc.collect()
-    blocks, diagnostics = build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference)
+    blocks, diagnostics = build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference, call_lfc_all=call_lfc_all)
     prediction = assemble_prediction(blocks, genes, context=manifest['context'])
     prediction.obs_names = [f'probe_{arm["tag"]}_{i}' for i in range(len(prediction))]
     prediction.write_h5ad(out / 'prediction.h5ad')

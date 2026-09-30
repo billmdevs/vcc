@@ -102,3 +102,17 @@ def test_truncated_stream_fails(tmp_path):
         stream.write(payload[:len(payload) // 2])
     with pytest.raises(EOFError):
         read_rds(path, max_elements=100)
+
+
+def test_large_vectors_spool_without_losing_values_or_metadata(tmp_path):
+    path = tmp_path / 'object.rds'
+    _seurat_like(path)
+    obj = read_rds(path, max_elements=2, array_dir=tmp_path / 'arrays')
+    matrix = obj.attributes['assays'].value[0].value
+    assert isinstance(matrix, np.memmap)
+    np.testing.assert_array_equal(matrix, np.arange(1000))
+    frame = as_frame(obj.attributes['meta.data'])
+    np.testing.assert_allclose(frame.umi, [1.5, 2.0, 3.0, 4.5])
+    assert frame['target'].dropna().tolist() == ['STAT1', 'NT', 'STAT1']
+    with pytest.raises(FileExistsError):
+        read_rds(path, max_elements=2, array_dir=tmp_path / 'arrays')

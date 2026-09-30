@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 import gzip
 import struct
 import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -49,8 +50,12 @@ class RObject:
 
 
 class _Reader:
-    def __init__(self, stream, max_elements):
+    def __init__(self, stream, max_elements, array_dir=None):
         self.stream, self.max_elements, self.refs = stream, max_elements, []
+        self.array_dir = None if array_dir is None else Path(array_dir)
+        self.array_number = 0
+        if self.array_dir is not None:
+            self.array_dir.mkdir(parents=True, exist_ok=True)
 
     def read(self, n):
         data = self.stream.read(n)
@@ -128,7 +133,19 @@ class _Reader:
             n = self.length()
             encoding, dtype = _VECTOR[t]
             width = np.dtype(encoding).itemsize
-            if n > self.max_elements:
+            if n > self.max_elements and self.array_dir is not None:
+                # Stream into native-endian NPY files; never materialize the full vector.
+                path = self.array_dir / f'vector_{self.array_number:04d}.npy'
+                self.array_number += 1
+                if path.exists():
+                    raise FileExistsError(f'Refusing to overwrite RDS spool: {path}')
+                arr = np.lib.format.open_memmap(path, mode='w+', dtype=dtype, shape=(n,))
+                for start in range(0, n, 1_000_000):
+                    count = min(1_000_000, n-start)
+                    arr[start:start+count] = np.frombuffer(self.read(count*width), dtype=encoding)
+                arr.flush()
+                value = RObject(t, arr)
+            elif n > self.max_elements:
                 self.skip(n * width)
                 value = RObject(t, Skipped(t, n))
             else:
@@ -246,11 +263,15 @@ def _attributes(value):
     return dict(value.value)
 
 
-def read_rds(path, *, max_elements=5_000_000):
-    """Read a gzip-compressed XDR .rds file, skipping vectors above ``max_elements``."""
+def read_rds(path, *, max_elements=5_000_000, array_dir=None):
+    """Read gzip XDR RDS; skip large vectors or spool them when array_dir is given.
+
+    Spool directories must not contain prior vector files. A parse failure can
+    leave incomplete files; callers must not treat them as a completed import.
+    """
     sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
     with gzip.open(path, 'rb') as stream:
-        reader = _Reader(stream, max_elements)
+        reader = _Reader(stream, max_elements, array_dir=array_dir)
         if reader.read(2) != b'X\n':
             raise ValueError('Only gzip-compressed XDR serialization is supported')
         version = reader.int()

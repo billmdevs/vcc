@@ -1,13 +1,9 @@
-"""Search the profile configuration jointly against the METRIC SUM, not against accuracy.
+"""Development search over held-context profile diagnostics.
 
-Every knob in this campaign was chosen one at a time and on accuracy -- transfer cosine -- and
-this round measured the consequence: cosine and pds are anti-correlated, so four separate
-accuracy wins (pooling, a third corpus, a corpus swap, a corpus down-weight) each lost more on
-pds than they returned. All three 2025 podium teams instead optimised against the metrics
-themselves. `vcc26.evalx.local_suite` makes that possible offline: pds is a retrieval score over
-the effect matrix, so a configuration costs a second rather than a 40-minute emit-and-score.
-
-Held out one screen at a time, so nothing is selected on the context it is scored against.
+Feature construction excludes the destination context. Hyperparameter selection
+uses the reported folds, so those folds are validation data, not an independent
+confirmation set. The sum combines exact effect-matrix PDS with MSE/NMAE proxies
+and approximate aggregate anchors; it is not the official six-metric overall.
 """
 from pathlib import Path
 import argparse, csv, itertools, sys
@@ -46,7 +42,7 @@ def context(held, srcs, panel, genes):
         den += 0.5 * (np.einsum('pg,pg->g', SA[got[ok]], SA[got[ok]])
                       + np.einsum('pg,pg->g', SB[got[ok]], SB[got[ok]]))
     rel = np.clip(num / np.maximum(den, 1e-12), 0.0, None)
-    return dict(shared=shared, TA=TA, TB=TB, S=S, own=own, rel=rel, srcs=srcs)
+    return dict(genes=gsub, shared=shared, TA=TA, TB=TB, S=S, own=own, rel=rel, srcs=srcs)
 
 
 def predict(ctx, *, alpha=1.0, w2=1.0, shrink=0.0, cap=0.0):
@@ -106,11 +102,9 @@ if __name__ == '__main__':
         per = []
         for _, c in ctxs:
             P = predict(c, alpha=alpha, w2=w2, shrink=shrink, cap=cap)
-            # Weight each member by its MEASURED fixture->board transfer, not equally. Entry
-            # eZLJHFHoCxf8aLgXYztu gave nmae 149%, pds 41% (jac 127%, fid 44%, reach 26%), so a
-            # fixture gain on nmae is worth ~3.6x the same gain on pds once it reaches the board.
-            # Optimising the unweighted sum prefers pds and would ship the wrong trade.
-            _, sc = suite(P, c['TA'], c['TB'], weights=(0.41, 1.0, 1.49))
+            # One observed board delta cannot identify portable metric transfer weights.
+            # This unweighted sum remains a proxy, never a submission promotion rule.
+            _, sc = suite(P, c['TA'], c['TB'], genes=c['genes'], targets=c['shared'], weights=(1.0, 1.0, 1.0))
             per.append(sc)
         mean = {k: float(np.mean([s[k] for s in per])) for k in ('pds', 'mse', 'nmae', 'sum', 'between')}
         worst = min(s['sum'] for s in per)
@@ -123,7 +117,7 @@ if __name__ == '__main__':
               f'{mean["pds"]:+8.4f} {mean["mse"]:+8.4f} {mean["nmae"]:+8.4f} {mean["between"]:+7.4f}')
     base = [r for r in rows if (r[2], r[3], r[4], r[5]) == (1.0, 1.0, 0.0, 0.0)][0]
     b = base[6]
-    print(f'\nSHIPPED-equivalent: transfer-weighted SUM {base[0]:+.4f}  worst {base[1]:+.4f}  '
+    print(f'\nSHIPPED-equivalent: PROXY SUM (not official) {base[0]:+.4f}  worst {base[1]:+.4f}  '
           f'pds {b["pds"]:+.4f}  nmae {b["nmae"]:+.4f}  btwn {b["between"]:+.4f}')
     best = max(rows, key=lambda r: r[1])          # select on the WORST fold, not the mean
     m = best[6]

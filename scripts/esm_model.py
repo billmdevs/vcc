@@ -93,6 +93,7 @@ if __name__ == '__main__':
     ap.add_argument('--batch', type=int, default=256)
     ap.add_argument('--lr', type=float, default=1e-3)
     a = ap.parse_args()
+    print('EXPLORATORY: held-context metrics are inspected each epoch. Do not use best-epoch values as independent confirmation; use bounded_residual.py for source-only checkpoint selection.', flush=True)
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
 
     genes = np.array([r[0] for r in csv.reader(open(Path.home() / 'vcc-data/challenge2026/gene_names.csv'))])
@@ -128,17 +129,11 @@ if __name__ == '__main__':
         for key in ('mean', 'a', 'b'):
             d[key][rows, own[own >= 0]] = 0.0
 
+    from vcc26.deep.context_transfer import transfer_features
+    allowed_sources=[s for s in SCREENS if s!=a.held_out]
     def transfer_for(target_screen, targets):
-        """Leave-one-screen-out transfer, the same rule the evaluation uses."""
-        out = np.zeros((len(targets), n_genes), dtype=np.float32)
-        cov = np.zeros(len(targets), dtype=np.float32)
-        for s in SCREENS:
-            if s == target_screen:
-                continue
-            idx = {x: i for i, x in enumerate(data[s]['targets'])}
-            got = np.array([idx.get(x, -1) for x in targets]); ok = got >= 0
-            out[ok] += data[s]['mean'][got[ok]]; cov += ok
-        return out / np.maximum(cov, 1)[:, None], cov > 0
+        return transfer_features(data,target_screen,targets,source_contexts=allowed_sources,
+                                 forbidden_contexts=[a.held_out])
 
     train = [s for s in SCREENS if s != a.held_out]
     X, C, T, Y = [], [], [], []
@@ -160,7 +155,7 @@ if __name__ == '__main__':
     TA, TB = ho['a'][sel].astype(np.float64), ho['b'][sel].astype(np.float64)
     tr_e, _ = transfer_for(a.held_out, [ho['targets'][i] for i in sel])
     Te = torch.from_numpy(tr_e).to(dev)
-    braw, bsc = suite(tr_e.astype(np.float64), TA, TB)
+    braw, bsc = suite(tr_e.astype(np.float64), TA, TB, genes=gsub, targets=[ho['targets'][i] for i in sel])
     print(f'eval on {len(sel)} held-out challenge-panel targets')
     print(f'BASELINE (plain transfer): pds {braw["pds"]:.4f} -> {bsc["pds"]:+.4f}  '
           f'raw mse {braw["mse"]:.4f}  nmae {braw["nmae"]:.4f} -> {bsc["nmae"]:+.4f}  '
@@ -200,8 +195,8 @@ if __name__ == '__main__':
             pn = np.linalg.norm(P, axis=1, keepdims=True)
             tn = np.linalg.norm(tr_e.astype(np.float64), axis=1, keepdims=True)
             Pm = P * (tn / np.maximum(pn, 1e-12))
-            raw, sc = suite(P, TA, TB)
-            rawm, scm = suite(Pm, TA, TB)
+            raw, sc = suite(P, TA, TB, genes=gsub, targets=[ho['targets'][i] for i in sel])
+            rawm, scm = suite(Pm, TA, TB, genes=gsub, targets=[ho['targets'][i] for i in sel])
             n = max(1, len(order) // a.batch)
             flag = '  <<' if scm['pds'] > bsc['pds'] else ''
             print(f'{ep:5d} {tot_m/n:9.5f} {tot_c/n:8.4f} | {raw["pds"]:8.4f} {raw["mse"]:8.4f} '

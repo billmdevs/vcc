@@ -1,4 +1,11 @@
-"""Optimise `expr_mse_unbiased_capped_norm` directly, under the constraint pooling violated.
+"""Explore a split-half MSE surrogate; this is NOT the official capped metric.
+
+Audit note (2026-09-30): formulas below describe the fixed-direction split-half
+surrogate, under independent-error assumptions. They do not bound all models or
+invert leaderboard MSE into biological cosine. Between-target cosine is a
+diagnostic rather than a universal rejection threshold.
+
+Historical motivation:
 
 The member is `E||dhat - d||^2 / E||d||^2` over noise-corrected quantities, with 1.0 = predicting
 the control. Estimated across the atlas's independent split halves, the cross term

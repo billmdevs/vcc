@@ -1,19 +1,11 @@
-"""Score a local run on the COMPETITION's scale instead of a fixture's.
+"""Approximate mappings fitted to aggregate public leaderboard values.
 
-Every local decision this campaign made was scaled by its own fixture's anchors, and those
-anchors are not the board's: H1 puts the mse baseline at b~0.960 where the board puts it at
-0.98807, so an arm that clears the board's gate can read as worthless locally (measured: the
-alpha=0.30 arm scores +0.0042 on H1's scale and +0.0337 on the board's, an 8x difference in
-the member the campaign is trying to move).
-
-The anchors below are SOLVED, not assumed. `GET /api/leaderboard` returns raw and scaled
-values for all 1213 scored entries; regressing raw on scaled over the entries where a member
-is strictly interior (clamped points carry no slope) recovers b and r to a maximum residual of
-1.4e-2, and reproduces every entry's published per-member score.
-
-This answers "what would the challenge pay for this raw value", which is the question a local
-arm is being asked. It does NOT make a fixture's raw values equal to the challenge's -- the
-panels differ -- so read these as a ranking over arms and a delta, never as a board forecast.
+These historical anchors are useful for rough comparisons, not exact scoring or
+forecasts. The official scorer normalizes within contexts and clamps MSE before
+aggregation; reconstructing that operation from aggregate raw values is not
+possible in general. On the 2026-09-30 top 100, scaled errors reach .0053 for NMAE.
+Use official local bundles and context-level results for experiment decisions.
+A fixture's raw values also need not transfer to the hidden challenge contexts.
 """
 from __future__ import annotations
 
@@ -52,7 +44,7 @@ def read_raw(agg_csv: str | Path) -> dict[str, float]:
 
 
 def scale(raw: dict[str, float]) -> dict[str, float]:
-    """Board-scaled members plus the overall. Only `mse` clamps, and it clamps to [0, 1].
+    """Approximate board-scaled members plus their mean. Only `mse` clamps, and it clamps to [0, 1].
 
     The other five keep `clamp_high=None` and may go negative -- the field's fid is routinely
     below zero and that is a real score, not an artifact, so clamping them would flatter an arm
