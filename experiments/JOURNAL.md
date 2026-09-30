@@ -1,3 +1,660 @@
+## 2026-09-29 (corpus weighting) — retested after the fix: equal weighting is already optimal
+
+### First, a correction to what I wrote about the bug's reach
+
+I said "any prior result relying on corpus weighting measured something other than what it
+claimed". **That was overstated.** Checked: **no shipped config has ever set `corpus_weights`**
+(zero occurrences across every `submissions/*/config.json`), and the other call sites pass it
+correctly -- `src/vcc26/submit/build.py:155`, `src/vcc26/evalx/campaign.py:200`,
+`src/vcc26/backbone/replacement.py`, `scripts/learned_campaign.py`. The drop was confined to
+`HybridPredictor`, and the only configs that ever hit it are the three I wrote today. The 09-12
+DepMap line-weighting ran through `evalx/campaign.py` and stands.
+
+### The retest, analytic then end to end
+
+Weight sweep held out on each genome-wide screen in turn (so the weight is never chosen on the
+context it is scored against):
+
+| held out | sources | best weight | c at best | c at equal |
+|---|---|---|---|---|
+| orion_hek293t | hct116 + k562 | k562 **0.5** | 0.1074 | 0.1046 |
+| replogle_k562_gwps | hct116 + hek293t | **1.0-1.5** | 0.1183 | 0.1182 |
+
+At most **+2.7%** on c in one context, nothing in the other, and a broad optimum sitting on the
+equal weighting we already ship. End to end on H1, board-anchored:
+
+| arm | BOARD | pds raw | raw mse |
+|---|---|---|---|
+| **equal hct116 + k562 (SHIPPED)** | **+0.1605** | **0.8488** | 3.5208 |
+| k562 weight 0.5 | +0.1538 | 0.8443 | 3.5117 |
+| 3 corpora equal | +0.1425 | 0.8226 | 2.6061 |
+| swap k562 -> hek293t | +0.1237 | 0.7899 | 2.6113 |
+
+**Every variation is worse.** Down-weighting k562 raised transfer cosine +2.7% exactly as the
+analytic sweep predicted and still lost -0.0067, because pds fell with it. Swapping to the
+higher-cosine pair (hct116 + hek293t) lost -0.0368. The shipped configuration is optimal and
+corpus weighting is closed.
+
+### The tension is now measured four independent ways
+
+| intervention | expression channel | pds | net |
+|---|---|---|---|
+| co-dependency pooling | c +19-26% | **-0.155** | -0.0334 |
+| + hek293t as 3rd corpus | raw mse 3.52 -> 2.61 | -0.058 | -0.0180 |
+| swap k562 -> hek293t | raw mse 3.52 -> 2.61 | **-0.131** | -0.0368 |
+| k562 weight 1.0 -> 0.5 | c +2.7% | -0.010 | -0.0067 |
+
+Four different mechanisms, one law: **transfer cosine and pds are anti-correlated across source
+configurations, and at c ~ 0.1 the exchange rate is always against us.** k562 has the LOWER
+transfer cosine of our two corpora and is still load-bearing, because what it contributes is
+target specificity rather than accuracy. That is why concentrating evidence on the best-aligned
+source -- the obvious move for mse -- reliably loses.
+
+This closes the source-configuration axis completely. mse needs more INDEPENDENT screens (N ~ 19
+for the leader's c ~ 0.30; we have 3, of which 2 are usable together), not a better arrangement
+of the three we have.
+
+### Housekeeping
+
+Killed a stranded wait loop of my own that had been spinning **6h34m** -- `until ! pgrep -f "vcc
+prep"` matches the shell running it, so the condition can never become false. Third time this
+pattern has cost this campaign something. **Never wait on `pgrep -f <pattern>` where the pattern
+appears in the waiting command; match by PID, or bracket a character (`vcc pre[p]`).**
+
+## 2026-09-29 (mse) — The member is data-limited, and here is the proof rather than the assertion
+
+Asked to solve mse. It is not solvable with the data on disk, and the argument now closes.
+
+### The gate, in closed form
+
+`expr_mse_unbiased_capped_norm = 1 + K - 2c*sqrt(K)` with `K = E||dhat||^2 / E||d||^2` and c the
+challenge-panel transfer cosine in log1p(TS=5e4) space. Baseline anchor **0.98807**, so the member
+scores only where `1 - c^2 < 0.98807`, i.e. **c > 0.1092**. And c decomposes:
+
+    c = sqrt(r_eff) * rho,    r_eff = N*r / (1 + (N-1)*r)
+
+with r the per-target split-half reliability of a source on this panel and rho the conservation
+between contexts. Both measured (`scripts/mse_optimize.py`, `scripts/shrink_profile.py`):
+
+- **r = 0.039 (hct116) / 0.063 (k562) / 0.103 (hek293t)** -- our source estimates are 90-96% noise
+  on the challenge panel, because these targets are non-essential and each is read off ~150 cells.
+- **rho = 0.235-0.389** disattenuated, so the biology genuinely conserves.
+- **N = 3.** Screens covering the 300-target panel: xatlas_hek293t 294, xatlas_hct116 290,
+  replogle_k562_gwps 269. feng_nonfitness covers 100; replogle_rpe1 and replogle_k562_essential
+  cover **0** and can never contribute to per-target averaging, whatever else they are used for.
+
+At N=3 that gives c ~ 0.10-0.17, i.e. floor 0.97-0.99 and scaled mse **+0.000 to +0.017 at the
+optimal scale**. The leader's raw 0.3918 implies c ~ 0.30, which needs r_eff ~ 0.59 and therefore
+**N ~ 19 independent screens**. That is the whole gap, and it is an acquisition, not a model.
+
+### Every route measured, and why each fails
+
+| route | what it does to mse | what it costs | verdict |
+|---|---|---|---|
+| global alpha -> alpha* (~0.05-0.17) | raw 5.22 -> ~0.99 | nmae -0.11 scaled | net negative |
+| alpha at the rebate optimum (0.40) | **raw 0.9676, scores +0.0215** | pds/reach/fid | -0.0014 vs alpha 0.70 |
+| zero genes by source reliability | **c 0.105 -> 0.035** | -- | refuted, backwards |
+| reliability shrink `rel/(rel+k)` | c 0.1046 -> 0.1064 (+1.7%) | none | negligible |
+| co-dependency pooling | c +19-26% | between-target 0.026 -> 0.589 | refuted, -0.0334 board |
+| 3rd source (hek293t, equal) | **raw 3.52 -> 2.61** | pds -0.058, fid -0.045 | refuted, -0.0180 H1 |
+| 3rd source down-weighted 0.25/0.5 | raw 3.11 / 2.84 | monotone in both | **no sweet spot** |
+
+The rebate is real and worth knowing: `- r*min(C_pred, C_real)` with `r = min(1, B_pred/claim)`
+gives raw mse an INTERIOR minimum in alpha rather than the `1 - c^2` floor a projection argument
+predicts. Measured through the real scorer on H1: 3.0467 (alpha 1.0) -> 0.9676 (alpha 0.40) ->
+1.0092 (alpha 0.15), rising again below the optimum as `B_pred` collapses and the rebate is
+forfeited. The large public cluster's raw 0.74-0.76 is `1 - 2c` at c ~ 0.13, our own cosine, which
+is how those entries score on a member we read as unreachable.
+
+### The structural reason it resists
+
+**mse rewards accuracy; pds rewards specificity, and at c ~ 0.1 everything that buys accuracy pays
+for it in specificity at a worse exchange rate.** Both of this round's genuine accuracy gains --
+neighbour pooling (raw mse 3.18) and the third source (raw mse 2.61) -- improved the expression
+channel exactly as predicted and lost more on pds than they returned. pds is 0.6460 scaled to us
+and mse is 0, so the trade is priced against us until c clears the gate on its own.
+
+Consequence for the campaign: **the only lever that moves mse is more independent screens covering
+the panel.** X-Atlas/Pisces has 16 contexts against our 3, which is why access to it is worth more
+than any modelling change available here.
+
+### Latent bug fixed: `corpus_weights` was silently ignored
+
+`HybridPredictor` accepted `corpus_weights` in the config and never passed it to
+`TransferLibrary`, so every experiment that set it measured the equal-weighted blend. It surfaced
+because `v3_down` and `v3_equal` came back **bit-identical**. `TransferLibrary` had supported the
+argument since it was written; only the call site was missing it. Fixed, 76 tests pass. Any prior
+result that relied on corpus weighting -- including the 09-12 DepMap line-weighting -- measured
+something other than what it claimed.
+
+## 2026-09-29 (submission) — NEW BEST 0.16396, and the H1 -> board transfer ratios
+
+Entry **`eZLJHFHoCxf8aLgXYztu` = 0.16396, rank 247/1222**, from 0.15872 / rank 261.
+Forecast **0.166** (range 0.161-0.169); actual 0.16396, error **-0.0020** -- the best-calibrated
+forecast of the campaign, on a change designed as a clean 2x2.
+
+| member | previous | new | board delta | H1 delta | **transfer** |
+|---|---|---|---|---|---|
+| pds | +0.6465 | +0.6460 | -0.0005 | -0.0012 | 41% |
+| mse | 0 | 0 | 0 | 0 | -- |
+| nmae | +0.1121 | **+0.1321** | **+0.0200** | +0.0134 | **149%** |
+| fid | -0.0042 | -0.0018 | +0.0024 | +0.0055 | 44% |
+| reach | +0.1979 | **+0.2060** | +0.0081 | +0.0315 | **26%** |
+| jac | -0.0000 | +0.0014 | +0.0014 | +0.0011 | 127% |
+| overall | 0.15872 | **0.16396** | **+0.0052** | +0.0084 | 62% |
+
+### The transfer ratios are the reusable result
+
+**Profile-channel gains transfer fully or better (nmae 149%, jac 127%); DE-ordering gains
+transfer at a quarter to a half (reach 26%, fid 44%).** That is now measured rather than
+guessed, and it re-prices every future H1 experiment: discount an H1 reach gain by ~4x and an
+H1 fid gain by ~2x before deciding whether it is worth a slot.
+
+nmae over-delivering was predicted and for the stated reason -- the challenge effects carry more
+tail energy than H1's (cap 3 removes 24.5-25.0% of it against 19.5% on H1), so the cap had more
+to remove. That is the first time this campaign predicted the DIRECTION AND SIZE of a member
+error in advance instead of discovering it afterwards.
+
+mse is still exactly 0, as forecast: raw has to get under 0.98807 and nothing in this change
+touched that.
+
+### What shipped
+
+`trans_cap 3.0` + `Emitter.grade 0.9`, everything else identical to the previous entry (same
+corpora, mix 0.5, scale 0.9, emitter, calls 12000, push 0.6). Artifacts and receipts at
+`~/vcc-data/submissions/20260929_cap_grade/`. Pre-submit gate passed on all three contexts with
+**zero zero-call targets**; upload contract verified (3 x 300 x 400 cells, 1.91e9 stored entries
+against the 4.75e9 cap, gene axis in `gene_names.csv` order, no NTC rows).
+
+### The field is still moving faster than we are
+
+Leader Illumina AI went **0.3957 -> 0.4185 on the same day**, and the board grew 1213 -> 1222
+entries. We gained +0.0052; they gained +0.0228. Closing on the leader needs the mse member,
+which is worth +0.66 scaled to them and 0 to us, and which no emission or scale change can
+reach -- it needs challenge-panel transfer cosine above 0.109, measured at 0.105-0.167.
+
+## 2026-09-29 (later) — Pooling shipped into production; the T-cell drop was my error
+
+GPU restored (driver 580.178.04 now matches the loaded module; `torch.cuda.is_available()` True).
+
+### The T-cell term stays. My "actively harmful" claim was measured on the wrong object.
+
+I proposed dropping it after `tcell_rest` -- a raw atlas pseudobulk screen -- flipped a transfer
+baseline from +0.1046 to -0.0923. The production term is not that object: it is the donor-adjusted
+DESeq2 estimate over Rest/Stim8hr/Stim48hr with per-gene SE confidence weighting. Ablated
+directly, held out on a full genome-wide screen and scored on the challenge panel:
+
+| arm | held out hek293t | held out hct116 |
+|---|---|---|
+| base only (mix 0.0) -- what I proposed | +0.0499 | +0.0542 |
+| base + T-cell mix 0.25 | +0.0515 | +0.0564 |
+| **base + T-cell mix 0.5 (shipped)** | **+0.0523** | **+0.0576** |
+
+It helps in both directions and the shipped weight is right. Generalizing from a differently
+processed screen to a production component was the error; the lesson is to ablate the component
+itself, in the representation it ships in.
+
+### Co-dependency pooling re-established in the PRODUCTION representation and shipped
+
+The +34-91% earlier was on atlas pseudobulk deltas. What ships is DESeq2 LFC from the signature
+corpora, so it had to be re-measured there (`scripts/pooled_bench.py`, held out on a full
+genome-wide screen, scored on the 300 challenge targets):
+
+| held out | shipped per-target | pooled gamma 2, weight 0.5 | gain |
+|---|---|---|---|
+| xatlas_hek293t | 0.0499 | **0.0596** | +19.4% |
+| xatlas_hct116 | 0.0542 | **0.0684** | +26.2% |
+
+Both contexts select the same hyperparameters, and jointly with the T-cell mix the optimum is
+pooling weight 0.5 with mix 0.5-0.65 in both (shipped 0.0523 -> 0.0624 on hek293t, 0.0576 ->
+0.0718 on hct116). mix held at 0.5 so pooling is a single-variable change.
+
+`src/vcc26/pooled.py` (new) + `pool_weight`/`pool_gamma` in `HybridPredictor`. Absolute cosines
+here are lower than the pseudobulk-space ones because the truth is itself a noisy DESeq2
+estimate; that attenuation multiplies both arms equally, so the comparison holds and the
+absolute numbers are floors. `scripts/build_corpus_matrix.py` caches each corpus dense on the
+challenge axis -- pooling needs every target a source measured, and `TransferLibrary`
+deliberately filters to the panel.
+
+### Call budget: cutting it is BAD, and the graded push is the real win
+
+`~/vcc-data/campaign/20260929/callsweep`, capped effects, emitter, board-anchored:
+
+| arm | budget | realized n_sig | BOARD | fid | jac | reach |
+|---|---|---|---|---|---|---|
+| **c12000** | 12000 | 6367 | **+0.1775** | **+0.0051** | **+0.0695** | +0.1321 |
+| c3000 | 3000 | 2276 | +0.1619 | -0.0606 | +0.0263 | +0.1441 |
+| c1000 | 1000 | 1054 | +0.1423 | -0.1563 | +0.0075 | +0.1400 |
+| c300 | 300 | 649 | +0.1299 | -0.2182 | -0.0012 | +0.1362 |
+| c120 | 120 | 560 | +0.1254 | -0.2457 | -0.0030 | +0.1384 |
+
+**This refutes the "must call ~ n_real" rule in `docs/scoring_notes.md`.** fid degrades
+MONOTONICALLY as the budget falls, +0.0051 -> -0.2457, and jac with it. Under-calling is
+catastrophic where over-calling is nearly free, which is the opposite of the spec reading. Note
+also that the call set cannot be driven down to n_real anyway: at budget 120 the scorer still
+finds **560** of our genes significant, because `match_mean` moves a gene's mean enough to be
+detected whether or not we tilted it. Correct the scoring notes.
+
+### `Emitter.grade` works, and the two channels are exactly orthogonal
+
+Grade sweep at budget 12000, and a 2x2 against uncapped effects in one harness:
+
+| grade | BOARD | fid | reach | jac |
+|---|---|---|---|---|
+| 0.0 | +0.1775 | +0.0051 | +0.1321 | +0.0695 |
+| 0.3 | +0.1800 | +0.0061 | +0.1447 | +0.0697 |
+| 0.6 | +0.1821 | +0.0085 | +0.1528 | +0.0704 |
+| **0.9** | **+0.1845** | **+0.0106** | **+0.1636** | +0.0706 |
+| 1.0 | +0.1832 | +0.0077 | +0.1608 | +0.0680 |
+
+| effects | grade | BOARD | nmae | fid | reach | jac | pds | raw mse |
+|---|---|---|---|---|---|---|---|---|
+| uncapped | 0.0 | +0.1761 | +0.0325 | +0.0051 | +0.1321 | +0.0695 | +0.8175 | 3.0896 |
+| capped | 0.0 | +0.1775 | +0.0421 | +0.0051 | +0.1321 | +0.0695 | +0.8163 | 3.0467 |
+| uncapped | 0.9 | +0.1831 | +0.0364 | +0.0105 | +0.1636 | +0.0706 | +0.8175 | 3.0896 |
+| **capped** | **0.9** | **+0.1845** | **+0.0459** | **+0.0106** | **+0.1636** | **+0.0706** | +0.8163 | 3.0467 |
+
+cap alone **+0.0014**, grade alone **+0.0070**, both **+0.0084**, and they are additive because
+they act on different channels: fid/reach/jac are identical across the cap at fixed grade, and
+pds/mse are identical across grade at fixed effects. That is the emitter's two-channel claim --
+`match_mean` sets the profile, `bulk_tilt` sets the ranks -- confirmed by construction rather
+than asserted. grade 0.9 is an interior optimum; 1.0 is worse, so the least-confident call must
+retain some tilt.
+
+Mechanism as predicted: one constant push made all 12,000 called genes' emitted p-values
+near-degenerate, so the ordering `reach` walks (significant-first, then ascending predicted
+adj-p) was arbitrary. Grading the tilt by |lfc| rank separates them and deepens the
+sign-pure prefix: reach +0.0315 of the +0.0070.
+
+### The trans cap survives end to end: +0.0019 on H1, nothing regresses
+
+Same controlled setup (identical generator, seed and baseline; the cap is the only change):
+
+| arm | BOARD | pds | mse | nmae | fid | reach | jac | raw mse |
+|---|---|---|---|---|---|---|---|---|
+| v_cap2 | +0.1605 | +0.7732 | 0 | +0.0358 | -0.0212 | +0.1274 | +0.0477 | 3.4855 |
+| **v_cap3** | **+0.1605** | +0.7732 | 0 | +0.0357 | -0.0213 | +0.1274 | +0.0477 | 3.5208 |
+| v_base | +0.1586 | +0.7716 | 0 | +0.0263 | -0.0212 | +0.1274 | +0.0477 | 3.5639 |
+
+**+0.0019**, essentially all of it nmae (+0.0094) plus a small pds gain (+0.0016), with fid,
+reach and jac bit-identical -- the cap touches 0.018% of entries and none of the call set. cap 2
+and cap 3 tie, so cap 3 (8-fold) is taken as the biologically safer bound. Contrast with pooling
+at the same station: this preserves between-target cosine (0.0258 -> 0.0266) where pooling
+wrecked it (-> 0.5891), which is why one transfers and the other does not.
+
+Tail structure is comparable across fixtures, so the board should see a slightly larger effect
+than H1 rather than a smaller one: top-1000 entries hold 27.6% of energy on H1 and 27.3-28.5%
+on the challenge contexts, and cap 3 removes 19.5% of H1's energy against 24.5-25.0% of the
+challenge's.
+
+**The cap is NOT the refuted global shrink.** `alpha` scales every gene, and the board has
+already refuted that (its raw nmae 0.9317 is better than H1's alpha-optimum of 0.967, and the
+17.75x-smaller entry read 0.982, worse). The cap removes 988 SCORED entries at >=256-fold and
+leaves the bulk -- which is what nmae reads -- untouched. That is why H1's alpha 0.40 result
+(+0.1828, best arm to date) still must not be shipped on H1's say-so, while the cap can be.
+
+Forecast for the cap alone on the board: **+0.002 to +0.004**, i.e. 0.1587 -> ~0.161-0.163,
+arriving through nmae. Too small to justify a slot by itself; hold it to bundle with the DE-call
+budget, where fid + reach + jac are +0.069 of the gap and we currently call 9,561 genes per
+target against a reference median of ~120.
+
+### POOLING IS CLOSED. It won at the effect level and lost end to end, and the reason matters.
+
+Built, energy-matched, and run through the real generator and scorer against an otherwise
+identical baseline on the H1 fixture (`scripts/confirm_atlas.py`, same seed, same engine, the
+effects are the only difference), board-anchored:
+
+| arm | BOARD | pds | mse | nmae | fid | reach | jac | raw mse |
+|---|---|---|---|---|---|---|---|---|
+| v_base | **+0.1586** | +0.7716 | 0 | +0.0263 | -0.0212 | +0.1274 | +0.0477 | 3.5639 |
+| v_pooled | +0.1252 | **+0.6161** | 0 | +0.0232 | -0.0145 | **+0.0750** | +0.0513 | 3.1838 |
+
+**-0.0334 overall**, almost all of it pds (-0.155) and reach (-0.052). mse improved as predicted
+(3.5639 -> 3.1838) and still scored 0; fid and jac improved slightly. The mechanism, measured:
+
+| effects | mean between-target cosine |
+|---|---|
+| **real responses (truth)** | **+0.0125** |
+| shipped | +0.0258 |
+| pooled | **+0.5891** |
+
+Real perturbation responses are close to ORTHOGONAL to each other, and the shipped effects sit
+near that. Pooling makes every target a weighted average over overlapping neighbourhoods, so all
+300 predictions become 59% alike. `pds_cosine` is a DISCRIMINATION score -- it asks whether a
+perturbation's predicted profile is nearer its own truth than to other perturbations' -- and it
+is our largest member at 0.6465 scaled. Blurring targets together is the one thing that cannot
+be traded for accuracy.
+
+Centering the pooled estimate removes the blur and the gain together: between-target cosine
+0.5881 -> 0.0019, but per-target cosine 0.0593 -> 0.0421, now BELOW the 0.0499 baseline. So the
++19-25% per-target gain **was** the shared response -- a component common to every target,
+which correlates with each one's truth and therefore flatters per-target cosine while destroying
+discrimination. Consistent with the measured f ~ 0.05: the shared response is a small share of
+true energy but is present in every target, so adding it is a cheap way to win the wrong metric.
+
+The methodological lesson, and it is the same family as the two truth-proxy failures recorded
+above: **per-target cosine is not the objective.** The suite has six members and the largest one
+rewards between-target contrast. Any future effect model is to be checked against the truth's
+between-target cosine of **0.0125** before it is scored, and validated end to end through the
+generator and scorer, not at the effect level alone. Effect-level validation replicated in three
+held-out contexts in two representations and was still wrong about the board.
+
+Kept from the round: `src/vcc26/pooled.py`, `scripts/build_corpus_matrix.py`,
+`scripts/pooled_bench.py` and the `pool_weight`/`pool_gamma` config, all defaulting OFF, so the
+negative result is reproducible rather than merely asserted.
+
+### A real defect found on the way: 0.018% of entries held 28% of the effect energy
+
+The historical clip was +-8 in log2, i.e. 256-fold. On the shipped effects 997 entries sat at
+that bound, and only **9 of them were on-target** -- the rest are scored. They carried **28.3%
+of total effect energy**, which mse charges quadratically and which is almost certainly DESeq2
+ratio blow-up on low-count genes. Capping at 3 (8-fold, still generous for a trans effect),
+held out:
+
+| cap | transfer cosine (pooled) | nmae proxy (lower better) |
+|---|---|---|
+| 8 | 0.0602 | 0.9277 |
+| 4 | 0.0612 | 0.9130 |
+| **3** | **0.0613** | **0.9104** |
+
+Cosine up, nmae down, energy down: the saturated entries carry essentially no signal. New
+`trans_cap` config, default 8.0 so prior behaviour is unchanged. Top-1000 entries now hold
+**3.4%** of energy against 28.3%.
+
+### Energy held fixed so the board delta is attributable
+
+Pooling densifies the vector, and in the metric's own log1p(TS=5e4) space the new effects
+carried **41% more energy** (114.8 vs 81.1 on context A). `raw mse = 1 + K - 2c sqrt(K)` with
+K proportional to energy, so that increase alone would have outweighed the cosine gain -- the
+un-normalized build models out at raw 6.92 against the shipped 5.22. Rebuilt at `scale` 0.752,
+which matches metric-space energy to within 3% per context (81.50 / 77.30 / 79.47 against
+81.10 / 77.56 / 81.65), making this a change of DIRECTION only.
+
+Effects at `~/vcc-data/submissions/20260929_pooled/effects`. Verified before building: the
+default configuration still reproduces the shipped `20260912_deseq_confident` effects
+**byte-identically** in all three contexts. 76 tests pass.
+
+### H1 emission sweep, board-anchored: alpha 0.40 is the best arm run to date
+
+| arm | BOARD overall | mse | nmae | fid | reach | jac | raw mse |
+|---|---|---|---|---|---|---|---|
+| **alpha 0.40** | **+0.1828** | +0.0204 | +0.0783 | **+0.0041** | +0.1256 | +0.0600 | 0.9687 |
+| alpha 0.50 | +0.1787 | 0.0000 | +0.0731 | -0.0053 | +0.1342 | +0.0606 | 1.1647 |
+| alpha 0.30 | +0.1786 | +0.0337 | +0.0612 | -0.0115 | +0.1238 | +0.0558 | 0.9560 |
+| base (alpha 1.0) | +0.1727 | 0.0000 | +0.0273 | -0.0012 | +0.1312 | +0.0686 | 3.0613 |
+
++0.0101 over base, and the first positive `fid` this campaign. H1 is a weak proxy for the
+challenge panel (97 hESC targets) so this does not set the shipped scale on its own, but it
+agrees with the energy analysis that the shipped magnitude sits above the optimum.
+
+## 2026-09-29 — The board's own raw values solve the metric; mse is a data problem, not a scale problem
+
+Two weeks off. The field moved more than we did: leader **0.2812 -> 0.3957**, entries
+939 -> 1213, and we fell **rank 91 -> 261** at an unchanged 0.15872. Team row is
+`team_name "Bill M"`, org "Monad Labs", `team_id 2mQW33v9MRErnlHcEuiF` — note the board
+shows only a team's LATEST entry, so our nine earlier entries are not retrievable from it.
+
+### The leaderboard carries raw values for every entry, so the anchors are solvable
+
+`GET /api/leaderboard` returns `pds_cosine`, `expr_mse_unbiased_capped_norm`,
+`de_wilcoxon_lfc_nmae`, `de_wilcoxon_direction_fidelity_yield_raw`,
+`de_wilcoxon_direction_reach_raw` and `de_wilcoxon_sig_jaccard` **alongside** each entry's
+scaled score. Regressing raw on scaled over the entries where a member is strictly interior
+(clamped points carry no slope) recovers both anchors to a max residual of 1.4e-2:
+
+| member | b (baseline) | r (replicate) | span |
+|---|---|---|---|
+| pds | 0.50161 | 0.95062 | +0.4490 |
+| mse | 0.98807 | 0.03729 | −0.9508 |
+| nmae | 1.00117 | 0.39196 | −0.6092 |
+| fid | 0.51259 | 0.80912 | +0.2965 |
+| reach | 0.07875 | 0.96620 | +0.8875 |
+| jac | 0.03032 | 0.40478 | +0.3745 |
+
+These reproduce every published per-member score, and they confirm the values saved from the
+spec. `src/vcc26/evalx/board.py` now holds them; `scripts/leaderboard.py` refetches (it runs
+the fetch inside the native VCC interpreter so the token never enters the agent's context),
+and `scripts/board_rescore.py` re-reads any probe arm already on disk on this scale.
+
+### Every local decision this campaign made was scaled by the wrong anchors
+
+Board-rescoring the September emission arms, with no recomputation:
+
+| arm | H1 scale | BOARD scale | raw mse | board mse |
+|---|---|---|---|---|
+| base (alpha 1.0, calls 12000) | +0.1118 | +0.1727 | 3.0613 | 0.0000 |
+| alpha 0.50 | +0.1180 | **+0.1787** | 1.1647 | 0.0000 |
+| alpha 0.30 | +0.1042 | **+0.1786** | 0.9560 | **+0.0337** |
+| alpha 0.15 | — | +0.1674 | 0.9817 | +0.0067 |
+
+H1's own anchors rank alpha 0.30 *below* base and price its mse at +0.0042; the board's price
+it at +0.0337 and rank it above. **alpha 0.30 is the only arm this campaign has ever run that
+scores on mse at all.** Any future arm is to be read with `board_rescore.py`.
+
+### What the mse member actually is, settled from the source rather than re-derived
+
+`expr_mse_unbiased_capped_norm = sum_p expr_mse_unbiased_capped / sum_p expr_distance_unbiased`,
+and `catalog.py` states the fixed point outright: **1.0 = predicting the control**. So the raw
+value is `E||dhat - d||^2 / E||d||^2` over noise-corrected quantities, which for a global scale
+alpha is `1 + alpha^2 K - 2 alpha J` with minimum **`1 - c^2`** at `alpha* = c/k`, where c is
+the delta-cosine in log1p(TS=5e4) pseudobulk space.
+
+That single identity closes the scale question. Our board raw is 5.2204; the gate is 0.98807.
+**A global rescale reaches the gate only if c >= 0.109, and reaches the leader's 0.3918 only if
+c >= 0.78.** Measured cross-lineage transfer is c = 0.03-0.14. Rescaling is therefore worth a
+little (H1 says +0.0337 on the member) and cannot be worth a lot. Two earlier "mse is
+structurally 0" verdicts were right about the outcome and wrong about the reason: it is not
+that the metric is unreachable, it is that our delta-cosine is under the threshold.
+
+The numerator also explains why shrinking further *hurts*: `r = min(1, B_pred / claim)` scales
+the noise rebate by the submission's own across-perturbation spread, and that spread falls as
+alpha^2, so past some point we forfeit the correction faster than we cut the error. Measured
+on H1 — alpha 0.30 reads 0.9560 and alpha 0.15 reads 0.9817, worse. The optimum is interior.
+
+### The shared response is not the way in either
+
+If the reachable signal were the *common* CRISPRi response, submitting it for every
+perturbation would read `1 - f` with `f = ||mean_p d_p||^2 / E||d_p||^2`. Measured across the
+atlas's independent split halves, with each perturbation's own gene dropped exactly as the
+metric drops it (`scripts/shared_response.py`):
+
+| screen | targets | f | raw mse if predicted exactly |
+|---|---|---|---|
+| replogle_k562_gwps | 9210 | 0.0553 | 0.9447 |
+| orion_hek293t | 16887 | 0.0525 | 0.9475 |
+| orion_hct116 | 15963 | 0.0545 | 0.9455 |
+
+f ~ 0.05 in all three, so a perfect shared-response submission scores **+0.046** on mse and
+nothing else. It also explains the b = 0.988 anchor: the comparator arm is doing roughly this
+and forfeiting its own correction. The leaders' 0.39 is not coming from here.
+
+### So mse is a matched-data problem, and the matched data is not available
+
+Our own 09-12 measurement already said this and we did not act on it: on a held-out context
+over the challenge panel, **matched sources give cosine 0.725 / raw mse 0.475 / scaled +0.540,
+while unmatched sources give cosine 0.025-0.056 / raw ~0.998 / scaled 0.000** — and the
+contexts are identified (A = **Jurkat** r 0.893, B = **HeLa** 0.852, C = **CAL33** 0.842).
+We ship K562 + HCT116 + HEK293T + T-cell, which is the unmatched row, for all three.
+
+Rechecked both external unlocks today, 18 days before the test set drops:
+
+- **X-Atlas/Pisces** (25.6M cells, 16 contexts, includes resting and CD3/CD28-activated
+  Jurkat — an exact match for context A) is at `Xaira-Therapeutics/X-Atlas-Pisces`, **not**
+  the `arcinstitute` path the 09-11 entry checked. It is still unreleased: the HF API reports
+  `usedStorage: 0` and exactly three files (.gitattributes, LICENSE.md, README.md),
+  unchanged since 2026-03-25. CC BY-NC-SA 4.0.
+- **X-Cell** weights and inference code: still "coming soon".
+
+### What X-Cell's paper gives us that does not need Pisces
+
+X-Cell is a diffusion LM over control expression with cross-attention to six prior sources,
+trained on Pisces. Three findings transfer to our situation regardless of the weights:
+
+1. **STRING and DepMap were the priors whose randomization hurt most.** DepMap is already at
+   `~/vcc-data/raw/depmap`; STRING is small and free.
+2. **"Sampling across multiple cellular states improved regulatory network recovery more than
+   deep sampling of single contexts."** Our killed State run trained on Orion's *two*
+   contexts. That was a structural error, not an under-trained one.
+3. **Test-time adaptation = self-supervised fine-tuning on the target's unlabeled NTC controls
+   under MMD alone.** Each challenge context ships 18,400 NTC cells, so this is available to
+   us exactly as described.
+
+STATE's own paper concedes the regime: "we have not tested its usability on entirely held-out
+datasets for which no cell contexts have been seen during training", and it degrades on
+"subtler changes, such as the accuracy of individual DE genes" — which is four of our six
+members. It encodes context by the control-cell set rather than a cell-line id, so
+conditioning on A/B/C is architecturally possible; it is the two-context training pool that
+was wrong.
+
+### Challenge-panel transfer cosine, measured properly, closes the rescaling question
+
+`scripts/shrink_profile.py` holds out one screen and predicts its **challenge-panel** targets
+from the others, scoring against the held-out screen's split-half signal so both sides are
+noise-corrected the way the official ratio is.
+
+One trap cost me a wrong answer first: each screen's pseudobulk normalizes TS=5e4 over **its
+own** measured gene panel (Replogle measures 7,679 of 18,533 genes, Orion nearly all), so the
+same biology lands on different log1p scales and averaging screens in that space is
+meaningless -- mixing five screens unrestricted gave E||pred||^2 = 3067 against a true energy
+of 11, and a **negative** cosine. Restricted to the common measured set (7,543 genes):
+
+| held out | challenge-panel targets | cosine | best raw mse (1-c^2) | best scaled |
+|---|---|---|---|---|
+| orion_hek293t | 271 | 0.1046 | 0.9891 | +0.0000 |
+| orion_hct116 | 262 | 0.1665 | 0.9723 | +0.0166 |
+| replogle_k562_gwps | 239 | 0.1245 | 0.9845 | +0.0038 |
+
+The mse gate is c >= 0.109. We sit **on** it. The earlier 0.327 figure for held-out Jurkat is
+on the ESSENTIAL library, which responds strongly; the challenge panel excludes essentials and
+transfer there is 0.10-0.17. Per-gene shrinkage does not rescue it either -- every graded arm
+(top120/300/1000/3000 x hi 0.7/1.0 x lo 0.05/0.10/0.20) reads mse 0.0000, and each one costs
+nmae, because mse is a squared error over ~18.5k genes while nmae is an L1 error over ~120.
+
+**A global or per-gene rescale is worth at most +0.017 scaled on mse and costs more than that
+on nmae. Do not spend a slot on it.** The board-anchored H1 arms agree: alpha 0.50 (+0.1787)
+and alpha 0.30 (+0.1786) beat the shipped alpha (+0.1727) by only +0.006.
+
+### What the correction actually pays, and why it points at K = 1
+
+`PRED_TRACE_CAP_K = 1.0`, so the per-row rebate is `min(C_pred, C_real)` and the TOTAL is
+capped by `r = min(1, B_pred / claim)` with `B_pred` the submission's across-perturbation
+centred sum of squares. Writing `K = E||dhat||^2 / D`, the rebate is B_pred-limited in our
+regime, which gives
+
+    ratio ~ 1 + K - 2c sqrt(K) - min(1, K)
+
+minimized **exactly at K = 1**, where it reads `1 - 2c` -- not the `1 - c^2` floor a plain
+projection argument gives. Two checks that this is the live mechanism: (a) the large
+near-identical public cluster (SQ W / HY H / Vivian Xu / Ava Brown / Anna Xie, all ~0.2540-0.2586)
+sits at raw mse 0.74-0.76, which is `1 - 2c` at c ~ 0.13, exactly our measured transfer cosine;
+(b) `matchdepth` changes C_pred but left raw mse at 3.0613, **identical to base to four
+decimals**, which is the signature of a rebate capped by B_pred rather than by C_pred.
+On that reading the leader's raw 0.3918 implies c ~ 0.30, not the 0.78 a `1 - c^2` floor would
+demand -- i.e. a better predictor, not a different metric exploit.
+
+H1 does not yet confirm the depth of the dip (its measured minimum is 0.9560 at alpha 0.30,
+not `1 - 2c`), so this stays a model with two supporting observations, not a settled result.
+The sweep running against it varies alpha and the call budget end-to-end through the real
+scorer.
+
+### Emission: the call set carries no confidence, and reach reads exactly that
+
+`reach` walks the reference's significant genes in OUR order -- significant-first, then
+ascending predicted adj-p -- and stops at the deepest prefix that is 90% sign-correct. We call
+12,000 genes with **one constant push 0.6**, so their emitted p-values are near-degenerate and
+that ordering is close to arbitrary. `Emitter.grade` (new) scales the tilt magnitude by the
+call's rank in |lfc|, mapping it onto [1-grade, 1]. `grade = 0.0` reproduces the previous
+output byte-identically (asserted), and the tilt is mean-preserving, so **column sums are
+unchanged and pds/mse/nmae cannot move** -- it is a fid/reach/jac-only lever, on the three
+members where we score ~0 and the leader takes +0.069 of the gap. 75 tests pass.
+
+### The whole transfer loss is estimation noise, and co-dependency pooling recovers a third of it
+
+Disattenuating the challenge-panel transfer (`scripts/shrink_profile.py`) says where the loss
+actually is. Split-half reliability -- how well a screen reproduces ITSELF on the panel:
+
+| screen | panel reliability | attenuation sqrt(rel) |
+|---|---|---|
+| orion_hek293t | 0.1033 | 0.321 |
+| replogle_k562_gwps | 0.0630 | 0.251 |
+| orion_hct116 | 0.0386 | 0.196 |
+
+Our source estimates are **90-96% noise** on these targets. Cross-context correlations measured
+between INDEPENDENT halves (so already free of shared noise), divided by that attenuation:
+
+| pair | observed | TRUE conservation |
+|---|---|---|
+| hek293t <-> hct116 | 0.0245 | **0.389** |
+| hct116 <-> k562 | 0.0173 | **0.352** |
+| hek293t <-> k562 | 0.0189 | **0.235** |
+
+**The biology conserves at 0.23-0.39 and we realize 0.13.** Nothing about cell-type mismatch
+caps us at 0.13 -- the per-target estimate on ~150 cells does. The leader's raw 0.3918 implies
+c ~ 0.30 under the rebate model, i.e. inside that true-conservation band: they are near the
+noise-free transfer limit, not using data we lack.
+
+So stop estimating each target alone. `scripts/codep_pool.py` predicts a target's response as a
+DepMap co-dependency-weighted average over ALL targets a source measured (genes whose CRISPR
+essentiality profiles correlate across 1,150 lines share a complex or pathway). The kernel is
+measured outside the perturbation data, so it cannot leak the held-out context's responses --
+the failure mode that produced two fake wins earlier in this campaign.
+
+| held out | per-target (shipped) | pooled g2, both sources | + blend 0.2-0.3 per-target | gain |
+|---|---|---|---|---|
+| orion_hek293t | 0.1046 | 0.1560 | **0.1611** | +54% |
+| orion_hct116 | 0.1665 | 0.2055 | **0.2225** | +34% |
+| replogle_k562_gwps | 0.1182 | 0.2235 | **0.2263** | +91% |
+
+Mean **0.130 -> 0.203, +57%**, replicated in all three directions, with the blend weight landing
+at 0.2-0.3 every time and gamma = 2 an interior optimum (gamma 1 and 3 both worse, top-k
+truncation worse than pooling over every positive neighbour -- the signature of noise averaging
+rather than neighbour selection). A single pooled source beats the shipped two-source
+per-target average.
+
+**Pooling also removes the constraint that a source measured the challenge target at all**, so
+screens with zero challenge-panel coverage (replogle_rpe1, nadig_hepg2) become usable donors.
+
+Two cautions, both measured:
+- Adding low-coverage screens shrinks the common measured gene set (7,543 -> 6,327) and the
+  within-set renormalization then distorts everything; that run returned NEGATIVE cosines.
+  Pool only from broad-coverage screens and watch the common-set size.
+- **`tcell_rest` is actively harmful for a non-T-cell context, and not through coverage**: at a
+  full 17,771 common genes the per-target baseline goes +0.1046 (hct116 + k562) to **-0.0923**
+  (hct116 + tcell), while hct116 alone pools to +0.139. The 09-12 entry already called the
+  T-cell blend "misallocated"; this says it is negative, not merely wasted, and **the shipped
+  effects still carry T-cell evidence at ~18% in all three contexts**, two of which (HeLa,
+  CAL33) are epithelial.
+
+### Two operational blockers
+
+- **The 3090 has been dark since 2026-09-27 16:40.** `nvidia-driver-580` was upgraded to
+  580.178.04 while the loaded kernel module stayed 580.173.02, so NVML refuses to initialize
+  and `torch.cuda.is_available()` is False. CPU work is unaffected; any training is blocked
+  until the modules are reloaded or the box rebooted. Needs Bill (sudo, and it kills running
+  jobs).
+- **Disk hit 97%.** Each probe arm transiently writes ~5.5 GB (1.7 GB prediction + 3.9 GB
+  scoring, the latter deleted on success). Freed 15.2 GB of regenerable arm predictions
+  (results preserved -- `complete.json` does not list the h5ad as an output); now 96% / 77 GB.
+
+### The target, priced against the whole field
+
+Gap decomposition against the leader, on solved anchors:
+
+| member | our raw | our scaled | leader raw | leader scaled | overall cost |
+|---|---|---|---|---|---|
+| pds | 0.7922 | 0.6465 | 0.8885 | 0.8622 | +0.0360 |
+| mse | 5.2204 | 0.0000 | 0.3918 | 0.6277 | **+0.1046** |
+| nmae | 0.9317 | 0.1121 | 0.8352 | 0.2749 | +0.0271 |
+| fid | 0.5111 | −0.0042 | 0.5594 | 0.1601 | +0.0274 |
+| reach | 0.2542 | 0.1979 | 0.4244 | 0.3911 | +0.0322 |
+| jac | 0.0303 | −0.0000 | 0.0521 | 0.0580 | +0.0097 |
+| | | 0.1587 | | 0.3957 | **+0.2369** |
+
+And the ceiling that prices the goal: taking **each member's maximum over all 1213 entries**
+and awarding them all to one entry gives **0.3966**. The leader scores 0.3957. The leader is
+at the field's per-member frontier on essentially every member simultaneously, so
+"leader + 0.07" is not a gap to a competitor — it is 0.07 beyond anything the entire field has
+demonstrated on any member combination.
 ## 2026-09-13 — The State verdict was measured on demo files; rebuilding it on Orion
 
 **The 09-12 "State loses 16x" result is void.** Its training pool was

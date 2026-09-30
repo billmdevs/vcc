@@ -173,6 +173,15 @@ class Emitter:
     # cells BY their totals, so a flat depth distorts the profile the expression members read.
     totals: np.ndarray | None = None
     match_depth: bool = False
+    # `grade` makes the bulk tilt's MAGNITUDE carry our confidence instead of being one constant.
+    # `de_wilcoxon_direction_reach_raw` walks the reference's significant genes in OUR order --
+    # significant-first, then ascending predicted adj-p -- and stops at the deepest prefix whose
+    # signs are 90% right. A single `push` for all 12,000 called genes makes their emitted
+    # p-values near-degenerate, so that ordering is essentially arbitrary and reach reads a
+    # prefix no deeper than chance ordering allows. Scaling the tilt by confidence separates the
+    # p-values in the order we actually believe. 0.0 reproduces the constant-push behaviour
+    # exactly; `grade` is the fraction of `push` that is put at risk on the least confident call.
+    grade: float = 0.0
 
     @classmethod
     def from_counts(cls, counts, **kwargs):
@@ -212,7 +221,19 @@ class Emitter:
         target = q * float(v.sum())
         v = match_mean(v, target, k)
         if calls is not None:
-            beta = np.sign(np.asarray(calls, dtype=np.float64)) * self.push
+            calls = np.asarray(calls, dtype=np.float64)
+            beta = np.sign(calls) * self.push
+            if self.grade > 0.0:
+                # Rank the called genes by |calls| and map that to a multiplier in
+                # [1 - grade, 1]. Rank rather than raw magnitude so one very large predicted
+                # effect cannot flatten every other call's separation.
+                chosen = np.nonzero(calls)[0]
+                if chosen.size:
+                    order = np.argsort(-np.abs(calls[chosen]), kind='stable')
+                    position = np.empty(chosen.size, dtype=np.float64)
+                    position[order] = np.arange(chosen.size, dtype=np.float64)
+                    weight = 1.0 - self.grade * (position / max(chosen.size - 1, 1))
+                    beta[chosen] *= weight
             if np.any(beta):
                 v = bulk_tilt(v, beta, k)
                 v = match_mean(v, target, k)

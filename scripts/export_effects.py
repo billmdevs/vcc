@@ -15,6 +15,9 @@ def export(config,out):
             if not cache_valid(marker,stored['identity']):raise ValueError(f'Invalid reference cache {marker}')
             inputs.append(file_identity(marker))
         inputs += [file_identity(data/f'signatures/{c}.de.parquet') for c in config['corpora']]
+        if float(config.get('pool_weight',1.0))<1.:
+            inputs.append(file_identity(data/'campaign/20260911/functional_prior/model.npz'))
+            inputs += [file_identity(data/f'cache/corpus_matrix/{c}.json') for c in config['corpora']]
     else:raise NotImplementedError('Only reviewed hybrid configurations are enabled for submission export')
     implementation=source_identity([Path('src/vcc26')/s for s in ['hybrid.py','backbone/library.py','challenge.py','provenance.py','transfer.py']])
     identity=dict(config=config,inputs=inputs,implementation=implementation,script=file_identity(__file__),

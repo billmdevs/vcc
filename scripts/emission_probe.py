@@ -43,7 +43,7 @@ DATA = Path.home() / 'vcc-data'
 def parse_arm(text):
     tag, _, rest = text.partition('=')
     arm = {'tag': tag, 'mode': 'emit', 'alpha': 1.0, 'calls': 0, 'push': 0.6, 'tail': 0.05,
-           'depth': 20000.0, 'seed': 0, 'pool': 'visible', 'topk': 0, 'matchdepth': 0}
+           'depth': 20000.0, 'seed': 0, 'pool': 'visible', 'topk': 0, 'matchdepth': 0, 'grade': 0.0}
     for item in filter(None, rest.split(',')):
         key, _, value = item.partition(':')
         if key not in arm:
@@ -75,7 +75,8 @@ def build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference):
         # pseudobulk weights cells BY their totals and the rank test reads per-cell normalised
         # values, so the expression members may be reading a distorted profile.
         engine = Emitter.from_counts(controls, depth=arm['depth'], tail=arm['tail'],
-                                     push=arm['push'], match_depth=bool(arm['matchdepth']))
+                                     push=arm['push'], match_depth=bool(arm['matchdepth']),
+                                     grade=float(arm['grade']))
     blocks, diagnostics = {}, []
     started = time.time()
     for i, target in enumerate(targets):
@@ -92,7 +93,9 @@ def build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference):
                 chosen = np.argpartition(-ranked, n - 1)[:n]
                 chosen = chosen[ranked[chosen] > 0]
                 calls = np.zeros(len(genes))
-                calls[chosen] = np.sign(lfc[chosen])
+                # Carry the MAGNITUDE, not just the sign: `grade` reads |calls| to order the
+                # emitted p-values, and sign() alone would throw that ordering away here.
+                calls[chosen] = lfc[chosen]
             # `topk` sparsifies the PROFILE only. pds reads the emitted mean, and on held-out
             # contexts cosine discrimination sharpens sharply when the many near-zero, pure-noise
             # genes are dropped (hek293t<-hct116 0.6425 -> 0.7262 at k=100; k562<-hct116 0.7229 ->

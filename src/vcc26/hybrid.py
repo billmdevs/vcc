@@ -18,13 +18,36 @@ class HybridPredictor:
 
     def predict(self,targets,target_p):
         base=np.zeros((len(targets),len(self.genes)));base_measured=np.zeros_like(base,dtype=bool)
-        library=TransferLibrary(self.config.get('corpora',['replogle_k562_gwps','xatlas_hct116']),targets,DATA/'signatures',held_out=self.held_out)
+        # `corpus_weights` was accepted in the config and silently dropped here, so every
+        # experiment that set it measured the equal-weighted blend instead (v3_down and v3_equal
+        # came back bit-identical, which is how it surfaced). TransferLibrary has supported it
+        # since it was written; only this call site was missing it.
+        library=TransferLibrary(self.config.get('corpora',['replogle_k562_gwps','xatlas_hct116']),targets,
+                                DATA/'signatures',held_out=self.held_out,
+                                corpus_weights=self.config.get('corpus_weights'))
         for i,t in enumerate(targets):
             frame=library.by_target.get(t)
             if frame is None:continue
             for g,effect in zip(frame['gene'],frame['lfc']):
                 j=self.index.get(g)
                 if j is not None:base[i,j]=effect;base_measured[i,j]=True
+        # Denoise the per-target transfer before it is combined with anything else. Each
+        # source estimates one target from ~150 cells and reproduces ITSELF at split-half
+        # reliability 0.04-0.10 on this panel, while the disattenuated conservation between
+        # contexts is 0.23-0.39 -- so the transfer loss is estimation noise, and averaging
+        # over DepMap-similar targets buys most of it back. Held out on a full genome-wide
+        # screen and scored on the challenge panel in this same representation, it is worth
+        # +19.3% (HEK293T) and +24.7% (HCT116) of transfer cosine at gamma 2, weight 0.5.
+        # Default 1.0 keeps the previous behaviour exactly.
+        pool_weight=float(self.config.get('pool_weight',1.0))
+        if pool_weight<1.:
+            from vcc26.pooled import pooled_effects,blend
+            corpora=self.config.get('corpora',['replogle_k562_gwps','xatlas_hct116'])
+            pooled,have=pooled_effects(targets,corpora,gamma=float(self.config.get('pool_gamma',2.)))
+            base=blend(base,pooled,have,pool_weight)
+            # Pooling also covers genes no source measured for THIS target, so the combination
+            # mask has to grow with it or that new evidence is silently given zero weight.
+            base_measured=base_measured|(have[:,None]&(pooled!=0))
         sums=np.zeros_like(base);weight=np.zeros_like(base);variance=np.zeros_like(base);squares=np.zeros_like(base)
         for ref in self.references:
             rows={t:i for i,t in enumerate(ref['targets'])};cols=np.array([self.index.get(g,-1) for g in ref['genes']]);validcols=cols>=0
@@ -65,4 +88,23 @@ class HybridPredictor:
             alpha=self.config['neighbor_scale'];mask=prior!=0
             combined[mask]=(1-alpha)*combined[mask]+alpha*prior[mask]
         combined[:,target_p*1e6<.5]=0
-        return np.clip(combined*self.config.get('scale',.9),-8,8)
+        # Hold total effect ENERGY fixed when the direction changes. Pooling replaces a sparse
+        # per-target vector with a denser average, which raised root-mean-square magnitude 20%
+        # (0.2014 -> 0.2410) on its own. The expression members are separately and strongly
+        # sensitive to magnitude -- mse is quadratic in it -- so letting energy ride along would
+        # confound a direction change with a scale change and make the board delta
+        # uninterpretable. Normalizing here keeps `scale` meaning what it has always meant.
+        rms_target=self.config.get('rms_target')
+        if rms_target:
+            current=float(np.sqrt((combined**2).mean()))
+            if current>0:combined=combined*(float(rms_target)/current)
+        # Cap TRANS effects at a biologically sane fold change. The historical +-8 bound is
+        # 256-fold, which no CRISPRi knockdown produces in trans; measured on the shipped
+        # effects, 997 saturated entries (0.018% of them, and only 9 of those on-target, so
+        # they ARE scored) carried ~28% of the whole effect energy. mse is quadratic in energy,
+        # so that is a large tax paid to DESeq2 ratio blow-ups on low-count genes. Held out on
+        # a genome-wide screen, capping at 3 RAISES transfer cosine (0.0602 -> 0.0613) and
+        # LOWERS the nmae proxy (0.9277 -> 0.9104) while cutting energy 18%: the saturated
+        # entries carry essentially no signal. Default 8.0 preserves prior behaviour.
+        cap=float(self.config.get('trans_cap',8.0))
+        return np.clip(combined*self.config.get('scale',.9),-cap,cap)

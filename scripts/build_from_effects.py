@@ -43,7 +43,7 @@ def load_effects(path, targets, genes):
     return lfc
 
 
-def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6):
+def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6, grade=0.0):
     started = time.time()
     counts = challenge.controls(context)
     if engine == 'emit':
@@ -51,7 +51,7 @@ def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6)
         # second on noise: at a perfect prediction it calls 575 genes where the reference
         # calls 121. The emitter sets them separately -- profile exact to 0.05%, call set
         # chosen -- which is worth about +0.02 raw on discrimination on the H1 fixture.
-        generator = Emitter.from_counts(counts, push=push)
+        generator = Emitter.from_counts(counts, push=push, grade=grade)
         tested = np.asarray(counts.multiply(
             1e6 / np.maximum(np.asarray(counts.sum(axis=1)).ravel(), 1)[:, None]).mean(axis=0)).ravel() > 5.0
     else:
@@ -66,7 +66,10 @@ def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6)
                 top = np.argpartition(-ranked, min(calls, ranked.size - 1))[:calls]
                 top = top[ranked[top] > 0]
                 chosen = np.zeros(len(genes))
-                chosen[top] = np.sign(lfc[i][top])
+                # Carry the MAGNITUDE, not just the sign: `grade` ranks the call set by it to
+                # spread the emitted p-values. At grade 0 the emitter takes sign(chosen), so
+                # this is byte-identical to the previous behaviour.
+                chosen[top] = lfc[i][top]
             blocks.append(generator.generate(lfc[i], chosen, n_cells=N_CELLS, rng=rng))
         else:
             blocks.append(generator.generate(lfc[i], n_cells=N_CELLS, rng=rng))
@@ -84,15 +87,16 @@ def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6)
 
 
 def write_context_part(context, effects_dir, targets, genes, engine, seed, part_path, part_identity,
-                       calls=0, push=0.6):
+                       calls=0, push=0.6, grade=0.0):
     lfc = load_effects(Path(effects_dir) / f'{context}.npz', targets, genes)
-    build_context(context, lfc, targets, genes, engine, seed, calls=calls, push=push).write_h5ad(part_path)
+    build_context(context, lfc, targets, genes, engine, seed,
+                  calls=calls, push=push, grade=grade).write_h5ad(part_path)
     gc.collect()
     complete(Path(part_path).with_suffix('.complete.json'), part_identity, [part_path])
 
 
 def build(effects_dir, out, *, engine='gpu', seed=0, contexts=('A', 'B', 'C'), workers=1,
-          calls=0, push=0.6):
+          calls=0, push=0.6, grade=0.0):
     effects_dir, out = Path(effects_dir), Path(out)
     genes, targets = challenge.axis(), challenge.panel()
     identity = {'effects': [file_identity(effects_dir / f'{c}.npz') for c in contexts],
@@ -103,7 +107,7 @@ def build(effects_dir, out, *, engine='gpu', seed=0, contexts=('A', 'B', 'C'), w
                 'engine': engine, 'seed': seed, 'contexts': list(contexts),
                 # Part of the identity: two call budgets produce different cells from the
                 # same effects, and must not share a cached part.
-                'calls': int(calls), 'push': float(push)}
+                'calls': int(calls), 'push': float(push), 'grade': float(grade)}
     marker = out.with_suffix('.complete.json')
     if cache_valid(marker, identity):
         print(f'PRESENT {out}', flush=True)
@@ -118,7 +122,7 @@ def build(effects_dir, out, *, engine='gpu', seed=0, contexts=('A', 'B', 'C'), w
         part_identity = {'parent': identity, 'context': context}
         if not cache_valid(part_path.with_suffix('.complete.json'), part_identity):
             pending.append((context, effects_dir, targets, genes, engine, seed, part_path, part_identity,
-                            calls, push))
+                            calls, push, grade))
         parts.append(str(part_path))
     if workers > 1:
         with ProcessPoolExecutor(max_workers=min(workers,3), mp_context=multiprocessing.get_context('spawn')) as pool:
@@ -160,6 +164,9 @@ if __name__ == '__main__':
     p.add_argument('--workers', type=int, default=1, choices=[1,2,3])
     p.add_argument('--calls', type=int, default=0, help='emit only: size of the significant set per target')
     p.add_argument('--push', type=float, default=0.6, help='emit only: mean-preserving bulk tilt on the call set')
+    p.add_argument('--grade', type=float, default=0.0,
+                   help='emit only: fraction of push put at risk on the least confident call, '
+                        'so the emitted p-values order by our confidence (reach reads that order)')
     a = p.parse_args()
     build(a.effects_dir, a.out, engine=a.engine, seed=a.seed, workers=a.workers,
-          calls=a.calls, push=a.push)
+          calls=a.calls, push=a.push, grade=a.grade)
