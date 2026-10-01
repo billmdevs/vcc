@@ -1,3 +1,46 @@
+## 2026-09-30 (restore) — displayed best restored, and the scorer is deterministic
+
+Entry **`HAhh0DKjfaATNsbgaglg` = 0.16396041286683338, rank 245/1229**. The displayed entry is back
+to the best configuration after the alpha 0.70 candidate came in flat. Forecast recorded before
+submission: "0.16396, essentially exact" — hit.
+
+I did not rebuild. I re-uploaded the byte-identical artifact from `20260929_cap_grade`
+(3,114,946,560 bytes, md5 `0c3497d1590a9f01f1a2aaa661a87ee8`), which turns a housekeeping
+submission into a free measurement of the scorer itself.
+
+### The scorer is deterministic
+
+| member | eZLJHFHoCxf8aLgXYztu | HAhh0DKjfaATNsbgaglg |
+|---|---|---|
+| overall | 0.16396041286683335 | 0.16396041286683338 |
+| pds | 0.6460488659298808 | identical |
+| mse | 0 | identical |
+| nmae | 0.13208718697979185 | 0.13208718697979205 |
+| fid | -0.0017715677456884755 | identical |
+| reach | 0.2060039221048983 | identical |
+| jac | 0.0013940699321176406 | identical |
+
+Five of six members returned bit-identical. nmae differs in the final digit only, and overall
+differs in the last ULP as a consequence — that is float summation order, not resampling. The
+anchors are fixed (`vcc2026-valA-r4+vcc2026-valB-r4+vcc2026-valC-r4`), the control split is fixed,
+and the DE test is run on the same cells every time. **There is no scoring noise floor.**
+
+This matters more than the restoration did. Every controlled A/B I have run against the board was
+n=1 per arm, and Codex's standing criticism was that n=1 cannot separate a real effect from scorer
+variance. That criticism is now answered at its root: there is no variance to separate from. A
+member-level difference between two board entries is attributable **entirely** to the submission.
+Retroactively this validates the cap+grade 2x2, the alpha 0.70 comparison, and the H1->board
+transfer ratios derived from them — the ratios remain untrustworthy, but for the reason established
+on 09-30 (they are properties of the change, not of the member), not for sampling reasons.
+Prospectively it means a board A/B needs **one** submission per arm rather than repeats, which at a
+2/day quota is the difference between resolving one question a day and resolving one every two.
+
+Note the rank: 245/1229 for an artifact that scored rank 247/1222 the day before. Four places of
+apparent improvement, zero change in our score. Rank is not a measurement of our model and I should
+not quote it as progress.
+
+Both 2026-09-30 slots are now spent (alpha 0.70, then this restore).
+
 ## 2026-09-30 (submission) — alpha 0.70 is flat, and "transfer ratios" are not member constants
 
 Entry **`p99vVwWMDh52Ye6mU60p` = 0.16360, rank 250/1229**, from 0.16396 / rank 249. A regression
