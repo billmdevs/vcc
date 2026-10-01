@@ -1,28 +1,11 @@
-"""Learn how much of a measured effect survives an INDEPENDENT study, then shrink by it.
+"""Fit a binned cross-study regression multiplier from matched perturbations.
 
-The whole mse gate is an estimation-noise problem: sources reproduce themselves at split-half
-reliability 0.04-0.10 on the challenge panel while disattenuated cross-context conservation is
-0.23-0.39. Averaging more measurements of the same context does not fix it -- naive inclusion of
-the new K562 screen slightly LOWERED transfer cosine (0.1046 -> 0.1019 and 0.1665 -> 0.1597), the
-same rejection Codex reached from its own mixtures.
-
-What the second K562 study makes possible is supervision. Two independent studies of the same
-biology give a regression target: with x one study's effect and y the other's, and their noise
-independent, E[xy] = ||signal||^2 while E[x^2] = ||signal||^2 + noise, so
-
-    w = sum(x*y) / sum(x^2)
-
-is the least-squares optimal multiplier -- exactly the reliability of x. Conditioning w on
-features OBSERVABLE FROM ONE SCREEN turns it into a calibration that can be applied to screens
-that have no replicate, which is every other source we own.
-
-Cross-study disagreement is the right supervision rather than split-half: it contains lab, guide
-and chemistry differences as well as sampling, and transferring to an unseen cell line faces all
-of those. Split-half sees only the last one and would overstate reliability.
-
-The shrinkage is per (target, gene) and multiplicative, so unlike neighbour pooling it cannot
-inject a component shared across targets -- but between-target cosine is reported anyway, because
-that is the constraint that killed pooling (0.026 -> 0.589, -0.0334 on the board).
+The fitted sum(x*y)/sum(x*x) is a scale-dependent slope. Interpreting it as a
+reliability fraction additionally requires equal biological signal/scales and
+independent zero-mean errors; this is not a bound on arbitrary predictors.
+Multiplicative feature-dependent weights can emphasize shared components and
+change between-target geometry. Fit includes all shared targets, so applying this
+artifact to a K562-held-out benchmark would contaminate that benchmark.
 """
 from pathlib import Path
 import argparse, csv, sys

@@ -49,3 +49,19 @@ def test_profile_and_realize():
     assert np.allclose(realize(p, np.zeros((2, 3))), 0.0)
     counts = np.array([[10.0, 30.0, 60.0]])
     assert np.allclose(profile(counts), np.log1p(5e4 * np.array([[0.1, 0.3, 0.6]])))
+
+
+def test_realize_exact_zero_and_layout_invariance():
+    rng = np.random.default_rng(7)
+    p = rng.random(18533)
+    p[-2:] = 0
+    p /= p.sum()
+    lfc = rng.normal(0, .1, (4, len(p)))
+    lfc[0] = 0
+    lfc[1] = 2.0  # Uniform changes disappear under library normalization.
+    lfc[1, -2:] = -3.0  # Unexpressed genes cannot change that conclusion.
+    c = realize(p, np.array(lfc, order='C'))
+    f = realize(p, np.array(lfc, order='F'))
+    np.testing.assert_array_equal(c, f)
+    np.testing.assert_array_equal(c[:2], np.zeros_like(c[:2]))
+    assert np.linalg.norm(c[2:]) > 0

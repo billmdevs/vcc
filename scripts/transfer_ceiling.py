@@ -1,17 +1,11 @@
-"""The ceiling on transfer: how well does a target's true response in one context
-predict its true response in another?
+"""Descriptive split-half cross-context correlations; NOT model-class ceilings.
 
-Every model we have built, and every one we could build from the atlas, predicts a
-held-out context's response from the same target's response elsewhere. So there is a
-bound on the whole family that owes nothing to any model: hand it the *measured*
-effect in the source context, noise-corrected on both sides, and ask what cosine it
-reaches. If that number is far below the 0.53 the leader's expression error implies,
-the leader is not transferring, and neither should we.
-
-Both sides use split halves, so the correlation is corrected for sampling noise on
-the source and on the destination: the source's two halves estimate its signal norm,
-the destination's estimate its own, and the cross term uses opposite halves so no
-noise is shared. The perturbed gene's own row is removed, as the metric removes it.
+Noise corrections require independent errors and comparable effect scales.
+Shared guides/batches, nonlinear normalization and differing protocols can violate
+those assumptions. A low direct-transfer cosine does not bound learned context
+transformations, models using other targets, or new inputs. These diagnostics
+cannot invert the official capped, jackknife leaderboard metric into a biological
+cosine. Historical filenames are retained for reproducibility.
 """
 from pathlib import Path
 import argparse

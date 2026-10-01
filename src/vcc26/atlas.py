@@ -103,6 +103,13 @@ def _log_ratio(counts, control, cells, control_cells, prior_cells):
 def realize(control_proportions, lfc):
     """Scored-space effect of multiplying a context's control proportions by 2**lfc."""
     p = np.asarray(control_proportions, dtype=np.float64)
-    q = p[None, :] * np.exp2(np.asarray(lfc, dtype=np.float64))
+    # Fix reduction order across C/F-layout inputs. An infinitesimal residue in
+    # a mathematically zero row becomes an arbitrary direction under cosine.
+    effects = np.ascontiguousarray(lfc, dtype=np.float64)
+    q = p[None, :] * np.exp2(effects)
     q /= q.sum(axis=1, keepdims=True)
-    return np.log1p(TS * q) - np.log1p(TS * p)[None, :]
+    delta = np.log1p(TS * q) - np.log1p(TS * p)[None, :]
+    expressed = effects[:, p > 0]
+    no_change = np.ptp(expressed, axis=1) == 0
+    delta[no_change] = 0.0
+    return delta

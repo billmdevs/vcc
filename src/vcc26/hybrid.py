@@ -95,10 +95,10 @@ class HybridPredictor:
         # to 0.0161 in the weakest (2.7x, monotone), and the authors' guide-fingerprint filter --
         # which this proxies -- separates reliability 0.0400 vs 0.0118 in BOTH directions.
         #
-        # This is a per-ROW scaling, and every pairwise cosine between rows is invariant to it,
-        # so `pds_cosine` cannot move: asserted at 0.00e+00 and confirmed bit-identical across
-        # arms. That makes it the only lever tested so far that cannot cause the between-target
-        # collapse which killed pooling, the ESM residual and the reliability calibration.
+        # Pairwise cosines of these LFC rows are invariant to positive row scaling.
+        # Official PDS is NOT: it scores log-normalized pseudobulk effects after
+        # probability normalization and cell emission. Those transformations are
+        # nonlinear, so this option still requires emitted-cell confirmation.
         # Held out on three screens it improves raw mse in all three at each arm's own optimal
         # scale, while an inverse-confidence control is worse in all three.
         conf=self.config.get('confidence_range')
@@ -134,8 +134,9 @@ class HybridPredictor:
         if rms_target:
             current=float(np.sqrt((combined**2).mean()))
             if current>0:combined=combined*(float(rms_target)/current)
-        # Cap TRANS effects at a biologically sane fold change. The historical +-8 bound is
-        # 256-fold, which no CRISPRi knockdown produces in trans; measured on the shipped
+        # Cap TRANS effects as an empirically useful regularizer, not a biological
+        # upper bound. A rare transcript can have a very large real fold change.
+        # The historical +-8 bound is 256-fold; measured on the shipped
         # effects, 997 saturated entries (0.018% of them, and only 9 of those on-target, so
         # they ARE scored) carried ~28% of the whole effect energy. mse is quadratic in energy,
         # so that is a large tax paid to DESeq2 ratio blow-ups on low-count genes. Held out on

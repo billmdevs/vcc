@@ -14,11 +14,11 @@ Arms are `tag=key:value,...` specifications:
   pool    which control cells the emitted cells are drawn from: `visible`, or
           `scoring` to draw from the pool the rank test ranks against
 
-`pool:scoring` is not a shortcut on this fixture, it is the challenge's own
-situation: the 18,400 control cells released per context are the same cells the
-scorer uses as the reference group, while the fixture deliberately splits them
-into two batches. An arm that draws from the visible batch is charged for a batch
-shift the real submission does not face, so both are measured.
+`pool:scoring` is an optimistic diagnostic that exposes the fixture's evaluation
+controls to prediction. The platform appends held-out reference controls; the
+upload contract alone does not establish that these are identical to the released
+model inputs. Use `pool:visible` for promotion checks unless reference/input
+identity has been independently established for the intended evaluation.
 """
 from pathlib import Path
 import argparse

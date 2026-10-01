@@ -124,8 +124,4 @@ if __name__ == '__main__':
     print(f'BEST BY WORST FOLD: alpha {best[2]} w2 {best[3]} shrink {best[4]} -> '
           f'SUM {best[0]:+.4f}  worst {best[1]:+.4f}  pds {m["pds"]:+.4f}  nmae {m["nmae"]:+.4f}  '
           f'btwn {m["between"]:+.4f}')
-    print(f'\nforecast on the board, applying the measured transfer ratios to the deltas:')
-    dp, dn = m["pds"] - b["pds"], m["nmae"] - b["nmae"]
-    print(f'  pds  {dp:+.4f} x 0.41 = {dp*0.41:+.4f}')
-    print(f'  nmae {dn:+.4f} x 1.49 = {dn*1.49:+.4f}')
-    print(f'  overall {(dp*0.41 + dn*1.49)/6:+.5f}")'.replace('")', "'"))
+    print('No board forecast: one prior observation does not identify transferable metric multipliers.')

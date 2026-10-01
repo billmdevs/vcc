@@ -1,21 +1,10 @@
-"""A richer reliability calibration, and an honest test of whether the extra features earn it.
+"""Target-split supervised regression of cross-study effect multipliers.
 
-The binned version (|effect| decile x internal half-agreement x expression decile) came back
-nearly flat -- 0.0095 to 0.0495, non-monotone -- around an unconditional cross-study reliability
-of 0.0241. A flat surface across three weak features is not evidence that reliability has no
-exploitable structure, so this fits a gradient-boosted model on ten continuous features.
-
-The output is CONSTRAINED to the form `yhat = w(features) * x`: the calibrated effect is always a
-rescaling of the effect that screen actually measured. That matters more than the extra capacity.
-A model free to predict `y` from features alone would learn gene-level structure shared by every
-target, which inflates between-target cosine and destroys pds -- precisely how co-dependency
-pooling failed (0.026 -> 0.589, -0.0334 on the board). Under this constraint the prediction
-cannot acquire a component the observation did not have.
-
-Fitting `w` by minimising `sum (w*x - y)^2` is, sample-wise, a weighted regression of `y/x` with
-weights `x^2`: identical objective, standard estimator, and the weights suppress the blow-up as
-x -> 0. Fitted on half the shared targets and validated on the other half, so the reported gain
-is out-of-sample in TARGETS as well as later out-of-context.
+The y/x regression weighted by x^2 is a valid least-squares reparameterization.
+It is not an information bound: feature-dependent multipliers can isolate shared
+means, and allowed negative weights can flip signs. Scalar half_cos is essentially
+redundant with half_sign. A reduction in uncalibrated SSE is not generally equal
+to squared cosine. K562-fitted artifacts cannot establish unseen-K562 performance.
 """
 from pathlib import Path
 import argparse, csv, sys
