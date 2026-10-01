@@ -1,3 +1,472 @@
+## 2026-10-01 (fifth round) — hek293t rejected end to end, and the Feng benchmark earns an exchange rate
+
+Official six-metric emitted-cell confirmation on H1, production emitter
+(`mode:emit,calls:12000,push:.6,tail:.05,grade:.9,pool:visible,seed:0`), single-variable change:
+
+| arm | pds | mse | nmae | fid | reach | jac | overall | Δ |
+|---|---|---|---|---|---|---|---|---|
+| incumbent | 0.7363 | 0.0000 | -0.0186 | -0.0708 | 0.0863 | -0.0005 | **0.12210** | — |
+| three_corpus | 0.6847 | 0.0000 | **+0.0005** | -0.0739 | 0.0820 | -0.0003 | 0.11552 | **-0.00658** |
+| three_corpus_norm | 0.6856 | 0.0000 | -0.0084 | -0.0718 | 0.0699 | +0.0006 | 0.11263 | **-0.00947** |
+
+The incumbent arm reproduces the shipped H1 score of 0.12210 exactly, so the control is clean.
+
+**REJECT `xatlas_hek293t` as a third corpus.** The norm-matched arm is *worse* than the unmatched
+one, so the 13% energy drop is not the cause — the direction change itself is.
+
+### The benchmark predicted the right members, which is the result worth keeping
+
+Feng said: cosine **+0.0032** (significant) and retrieval **-0.0113** (point estimate, CI crossing
+zero). H1 delivered: **nmae +0.0191** and **pds -0.0516**. Each proxy moved the member it should,
+and nothing else moved materially. mse stayed at exactly 0.0000, as the 0.0215 on-panel cosine
+against the 0.1092 gate requires.
+
+So the proxies map, and a provisional **exchange rate** falls out of this single calibration:
+
+```
+Δpds  ≈ 4.6 x Δretrieval      (-0.0516 / -0.0113)
+Δnmae ≈ 6.0 x Δcosine         (+0.0191 / +0.0032)
+```
+
+pds and nmae carry equal weight in the overall, so a candidate source is worth adding only when
+
+> **Δcos / |Δretrieval| > 4.6/6.0 ≈ 0.77**
+
+`xatlas_hek293t` scored **0.0032 / 0.0113 = 0.28**, less than half the bar. Note what this implies:
+the trade is unfavourable *at the margin*, so **no partial weight rescues it** — down-weighting the
+corpus scales both terms together and the ratio is unchanged. There is no w > 0 worth sweeping.
+
+This is the first time this campaign can screen a source **without emitting a single cell**, on the
+actual challenge panel, with a quantitative accept/reject threshold. One calibration point is thin
+and the rate should be re-estimated as further candidates are confirmed, but it converts the Feng
+benchmark from a ranking into a decision procedure.
+
+### On the apparent tension with this morning's rule
+
+The standing rule is that no source may be *selected* on H1, HepG2, Jurkat or RPE1, because a source
+can win there while covering none of the panel. That rule is intact and this does not violate it:
+selection happened on-panel, and **both venues agree on the sign of the retrieval effect** — Feng's
+retrieval point estimate and H1's pds both fall. H1's role here was to price the trade, not to pick
+the source. What H1 cannot tell us is whether the -0.0516 pds cost would be that large on the board.
+
+### Where the corpus question now stands
+
+Our three panel-covering libraries are `xatlas_hct116` (96.7%), `replogle_k562_gwps` (89.7%) and
+`xatlas_hek293t` (98.0%, now rejected end to end on top of the shipped pair, for a measured reason
+rather than the earlier off-panel one). The shipped pair stands. **Adding sources raises per-gene
+magnitude agreement and costs target discrimination, and discrimination is priced ~4.6x higher.**
+That is the same trade as co-dependency pooling on 09-29 and evidence weighting this morning, and
+it now has a number attached.
+
+## 2026-10-01 (fourth round) — the on-panel benchmark exists, and hek293t clears it
+
+`scripts/feng_panel_benchmark.py`. Feng 2026 `GenomeWideScreen_NonFitnessGenes` is held out as a
+pseudo-context and predicted from the other source libraries. It is the only asset we hold that is
+at once **on-panel** (100 of the 300 challenge targets), **non-fitness** (matching the panel's
+character rather than the essential-gene fixtures'), and an **independent study and platform** from
+both Replogle and X-Atlas. 2,876 targets x 16,200 genes; common gene axis with the three sources is
+7,416. Each target's own gene is excluded (issue #172).
+
+**Two caveats travel with every number it produces.** Feng is **34 iPSC donor lines — pluripotent**,
+while the challenge contexts are JURKAT / HELA / CAL33, all differentiated; a pluripotent-adjacent
+source could win here for the same lineage reason KOLF wins on H1. None of the three sources tested
+is pluripotent, which weakens but does not remove that. And Feng's median depth is **28 cells per
+target**, so its log2FCs are noisy and every cosine is attenuated — the attenuation is common to all
+arms, so the RANKING is informative while the LEVEL is not comparable to a deep fixture's.
+
+### Result (100 on-panel targets, held-out study)
+
+| arm | cos | median cos | retrieval | n |
+|---|---|---|---|---|
+| **R.k562_gwps + X.hct116 + X.hek293t** | **0.0215** | 0.0196 | 0.5807 | 100 |
+| R.k562_gwps + X.hek293t | 0.0193 | 0.0130 | 0.5830 | 100 |
+| **R.k562_gwps + X.hct116 (SHIPPED)** | 0.0182 | 0.0150 | 0.5920 | 100 |
+| X.hct116 + X.hek293t | 0.0171 | 0.0133 | 0.5600 | 100 |
+| R.k562_gwps alone | 0.0144 | 0.0114 | 0.5786 | 92 |
+| X.hek293t alone | 0.0128 | 0.0090 | 0.5495 | 99 |
+| X.hct116 alone | 0.0128 | 0.0123 | 0.5661 | 98 |
+
+Paired target bootstrap, 5,000 draws, against the shipped pair on the same resampled targets:
+
+| arm | Δcos | 95% CI | Δretrieval | 95% CI |
+|---|---|---|---|---|
+| **+ X.hek293t (add, 3 corpora)** | **+0.0032** | **[+0.0006, +0.0059]** | -0.0113 | [-0.0373, +0.0143] |
+| X.hek293t for X.hct116 (swap) | +0.0011 | [-0.0034, +0.0055] | -0.0087 | [-0.0558, +0.0378] |
+
+**Adding `xatlas_hek293t` as a THIRD corpus is a significant +18% relative gain in on-panel effect
+cosine; the interval excludes zero. Swapping it in for `xatlas_hct116` is not significant.** The
+retrieval interval includes zero, but its point estimate is the wrong sign, so pds has to be
+checked end to end rather than assumed.
+
+This **reverses the earlier end-to-end rejection of hek293t as a third corpus (-0.0180)**. The two
+are not in conflict: that rejection was measured on a fixture whose panel `hek293t` does not share,
+which is exactly the failure mode established earlier today. `xatlas_hek293t` covers **294/300
+(98.0%) of the challenge panel — the highest coverage of anything we hold** — and has been sitting
+unused on disk since September.
+
+### Emitted-cell confirmation, running
+
+`scripts/build_corpus_arm_effects.py` rebuilds H1 effects under a modified corpora list.
+**It reproduces the frozen shipped `v_cap3` effects exactly, maxabsdiff 0.0**, so the comparison is
+a controlled single-variable change rather than a re-derivation. Three arms through the production
+emitter (`mode:emit,calls:12000,push:.6,tail:.05,grade:.9,pool:visible,seed:0`) and the official
+six-metric scorer:
+
+* `incumbent` — the shipped two-corpus effects;
+* `three_corpus` — plus `xatlas_hek293t`. `cos(incumbent, three) = 0.8017` mean, a substantial
+  change rather than a tweak, and **energy ratio 0.8663** — averaging three sources shrinks more;
+* `three_corpus_norm` — row-norm-matched back to the incumbent and re-clipped at `trans_cap 3.0`
+  (energy ratio 0.9915, `cos(three, three_norm) = 0.9998`), **the control that separates direction
+  from magnitude**, since the alpha sweep showed overall is flat between 0.7 and 1.0 and an 0.87
+  energy ratio sits inside that flat zone.
+
+Artifacts under `~/vcc-data/campaign/20261001/corpus3/`.
+
+## 2026-10-01 (third round) — a +19% cosine "win" that was an essential-gene artifact, and the number that actually matters
+
+Having established that effect cosine is the single binding constraint, I swept **subsets of the
+source libraries** judged by cosine rather than end-to-end score. Every previous corpus experiment
+was adjudicated through all six emitted-cell members, where five members that do not depend on the
+added source dilute the signal; cosine is the sensitive statistic.
+
+### The apparent result
+
+Coverage-controlled on H1 (all arms scored on the same 89 gwps-covered targets):
+
+| arm | cos (scorer space) |
+|---|---|
+| R.k562_gwps + R.k562_essential | 0.0942 |
+| R.k562_gwps + R.rpe1 + R.k562_essential | 0.0939 |
+| R.k562_gwps alone | 0.0898 |
+| **R.k562_gwps + X.hct116 (SHIPPED)** | **0.0789** |
+| X.hct116 alone | 0.0513 |
+
+Dropping X-Atlas/Orion HCT116 raised cosine **+19% relative**, consistently, on every arm pairing.
+HepG2 agreed and more strongly: shipped 0.1416 against `R.rpe1` alone at **0.2500 (+0.1084)**.
+Two contexts, coverage-controlled, same direction. That is a shippable-looking result.
+
+### It is an artifact, and the check that caught it
+
+Coverage of the **actual 300 challenge targets**:
+
+| library | panel targets | coverage |
+|---|---|---|
+| xatlas_hek293t | 294 | **98.0%** |
+| xatlas_hct116 | 290 | 96.7% |
+| replogle_k562_gwps | 269 | 89.7% |
+| feng_nonfitness | 100 | 33.3% |
+| vcc2025_h1 | 13 | 4.3% |
+| **replogle_k562_essential** | **0** | **0.0%** |
+| **replogle_rpe1** | **0** | **0.0%** |
+
+**The two libraries driving the entire gain cover ZERO of the challenge panel.** They are
+essential-gene screens; the challenge panel is not an essential-gene panel. The H1 and HepG2
+fixtures are essential-heavy with 13 and 0 challenge targets respectively, so they reward exactly
+the sources that cannot be used. Shipping this would have cost a slot and regressed the board.
+
+On the one fixture built from **actual challenge targets** (HEK293T, 109 targets, 96 scored), the
+direction reverses: shipped 0.0333 against 0.0226 without X.hct116, **-0.0107** — and `replogle_rpe1`
+and `replogle_k562_essential` score `n=0` there, covering none of its targets. **X-Atlas/Orion
+HCT116 is load-bearing on the real panel, not harmful.** My first reading was inverted by coverage.
+
+### The number that matters
+
+**On actual-challenge-panel targets our effect cosine is ~0.033**, against an mse gate of **0.1092**.
+Not the 0.0783 measured on H1. We are **3.3x short of the gate, not 1.4x**. (The HEK fixture is
+weak-response — Codex measured median real DE calls of 1 — so 0.033 likely understates somewhat,
+but the H1 figure overstates by more.)
+
+This is also the real explanation for the thirteen failed source experiments. On the challenge
+panel we do not have a multi-source blend at all: `xatlas_hct116` (96.7%) and `replogle_k562_gwps`
+(89.7%) are effectively the only two sources that cover it, and one of them, `xatlas_hek293t` at
+**98.0% coverage and sitting unused on disk**, was rejected end-to-end on a fixture whose panel it
+does not match. **Re-examine that rejection by on-panel cosine.**
+
+### Standing methodological consequence
+
+> **No source may be selected on H1, HepG2, Jurkat or RPE1.** Those fixtures have 13, 0, 0 and 0 of
+> the 300 challenge targets. A source that wins there may cover none of the panel at all. Source
+> selection requires an on-panel benchmark, and the only on-panel assets we hold are the HEK293T
+> fixture (109 targets, weak response) and `feng_nonfitness` (100 panel targets, a separate study).
+
+The obvious construction, which we have never built: hold out `feng_nonfitness`'s 100 panel targets
+as a pseudo-context and predict them from the others. It is cross-study, on-panel and non-essential
+-- the benchmark both Codex and I have repeatedly said we lack, assembled entirely from data in hand.
+
+## 2026-10-01 (second round) — both blog leads refuted, and the mse member is closed with a number
+
+### THE result: our effect cosine is 0.0783 and the mse gate is 0.1092
+
+Measured on H1 from the scorer's own `de_real`/`de_pred` tables (97 targets, 1,045,078 rows), the
+per-target cosine between our predicted and the real effect is **0.0588 in log2FC space and 0.0783
+in the scorer's pseudobulk space** `log1p(CPM/20)`.
+
+`expr_mse_unbiased_capped_norm` is `1 + K - 2c*sqrt(K)` in `K = E||pred||^2/E||real||^2`, minimised
+at `K = c^2` with floor `1 - c^2`. At c = 0.0783 the best attainable raw mse is **0.99387**, and the
+board baseline is **0.98807**. So:
+
+> **At our effect accuracy the maximum achievable scaled mse is exactly 0.00000.** No emission
+> setting, scale, dispersion or call budget can change it. The gate is `c > 0.1092`; we are 28%
+> short, and need a **+39% relative** gain in effect cosine before the member can leave zero.
+
+The leader's mse of 0.6726 is raw 0.3486, which implies **c = 0.807** — more than ten times ours.
+That is not a method difference that tuning closes.
+
+This supersedes every mse hypothesis in this journal (shrinkage, dispersion, rebate, budget, α).
+They were all arguments about K and the deduction; the binding constraint is c. **Stop working on
+mse directly.** It is a readout of effect accuracy, not an independent member.
+
+### Lead 1 REFUTED — the scorer's pseudocount is not costing us accuracy
+
+Sheldon's suggestion was to re-express the transfer in `log(x + 20 CPM)` rather than raw log2FC,
+since `bulk_target_sum: 50000` over a CPM axis pins the scorer's effective pseudocount at 20 CPM.
+The premise is right — the movement a log2FC produces in the scored space is `δ·ln2·c/(20+c)`, so a
+gene at 1 CPM moves the metric ~10× less than the same log2FC at 1000 CPM, and **36.6% of our
+predicted log2FC energy sits on genes below 20 CPM** where sensitivity is under half.
+
+But the conclusion does not follow: cosine is **0.0783 in scorer space against 0.0588 in log2FC
+space** — the scorer's space is *kinder* to us, not harsher. We are not losing direction by working
+in log2FC. What the measurement does show is that our over-prediction is worse where it counts:
+**K = 1.430 in log2FC space but 1.810 in scorer space.**
+
+### Lead 2 REFUTED — per-entry evidence weighting between corpora, and now we know why
+
+`TransferLibrary` loads only `log2_fold_change` and `sig`, discarding each corpus's `p_value`, so
+the per-(target, gene) precision is thrown away at load time. The previously refuted
+`corpus_weights` was a per-CORPUS scalar — the same weight at every entry — which cannot reallocate
+between two sources that disagree about one gene. So the per-entry version was genuinely untried.
+
+`scripts/evidence_weighted_transfer.py` sweeps `w_s(t,g) = |z_s(t,g)|^γ` over
+`replogle_k562_gwps` + `xatlas_hct116`, with **γ=0 reproducing the shipped equal-weight mean exactly**
+so the incumbent is nested in the family. Scored offline against H1 truth:
+
+| γ | cos (log2FC) | cos (scorer) | pds |
+|---|---|---|---|
+| **0.0 (shipped)** | **0.0588** | **0.0752** | 0.9579 |
+| 0.5 | 0.0572 | 0.0725 | 0.9573 |
+| 1.0 | 0.0557 | 0.0704 | 0.9575 |
+| 2.0 | 0.0541 | 0.0681 | 0.9578 |
+| 3.0 | 0.0531 | 0.0669 | 0.9575 |
+
+**Monotonically worse.** Flat weighting is optimal, and the mechanism is now explicit and unifying:
+`|z|` measures how confidently *that source* detected the entry, and a source's confident entries
+are disproportionately the **shared, dominant response signature** — the component established on
+09-30 to be largely non-transferable. Any weighting that favours source-confident entries
+concentrates on exactly the part that does not transfer. That single statement retro-explains the
+whole refutation list: corpus reweighting, co-dependency pooling, per-gene reliability shrinkage,
+cross-study calibration, per-target confidence weighting, and now evidence weighting. **Thirteen
+attempts to improve the effects from public source data, all failed, one mechanism.**
+
+### Discord, read directly (Bill's account, read-only)
+
+Bill had read `#project-discussion` and `#random`; the unread technical channels turn out to be
+thin. `#showcase` is **completely empty**. `#metrics` holds one unanswered question. `#data` holds
+four questions, **none answered by staff**. `#challenge-status` has two August admin notices.
+
+Three things worth keeping:
+
+1. **All 300 targets have >80% on-target knockdown** and were selected as strong perturbations
+   (quoting the challenge data description). Our panel is deliberately not a random gene sample.
+2. The `nmae` cohort of 209–261 of 300 is confirmed independently by a competitor reading the
+   metric doc — it matches what we measured.
+3. **The belief that the final-phase gene set is disjoint from the validation 300 is UNSUPPORTED.**
+   It was asserted in a post, challenged publicly on 08-26 ("Where do you have the information from
+   ... I can only find the information that the cell line context will be different"), and never
+   answered. Arc's own spec says only that contexts are `A`/`B`/`C` then `D`/`E`/`F`, and that the
+   perturbations are "exactly those in `pert_counts.csv`" for the phase — it does not say the gene
+   list changes. **Treat the final panel as unknown.** The defensive consequence is cheap and we
+   already satisfy it: nothing in production is tuned to the identity of the 300 validation genes
+   (`confidence_range` is off; `grade` ranks genes within a target, not targets). Keep it that way.
+
+### Where this leaves us
+
+Every member now reduces to effect cosine, and 13 attempts to raise it from public source data have
+failed by one mechanism. The remaining levers are not algorithmic: they are **matched-context data**
+for JURKAT / HELA / CAL33 on the challenge panel. Nothing we hold measures those contexts, and the
+leader's implied c = 0.807 is what matched-context data looks like.
+
+## 2026-10-01 — four refutations in one day, none of them costing a slot, and the emission channel is closed
+
+Leader **Illumina AI 0.42895** (was 0.41846 on 09-29). Ours unchanged at **0.16396**, rank 245/1257.
+Bill's target is leader + 7 points = **0.49895**.
+
+### The board's shape, which changes how to read every gap
+
+Pulled the full per-member board. **Illumina AI holds the field maximum on all six members
+simultaneously** — pds 0.8816, mse 0.6726, nmae 0.3405, fid 0.1878, reach 0.4264, jac 0.0648 — and
+0.42895 *is* the mean of the six field maxima. So the "assemble each member's field best" ceiling I
+computed on 09-29 equals the leader exactly; it was never an independent bound, and Codex's
+correction (6) was right for a sharper reason than he gave: the mean of per-member maxima is
+≥ the best overall mean *by construction*, so that statistic can never bound a leader. Retire it.
+
+More useful: **ranks 7–12 are a near-identical cluster** (jac 0.0090/0.0091/0.0092/0.0090/0.0090) —
+a shared public recipe at **pds ≈ 0.805, mse ≈ 0.35, nmae ≈ 0.19, fid ≈ 0.053, reach ≈ 0.246**.
+We are BELOW that commodity line on pds (0.6460) and mse (0.0000). Matching it alone would score
+**≈ 0.2755**. That part of the gap is not a private-data gap.
+
+Field nonzero counts: mse **372/1257**. We are in the 70% that scores exactly 0 on it.
+
+### 1. REFUTED — the sampling-correction rebate is not forfeited; it is saturated
+
+Our H1 raw mse is **3.0467** against the metric's no-skill point of **1.0** (`expr_mse_unbiased_capped`
+0.005206 over `expr_distance_unbiased` 0.001709). We are three times worse than submitting the
+control, which is why the member clamps to 0.
+
+I read `cell_eval2/metrics/delta.py` and found the numerator is
+`||mu_pred - mu_real||^2 - r*min(C_pred/n_pred, k*C_real/n_real) - C_real/n_real`, with
+`r = min(1, B_pred/claim)` (#348) and `k = PRED_TRACE_CAP_K = 1.0` (#247), and that the docstring
+states the under-dispersion penalty is **intended** ("a group of bit-identical cells is not a cell
+population"). Our own scorer logs carry the warning in plain English — at α=0.15, *"across-perturbation
+spread is 0.01037 against a claimed sampling correction of 0.08088 (ratio 0.1282 < 0.7) ... honest
+arms measure ~1.0"*. `claim` is constant 0.08088 across arms and `budget` scales as α², so r hits 1
+near α≈0.40. That fully explains the interior α optimum at 0.30–0.40 I attributed to a "rebate" on
+09-12: it is the budget ceasing to clip, not an accuracy optimum.
+
+So I hypothesised our emitted cells were under-dispersed and the deduction was being forfeited.
+**A direct measurement refutes it.** `C_pred/C_real = 2.12` on every target measured (mean 31.65 vs
+14.94, range 1.97–2.24), computed with `cell_eval2.moments.jackknife_correction` itself, so
+`min(C_pred, k*C_real)` returns `C_real` — **we already collect the largest rebate the cap permits**,
+and changes to `C_pred` inside the saturated region are invisible. That is independently why the
+09-12 `matchdepth` arm left raw mse at 3.0613, *identical* to base. Chasing dispersion for the
+rebate is dead. The binding constraint on mse is the delta cosine.
+
+Measured emitter geometry worth keeping anyway: library-size CV **0.016–0.026** against real cells'
+**0.346–0.388** (17× too uniform, because `depth=20000` is constant and `match_depth` is False on
+the production path); **85% of the centred sum of squares sits in 5% of the cells** (`tail=0.05`
+makes 20 cells absorb all mass movement); called genes are 3.43× over-dispersed while the 8,284
+uncalled genes are 2.1× **under**-dispersed. None of it moves mse. `tail` has never been swept.
+
+### 2. REFUTED — the α shrink, on the full six-member suite
+
+I had only ever read mse for the low-α arms. Reading all six on 51 H1/visible arms:
+
+| α (grade 0.9) | pds | mse | nmae | fid | reach | jac | overall |
+|---|---|---|---|---|---|---|---|
+| 0.15 | 0.6480 | 0.0000 | -0.0216 | -0.0815 | 0.0578 | -0.0086 | 0.09900 |
+| 0.30 | 0.7221 | 0.0000 | -0.0079 | -0.0800 | 0.0612 | -0.0065 | 0.11483 |
+| 0.40 | 0.7330 | 0.0000 | -0.0016 | -0.0784 | 0.0703 | -0.0052 | 0.11968 |
+| 0.70 | 0.7386 | 0.0000 | 0.0021 | -0.0744 | 0.0750 | -0.0023 | **0.12318** |
+| 1.00 | 0.7363 | 0.0000 | -0.0186 | -0.0708 | 0.0863 | -0.0005 | 0.12210 |
+
+**mse is 0.0000 at every α, including the arms whose raw mse crosses the board baseline.** The α
+shrink buys a few thousandths of raw mse and pays for it in pds at roughly ten times the rate.
+α=0.70 is the local optimum and α=1.00 is indistinguishable, which is exactly what the board said
+on 09-30 (0.16360 vs 0.16396, flat). The "solve mse by shrinking" line is closed.
+
+### 3. REFUTED, three independent ways — the call budget should be LARGE
+
+I reinterpreted the 09-29 call-budget refutation as having straddled an optimum at n_pred ≈ n_real,
+on the strength of `F_p = k/max(n_pred, n_real)` peaking there. That reinterpretation is wrong.
+
+- **The existing sweep is monotone in calls**, not U-shaped: fid -0.2388 (c120) → -0.2208 (c300) →
+  -0.1802 (c1000) → -0.1174 (c3000) → -0.0744 (c12000); jac -0.0297 → -0.0009 over the same range.
+- **An offline replay** of the official formulas over the scorer's own `de_real`/`de_pred` tables
+  (97 targets, 1,045,078 rows) gives, against the shipped arm: flat120 **-0.1091**, flat300 -0.0767,
+  flat1200 -0.0277, flat2400 -0.0105, and a per-target **oracle b = n_real only +0.0182**.
+- **Arc's own metric document** states it: *"calling more genes than the reference found buys
+  nothing, since the coverage term saturates; calling fewer costs proportionally."* Issue #259
+  ruled the under-calling penalty intentional.
+
+Mechanism: while `n_pred <= n_real` the denominator is pinned at `n_real`, so a wrong-sign call
+costs nothing and a right-sign call is pure gain. Extra calls are free options, and fid asymptotes
+to our mean sign accuracy over the whole adjudicable set. `docs/scoring_notes.md`'s "**must call
+≈ n_real**" rule is now struck through in place with this evidence.
+
+The Jaccard ceiling **is** real — `.unique()` on both sides makes `tp <= min(a,b)` structural, so
+`J <= min(a,b)/max(a,b)`, exactly `a/b` for `b>a`, and **attained**. On H1 we call a median 5,320
+against a median `n_real` of **120** (43×; >10× on 70/97 targets) and are sitting on that ceiling.
+But closing it is worth almost nothing: the oracle lifts raw jac only 0.0568 → 0.0596, because the
+binding constraint is the **overlap** `tp`, not the budget. Our `calls=12000` already saturates
+against the CPM>5 gate (~10,774 genes), so the budget is effectively at its optimum already.
+
+### 4. EXPLAINED — why KOLF helps H1 and hurts everything else
+
+Codex's best local arm by a wide margin is the KOLF norm-preserving augmentation: H1 **0.12323 →
+0.14582 (+0.0226)**, driven almost entirely by pds (0.7363 → 0.7957). He rejected it because HepG2
+regressed (-0.0136) while Jurkat barely moved (+0.0025), and recorded the pattern as unresolved
+("KOLF repeatedly helps H1 and hurts other contexts").
+
+The pattern is lineage. **KOLF2.1J is an iPSC line and H1 is an embryonic stem cell line — the one
+fixture it helps is the only pluripotent one, matching KOLF's own cell state.** Jurkat (T-cell) and
+HepG2 (hepatocyte) are differentiated, and those are the two that do not gain. The challenge
+contexts are A=JURKAT, B=HELA, C=CAL33 — **all differentiated, none pluripotent**. So the one
+fixture generating the +0.0226 is the one least like the board, and the two that resemble it give
++0.0025 and -0.0136. Codex's reject was right; this is the reason, and it is a prediction, not a
+post-hoc story: any pluripotent-source augmentation should behave this way on A/B/C.
+
+This also sharpens the standing fixture problem. The legacy Jurkat/HepG2/RPE1 panels contain **zero**
+of the 300 challenge targets and H1 contains 13, while KOLF covers 282/300 — we keep letting
+zero-overlap fixtures adjudicate sources chosen for their panel coverage.
+
+### Where this leaves the campaign
+
+The emission channel is **closed**: grade 0.9, calls 12000, push 0.6 and α≈1.0 are each at their
+measured optimum, the rebate is saturated, and `matchdepth`/`tail` do not move any scored member.
+Every remaining member is limited by the same thing — **per-gene accuracy of the predicted effect**:
+pds by the effect direction, nmae by its magnitude on the truth's DE set, fid and reach by its sign
+on that set, mse by its cosine. There is no more geometry to harvest.
+
+Housekeeping: reclaimed **406 GB** (238 `prediction.h5ad` from arms that are `status: complete`
+with `score/agg_results.csv` already extracted; identity hashes retained, so each is regenerable).
+Volume went 99% → 77%. Bill approved. `~/vcc-data/atlas/kolf2026/sums.row-major-backup.npy` is a
+further 3.4 GB of verified-equal backup that can go when needed.
+
+Arc's authoritative metric spec exists and we had not read it: `docs/vcc2026_metrics/vcc2026-metrics.md`
+at the pinned `cell-eval2` commit in `third_party/`. It confirms our regressed board anchors
+independently and supersedes every blog approximation.
+
+## 2026-10-01 — Blog/Discord follow-up: new 16-context training data and a limited learned-priority gain
+
+Read the supplied blogs, followed the related methodology/data links, and checked the actual current rules. Detailed review and reproduction: [BLOG_REVIEW_2026-10-01.md](BLOG_REVIEW_2026-10-01.md). Artifacts: `~/vcc-data/campaign/20261001_blog_review/round_summary.json`.
+
+**Board unchanged: 0.16396041, rank 255/1257; leader 0.42894987; requested leader +0.07 target 0.49894987. No new submission or cloud spending.**
+
+- Acquired Ward/Maffa's processed data: 16 contexts, 90 experimental targets, 119,374 filtered cells, 18,176 measured challenge-axis genes. **Zero challenge-target overlap; Cas9 with cutting controls, not CRISPRi/NTCs.** Guide sums equal both metadata UMIs and independent KO counts exactly. Reimport verified every stored array after the string-axis format repair.
+- Trained shared neural calibration on ten contexts with separate validation/test contexts and held-out targets. MSE/cosine version failed retrieval. A contrastive/norm-preserving version passed validation but failed a reserved context and whole-model official confirmation.
+- Full model official overall deltas, seed 0: **H1 +0.003842; Jurkat -0.036899; HepG2 -0.038434**. Reject its profile branch.
+- Audited training/inference effect bounds, fixed the omitted diagnostic cap, and reran selection. The selected weight-2/epoch-10 model has identical tensors. Official cell runs already bounded effects, so their scores stand.
+- Changing **only learned DE-call priorities**, with incumbent profiles and emitter otherwise fixed, improved all three seed-0 aggregates. Froze it and ran seed 1. Two-seed results:
+
+| Fixture | Incumbent, two seeds | Calls-only, two seeds | Change | Conditional target interval |
+|---|---:|---:|---:|---|
+| H1 | 0.123234 | 0.123001 | -0.000234 | [-0.001720, +0.001501] |
+| jurkat | 0.326107 | 0.333565 | +0.007458 | [+0.003689, +0.010837] |
+| hepg2 | 0.162579 | 0.167078 | +0.004500 | [+0.000368, +0.009255] |
+
+These intervals are conditional paired-target resampling with frozen official anchors, not private-score uncertainty. PDS is bit-identical and MSE remains zero. **Retain as a development lead; no production promotion.** H1 is flat, target-panel coverage is still mismatched, and this cannot solve expression accuracy while profiles remain unchanged.
+
+- The 2025 relatedness-transfer regressions used evaluation-context treated examples that 2026 does not supply. The newer Sheldon donor-transfer baseline reports ~0.098, not a demonstrated route past our incumbent. Wilcoxon ranks cells within genes, not genes within cells.
+- Current Pisces file tree still lacks data; X-Cell still advertises weights/inference as coming soon. Followed sci-Plex-GxE and sci-Comm-Plex leads; neither was imported or credited with new panel coverage.
+- Next substantive hypotheses: nuisance-aware shared-response learning with within-batch null controls; context-by-functional-program interactions able to change response signs; a separately supervised DE-confidence head; and independent-discovery selection of a responsive non-essential validation panel. Existing covariance, global shrinkage and batch-confounded denoising failures remain in the preceding review.
+- **92 project tests pass**, scripts compile, diff checks pass. All jobs completed. Research code remains uncommitted; no hidden-score improvement is claimed.
+
+## 2026-10-01 — Codex review complete: new data, corrected validation, no candidate promoted
+
+See [REVIEW_2026-10-01.md](REVIEW_2026-10-01.md) for sources, detailed experiments, limitations and reproduction. Machine-readable final results: `~/vcc-data/campaign/20261001/round_summary.json`.
+
+**Official board: 0.16396041, rank 259/1252; leader 0.42894987; leader +0.07 target 0.49894987. No submission and no cloud spending. All local jobs finished.**
+
+- Reproduced the cross-study slope **0.0240929** on 2,820 targets/7,539 genes. Centering across targets leaves **0.0167407**; shared gene means explain **31.60%** of the cross-product. Weak agreement is real, but does not establish a universal architecture ceiling or an exact required number of new studies. A K562-trained calibrator is not a held-out-K562 test.
+- Matching the leader's MSE alone would bring overall only to **0.27606070**, far below 0.42894987. The campaign needs simultaneous improvements across other members.
+- Accepted Claude's byte-identical restoration as evidence of scorer repeatability. Emission-seed and local-to-board uncertainty are distinct. Removed the n=1 transfer-ratio forecast and corrected overbroad invariance/ceiling claims.
+- Acquired KOLF compact scores and full counts, LINCS consensus signatures (published SHA512 verified), PERISCOPE morphology features, and PerturbAtlas bulk DE. KOLF contains **2,659,209 cells, 11,687 perturbed targets, 17,971 measured challenge genes, 282/300 panel targets**. Both target and **35,659-guide** imports are complete; all guide-count sums and cell totals exactly match the independently streamed target atlas. PerturbAtlas covers 72 panel targets in 224 KD/KO comparisons.
+- Tested cross-study program regression, a masked neural context/target model, control covariance, morphology-to-RNA regression, LINCS and PerturbAtlas transfer, KOLF count/z-score/profile/call variants, and guide-supervised denoising. None cleared the submission gate.
+- **KOLF z-score augmentation**, all official metrics/two seeds: H1 +0.02258, Jurkat +0.00250, prospectively opened HepG2 -0.01358 overall. Reject. Rich calibration for calls only also regresses in all three fixtures.
+- **Important self-correction:** the initial 130-gene guide model's PDS 0.697478 -> 0.776887 was a library-batch confound. Within-batch training permutations reproduce 0.763946–0.780853, and true within-batch retrieval is near chance. The original positive interpretation is withdrawn; the saved pilot has an audit override.
+- Rebuilt the full 17,971-gene model with batch-matched, disjoint control-guide references; batch-centered training; whole-target holdouts; and within-batch validation. Challenge-target within-batch PDS 0.608851 -> 0.618985 has conditional interval **[-0.002765, +0.023640]** for the gain. Sixteen within-batch null models span 0.613169–0.619422 (one exceeds the real model). This does not demonstrate a target-specific learning advantage.
+
+Final paired-seed official confirmations:
+
+| Candidate | H1 overall delta | Jurkat overall delta | HepG2 overall delta | Decision |
+|---|---:|---:|---:|---|
+| Batch-corrected guide model | +0.016420 | -0.007576 | -0.005646 | Reject |
+| Unlearned half-scale source | +0.022901 | -0.013643 | -0.018171 | Reject |
+| Guide-potency weighting | Not run after failure | -0.012044 | Not run after failure | Reject |
+
+- **Benchmark coverage matters:** legacy Jurkat/HepG2/RPE1 have zero actual-panel overlap; H1 has 13. Built and independently checked actual-panel HEK fixtures on 18,106 genes with disjoint GEM-batch controls. At 100 cells, the fidelity anchor is invalid; at 200 cells (109 targets), its span is only 0.000901 versus replicate SD 0.0559, with median 1 real DEG. Do not use that overall as a private-board forecast. A response-strength-matched prospective benchmark remains needed.
+- **Numerical evaluator correction:** mathematically null predicted effects could leave tiny residues whose arbitrary cosine direction moved H1 fast PDS by ~0.003 depending on memory layout. `atlas.realize` now returns exact zeros for uniform effects and uses consistent reduction order; the zero-origin operator preserves exact zero too. Five fast source screens and the operator were rerun; decisions unchanged. Official emitted-cell scores are unaffected.
+- **88 tests pass**, compilation/diff checks pass, all raw guide/target totals verified. Research changes remain uncommitted; production submission configuration unchanged. No claim that the objective has been achieved.
+
 ## 2026-09-30 (restore) — displayed best restored, and the scorer is deterministic
 
 Entry **`HAhh0DKjfaATNsbgaglg` = 0.16396041286683338, rank 245/1229**. The displayed entry is back
