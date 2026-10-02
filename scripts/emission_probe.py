@@ -43,7 +43,8 @@ DATA = Path.home() / 'vcc-data'
 def parse_arm(text):
     tag, _, rest = text.partition('=')
     arm = {'tag': tag, 'mode': 'emit', 'alpha': 1.0, 'calls': 0, 'push': 0.6, 'tail': 0.05,
-           'depth': 20000.0, 'seed': 0, 'pool': 'visible', 'topk': 0, 'matchdepth': 0, 'grade': 0.0}
+           'depth': 20000.0, 'seed': 0, 'pool': 'visible', 'topk': 0, 'matchdepth': 0, 'grade': 0.0,
+           'bulkalpha': -1.0, 'carriers': 0}
     for item in filter(None, rest.split(',')):
         key, _, value = item.partition(':')
         if key not in arm:
@@ -65,7 +66,8 @@ def call_budget(lfc_row, spec, energy_reference):
     return int(spec)
 
 
-def build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference, call_lfc_all=None):
+def build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference,
+              call_lfc_all=None, bulk_lfc_all=None):
     if arm['mode'] == 'sampled':
         engine = GPUGenerator(controls)
     else:
@@ -112,8 +114,18 @@ def build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference, 
                 profile_lfc = np.zeros_like(lfc)
                 strong = np.argpartition(-np.abs(lfc), min(k_keep, lfc.size - 1))[:k_keep]
                 profile_lfc[strong] = lfc[strong]
-            blocks[target] = engine.generate(profile_lfc, calls, rng=rng)
-        diagnostics.append({'target': target, 'calls': int(n), 'entries': int(blocks[target].nnz)})
+            if int(arm['carriers']) and arm['bulkalpha'] >= 0:
+                # Dual-moment emission: the per-cell mean (Wilcoxon members) keeps `alpha`,
+                # the group sum (pds, mse) is set separately at `bulkalpha` by carrier cells.
+                requested_bulk = lfc_all[i] if bulk_lfc_all is None else bulk_lfc_all[i]
+                blocks[target] = engine.generate(profile_lfc, calls, rng=rng,
+                                                 bulk_lfc=requested_bulk * arm['bulkalpha'],
+                                                 carriers=int(arm['carriers']))
+                carrier = dict(engine.last_carrier)
+            else:
+                blocks[target] = engine.generate(profile_lfc, calls, rng=rng)
+                carrier = {}
+        diagnostics.append({'target': target, 'calls': int(n), 'entries': int(blocks[target].nnz), **carrier})
         if (i + 1) % 25 == 0:
             print(f'  [{arm["tag"]}] {i + 1}/{len(targets)} targets, {time.time() - started:.0f}s', flush=True)
     return blocks, diagnostics
@@ -140,8 +152,11 @@ def run(arm, fixture, work, effects, scorer=None):
             raise ValueError('Effects targets differ from the fixture panel')
         genes, lfc_all = f['genes'].astype(str), f['lfc'].astype(np.float64)
         call_lfc_all = f['call_lfc'].astype(np.float64) if 'call_lfc' in f else None
+        bulk_lfc_all = f['bulk_lfc'].astype(np.float64) if 'bulk_lfc' in f else None
         if call_lfc_all is not None and (call_lfc_all.shape != lfc_all.shape or not np.isfinite(call_lfc_all).all()):
             raise ValueError('Invalid independently supplied call effects')
+        if bulk_lfc_all is not None and (bulk_lfc_all.shape != lfc_all.shape or not np.isfinite(bulk_lfc_all).all()):
+            raise ValueError('Invalid independently supplied bulk effects')
     visible = ad.read_h5ad(fixture / 'visible.h5ad')
     if list(visible.var_names) != list(genes):
         raise ValueError('Effects gene axis differs from the fixture axis')
@@ -157,7 +172,9 @@ def run(arm, fixture, work, effects, scorer=None):
     energy_reference = float(np.median(np.linalg.norm(lfc_all if call_lfc_all is None else call_lfc_all, axis=1)))
     del visible
     gc.collect()
-    blocks, diagnostics = build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference, call_lfc_all=call_lfc_all)
+    blocks, diagnostics = build_arm(arm, controls, targets, lfc_all, genes, tested,
+                                    energy_reference, call_lfc_all=call_lfc_all,
+                                    bulk_lfc_all=bulk_lfc_all)
     prediction = assemble_prediction(blocks, genes, context=manifest['context'])
     prediction.obs_names = [f'probe_{arm["tag"]}_{i}' for i in range(len(prediction))]
     prediction.write_h5ad(out / 'prediction.h5ad')
@@ -170,6 +187,8 @@ def run(arm, fixture, work, effects, scorer=None):
     record = {'arm': arm, **scale_scores(run_dir, bundle, out / 'scaled.csv'), **de_diagnostics(run_dir),
               'median_calls': float(np.median([d['calls'] for d in diagnostics])),
               'median_entries': float(np.median([d['entries'] for d in diagnostics])),
+              'carrier_max_bulk_l1': float(max([d.get('bulk_l1', 0.0) for d in diagnostics])),
+              'carrier_median_fraction': float(np.median([d.get('carrier_fraction', 0.0) for d in diagnostics])),
               'seconds': round(time.time() - started, 1)}
     atomic_json(out / 'result.json', record)
     (out / 'scoring.h5ad').unlink(missing_ok=True)

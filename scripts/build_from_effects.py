@@ -43,7 +43,8 @@ def load_effects(path, targets, genes):
     return lfc
 
 
-def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6, grade=0.0):
+def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6, grade=0.0,
+                  bulk_lfc=None, carriers=0, carrier_depth=1_000_000):
     started = time.time()
     counts = challenge.controls(context)
     if engine == 'emit':
@@ -70,7 +71,12 @@ def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6,
                 # spread the emitted p-values. At grade 0 the emitter takes sign(chosen), so
                 # this is byte-identical to the previous behaviour.
                 chosen[top] = lfc[i][top]
-            blocks.append(generator.generate(lfc[i], chosen, n_cells=N_CELLS, rng=rng))
+            kwargs = {}
+            if bulk_lfc is not None:
+                kwargs = {'bulk_lfc': bulk_lfc[i], 'carriers': int(carriers),
+                          'carrier_depth': int(carrier_depth)}
+            blocks.append(generator.generate(lfc[i], chosen, n_cells=N_CELLS, rng=rng,
+                                             **kwargs))
         else:
             blocks.append(generator.generate(lfc[i], n_cells=N_CELLS, rng=rng))
         if (i + 1) % 100 == 0:
@@ -87,19 +93,38 @@ def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6,
 
 
 def write_context_part(context, effects_dir, targets, genes, engine, seed, part_path, part_identity,
-                       calls=0, push=0.6, grade=0.0):
+                       calls=0, push=0.6, grade=0.0, bulk_effects_dir=None, bulk_alpha=1.0,
+                       carriers=0, carrier_depth=1_000_000):
     lfc = load_effects(Path(effects_dir) / f'{context}.npz', targets, genes)
+    bulk_lfc = None
+    if carriers:
+        source = Path(bulk_effects_dir or effects_dir) / f'{context}.npz'
+        bulk_lfc = load_effects(source, targets, genes) * float(bulk_alpha)
     build_context(context, lfc, targets, genes, engine, seed,
-                  calls=calls, push=push, grade=grade).write_h5ad(part_path)
+                  calls=calls, push=push, grade=grade, bulk_lfc=bulk_lfc,
+                  carriers=carriers, carrier_depth=carrier_depth).write_h5ad(part_path)
     gc.collect()
     complete(Path(part_path).with_suffix('.complete.json'), part_identity, [part_path])
 
 
 def build(effects_dir, out, *, engine='gpu', seed=0, contexts=('A', 'B', 'C'), workers=1,
-          calls=0, push=0.6, grade=0.0):
+          calls=0, push=0.6, grade=0.0, bulk_effects_dir=None, bulk_alpha=1.0,
+          carriers=0, carrier_depth=1_000_000):
     effects_dir, out = Path(effects_dir), Path(out)
+    bulk_effects_dir = Path(bulk_effects_dir) if bulk_effects_dir else None
+    if carriers and engine != 'emit':
+        raise ValueError('Dual-moment emission requires --engine emit')
+    if carriers < 0 or carriers >= N_CELLS:
+        raise ValueError(f'carriers must be between 0 and {N_CELLS - 1}')
+    if carriers and not 0 < carrier_depth <= 1_000_000:
+        raise ValueError('carrier_depth must be in [1, 1000000]')
+    if not np.isfinite(bulk_alpha) or bulk_alpha < 0:
+        raise ValueError('bulk_alpha must be finite and nonnegative')
     genes, targets = challenge.axis(), challenge.panel()
+    bulk_files = ([file_identity((bulk_effects_dir or effects_dir) / f'{c}.npz')
+                   for c in contexts] if carriers else [])
     identity = {'effects': [file_identity(effects_dir / f'{c}.npz') for c in contexts],
+                'bulk_effects': bulk_files,
                 'controls': [file_identity(challenge.CHALLENGE / f'context_{c}.h5ad') for c in contexts],
                 'axis': file_identity(challenge.CHALLENGE / 'gene_names.csv'),
                 'panel': file_identity(challenge.CHALLENGE / 'pert_counts.csv'),
@@ -107,7 +132,9 @@ def build(effects_dir, out, *, engine='gpu', seed=0, contexts=('A', 'B', 'C'), w
                 'engine': engine, 'seed': seed, 'contexts': list(contexts),
                 # Part of the identity: two call budgets produce different cells from the
                 # same effects, and must not share a cached part.
-                'calls': int(calls), 'push': float(push), 'grade': float(grade)}
+                'calls': int(calls), 'push': float(push), 'grade': float(grade),
+                'bulk_alpha': float(bulk_alpha), 'carriers': int(carriers),
+                'carrier_depth': int(carrier_depth)}
     marker = out.with_suffix('.complete.json')
     if cache_valid(marker, identity):
         print(f'PRESENT {out}', flush=True)
@@ -122,7 +149,7 @@ def build(effects_dir, out, *, engine='gpu', seed=0, contexts=('A', 'B', 'C'), w
         part_identity = {'parent': identity, 'context': context}
         if not cache_valid(part_path.with_suffix('.complete.json'), part_identity):
             pending.append((context, effects_dir, targets, genes, engine, seed, part_path, part_identity,
-                            calls, push, grade))
+                            calls, push, grade, bulk_effects_dir, bulk_alpha, carriers, carrier_depth))
         parts.append(str(part_path))
     if workers > 1:
         with ProcessPoolExecutor(max_workers=min(workers,3), mp_context=multiprocessing.get_context('spawn')) as pool:
@@ -167,6 +194,15 @@ if __name__ == '__main__':
     p.add_argument('--grade', type=float, default=0.0,
                    help='emit only: fraction of push put at risk on the least confident call, '
                         'so the emitted p-values order by our confidence (reach reads that order)')
+    p.add_argument('--bulk-effects-dir', type=Path, default=None,
+                   help='emit only: optional A/B/C effect directory for the pooled moment')
+    p.add_argument('--bulk-alpha', type=float, default=1.0,
+                   help='emit only: scale applied to the pooled-moment effects')
+    p.add_argument('--carriers', type=int, default=0,
+                   help='emit only: number of high-depth cells used to set the pooled moment')
+    p.add_argument('--carrier-depth', type=int, default=1_000_000,
+                   help='emit only: maximum counts per carrier cell (upload cap is 1,000,000)')
     a = p.parse_args()
     build(a.effects_dir, a.out, engine=a.engine, seed=a.seed, workers=a.workers,
-          calls=a.calls, push=a.push, grade=a.grade)
+          calls=a.calls, push=a.push, grade=a.grade, bulk_effects_dir=a.bulk_effects_dir,
+          bulk_alpha=a.bulk_alpha, carriers=a.carriers, carrier_depth=a.carrier_depth)

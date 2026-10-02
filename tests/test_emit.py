@@ -124,6 +124,41 @@ def test_calls_move_the_rank_test_without_moving_the_profile():
     assert np.median(z_loud[10:20]) < np.median(z_quiet[10:20])
 
 
+def test_carriers_set_bulk_profile_while_preserving_per_cell_mean():
+    x = controls(n_genes=60)
+    emitter = Emitter.from_counts(x)
+    rng = np.random.default_rng(11)
+    lfc = rng.normal(0.0, 0.18, size=x.shape[1])
+    bulk_lfc = 0.45 * lfc
+    out = emitter.generate(lfc, None, n_cells=400, rng=np.random.default_rng(12),
+                           bulk_lfc=bulk_lfc, carriers=16)
+    dense = out.toarray().astype(np.float64)
+
+    got_bulk = dense.sum(axis=0)
+    got_bulk /= got_bulk.sum()
+    want_bulk = emitter.proportions * np.exp2(bulk_lfc)
+    want_bulk /= want_bulk.sum()
+    assert np.abs(got_bulk - want_bulk).sum() < 0.01
+
+    cpm = dense / np.maximum(dense.sum(axis=1, keepdims=True), 1)
+    got_mean = cpm.mean(axis=0)
+    want_mean = emitter.proportions * np.exp2(lfc)
+    want_mean /= want_mean.sum()
+    assert np.abs(got_mean - want_mean).sum() < 0.02
+    assert dense.sum(axis=1).max() <= 1_000_000
+    assert emitter.last_carrier['bulk_l1'] < 0.01
+
+
+@pytest.mark.parametrize('carriers', [-1, 400])
+def test_carrier_count_must_leave_both_cell_groups(carriers):
+    x = controls()
+    emitter = Emitter.from_counts(x)
+    with pytest.raises(ValueError, match='carriers'):
+        emitter.generate(np.zeros(x.shape[1]), None, n_cells=400,
+                         rng=np.random.default_rng(13),
+                         bulk_lfc=np.zeros(x.shape[1]), carriers=carriers)
+
+
 @pytest.mark.parametrize('depth', [5_000.0, 20_000.0, 100_000.0])
 def test_per_cell_totals_follow_the_requested_depth(depth):
     x = controls()

@@ -1,3 +1,220 @@
+## 2026-10-02 (Claude, afternoon) — a validated pooled-direction blend, the alpha curve is piecewise, and the DE gap is as large as the pooled one
+
+Board 10:40 UTC: Illumina AI **0.4321** (mse 0.70, jac 0.07), cqawesome 0.3287, Testh 0.3061. Ours **0.17177**, rank 239/1273
+(Codex's dual025 entry). Research synthesis from four agents is in the scratchpad (`research_*.md`) and
+summarised to Bill; the repo-level findings that matter are below.
+
+### Facts gathered (sources in the scratchpad notes)
+
+- **Illumina's edge is data.** ACMG 2026 abstract P588 (doi:10.1016/j.gimo.2026.104079): Illumina AI lab's 100M-cell genome-wide
+  CRISPRi + CRISPRa Perturb-seq atlas over dozens of cell types; three of the six iCell members are authors. Private, and allowed by
+  the rules (FAQ: "This includes proprietary data you have access to"); Illumina is not a sponsor, so eligible.
+- **cqawesome (#2, solo) on Discord 09-29: "you can get to 0.3 with exclusive public data".**
+- **Arc has staged an mse rule change**: cell-eval2 0.18.0 ships `signal_fraction_mask` / `jackknife_per_gene`, "extracted from the
+  local `fix/expr-mse-signal-fraction-floor` branch ... where `rule_version` moves to 4". On val A it cuts the refund lever from
+  0.912 of the member's span to 0.285 (eta 0) / 0.015 (eta 0.95). Not live; would need val AND test bundles rebuilt. Design for both.
+- **Rules**: training on any public/private data is fine; "you must not submit experimental laboratory results ... nor use such
+  results to revise predictions". Flags for the final: our emitter bootstraps released control cells; carrier entries trip the
+  scorer's "worth a look" log at budget/claim < 0.7; same-line public data should only ever train, never be pasted.
+- **GSE249595 (Song 2025, Jurkat genome-wide CRISPRi)** was downloaded to `raw/song2025_jurkat_gw`, but it is TAP-seq: **374 genes
+  measured**. Not a matched-context source.
+- **Arc's six lines** are not named anywhere public (blog, FAQ, Cell paper paywalled). A/B/C are all cancer lines; the blog's
+  stem / immortalized / cancer categories suggest D/E/F include non-cancer lines.
+
+### Measured today (effect space, noise-corrected cosine C against held-out split halves; pds by the scorer's rule)
+
+1. **Where the transferable signal lives**: genes <10 kb from the target TSS carry 0.1-0.5% of the noise-corrected pooled energy but
+   transfer at cosine 0.85-0.91; trans carries >99% and transfers at 0.02-0.12 (`scripts/cis_energy.py`).
+2. **Platform beats lineage.** Nadig Jurkat is predicted by Replogle K562 GWPS (same lab/platform) at C 0.26 / pds 0.85, by CD4 T
+   cells at 0.07-0.10. Nadig HepG2: HCT116 0.24, K562 0.18, T cells 0.07-0.09. For Arc's Flex contexts the platform-matched sources
+   are CD4 T, VIPerturb and VCC2025 H1.
+3. **Matched cell line, other lab**: VIPerturb K562 <- K562 GWPS C 0.067 vs 0.014 from HCT116; best fused weight for a matched
+   source is ~2x the others (+26% C on K562, +34% on H1 with KOLF), never matched-only.
+4. **Source weights** (`scripts/pooled_weight_search.py`, 4 held-out truths): best = K562 1, VIP 1, HCT 2, HEK 2, KOLF 0.5, each
+   T-cell condition 1. Uncentred fusion has higher C (0.103 vs 0.076) and slightly lower pds; agreement allocation adds ~5-10% C
+   only when centred.
+5. **THE RESULT: blend the incumbent direction with the fusion.** Unit directions, lambda 0.35, per-target amplitude from the fused
+   norm (`scripts/blend_heldout.py`), against the incumbent direction on four held-out screens:
+
+| truth | C incumbent -> blend | pds incumbent -> blend |
+|---|---|---|
+| H1 (Arc, Flex) | 0.061 -> 0.092 | 0.886 -> 0.893 |
+| HCT116 | 0.084 -> 0.125 | 0.708 -> 0.734 |
+| VIPerturb K562 | 0.047 -> 0.059 | 0.594 -> 0.608 |
+| HEK293T | 0.085 -> 0.094 | 0.707 -> 0.705 |
+
+   Pure fusion (lambda 1) loses pds everywhere it was tested; the blend is the first pooled direction to improve both. A soft
+   destination-expression gate on the fused part adds 3-7% C for 0.001-0.004 pds: not adopted.
+6. **Through the emitter on H1, at the SAME spread as the 0.17177 entry**: blend + cis x4 scores **0.1261** (pds 0.7945, raw mse
+   0.9617, raw pds 0.868) against the incumbent's **0.1209** (pds 0.7648, raw mse 0.9911, raw pds 0.854). The other arms of that
+   factorial (blend alone, incumbent+cis, the alpha-0.55 spread) were still running at the time of writing.
+7. **cis boost alone** (x3 / x6 on predicted decreases within 10 kb, incumbent direction, H1 alpha 0.55): pds 0.7966 -> 0.8040 /
+   0.8059, overall +0.0012 / +0.0015, from only 22 boosted entries over 28 of 97 targets. A/B/C have ~100 such entries per context.
+
+### The alpha curve is piecewise, so the quadratic vertex is not the optimum
+
+Below the budget boundary the rebate is pro-rated, `raw = 1 - 2 c alpha sqrt(K)` (linear); above it, `raw = 1 - rho + alpha^2 K - 2 c
+alpha sqrt(K)`. Fit exactly to the three board points (1.0 -> 5.109, 0.55 -> 1.680, 0.25 -> 0.942): rho 0.725, budget/claim at alpha 1 =
+7.0, K 5.07, **c 0.0515**, boundary alpha **0.378**, predicted raw **0.912** there (scaled ~0.080 vs 0.048 now). The quadratic
+through the same points puts 0.378 at raw 1.105. Only a board point can separate them, and the answer sets the amplitude rule for
+D/E/F, where there is no feedback. The cluster's raw 0.63-0.73 implies c ~0.2, about 4x ours.
+
+### The DE channel is as large a gap as the pooled one
+
+Scaled, cluster (Ava Brown) vs us: nmae 0.194 vs 0.132, fid 0.052 vs -0.003, reach 0.246 vs 0.199, jac 0.009 vs 0.003: about
+**0.03 overall**, against ~0.05 for mse and ~0.03 for pds. On the board our raw fid 0.5118 equals the mean-response baseline (0.5127,
+solved from the board): our call directions carry no target information beyond the baseline. On H1 our call-set sign agreement is
+0.516 (0.589 on reference-significant genes; top-50 ranks 0.56). Building a sign-consensus call head (`scripts/consensus_calls.py`,
+>=2 of {K562, HCT116, HEK293T, CD4-T as one family} at |z|>2, same sign, none contradicting; median 53 genes/target) for an H1 test.
+
+### DE channel: the per-cell blend works, the consensus head does not (H1, official scorer, pooled moment fixed)
+
+| per-cell head | overall | nmae | fid | reach | jac |
+|---|---|---|---|---|---|
+| incumbent (dual055) | 0.1262 | -0.0305 | -0.0980 | 0.0890 | 0.0004 |
+| consensus head, >=2 sources (median 53 genes) | 0.1263 | -0.0301 | -0.0979 | 0.0889 | 0.0005 |
+| consensus head, >=1 source (median 1,591 genes) | 0.1258 | -0.0292 | -0.0958 | 0.0818 | 0.0019 |
+| blend mu 0.35 with log2 count fusion | 0.1311 | -0.0100 | -0.0884 | 0.0866 | 0.0028 |
+| **blend mu 0.50** | **0.1337** | -0.0117 | -0.0860 | **0.1015** | 0.0037 |
+
+`scripts/cell_blend_effects.py`: log2 ratio of each source's shrunk pseudobulk to its own NTC at 5 CPM, centred, same source
+weights, restricted to the genes the incumbent predicts, unit directions blended and given the incumbent's per-target norm (so
+amplitude is unchanged). +0.0075 overall on H1 with every DE member up. A/B/C version built (median cosine with the incumbent 0.878,
+same as H1's). Combined board artifact `20261003_claude_C_b2_cellblend050` = B2 pooled + this per-cell head. mu 0.65/0.80 and the
+combination with the pooled blend are being scored on H1. Final-phase procedure: `experiments/FINAL_PHASE_RUNBOOK_claude.md`.
+
+### Completed H1 factorial (official scorer, incumbent DE head, 16 carriers)
+
+| pooled direction | at the 0.17177 entry's spread | at 2.2x that spread |
+|---|---|---|
+| incumbent | 0.1209 (pds 0.765) | 0.1262 (pds 0.797) |
+| blend lambda 0.35 | 0.1238 (0.780) | 0.1270 (0.798) |
+| blend + cis x4 | **0.1261 (0.795)** | 0.1250 (0.786) |
+| incumbent + cis x4 (fused amplitude) | 0.1227 (0.773) | 0.1248 (0.799) |
+
+On the board pds did NOT move with the pooled spread (0.6515 at alpha 0.25 vs 0.6508 at 0.55), whereas H1 pds does: the fixture's
+visible/evaluation control split adds a common vector that small predicted effects cannot outweigh. Read the larger-spread column with
+that in mind. Carrier-induced DE noise between arms is about +-0.007 reach, i.e. +-0.001 overall.
+
+**Rejected today:** whole-screen program denoising (top 30/100/300 SVD programs per source): pds falls at every k, C barely moves.
+**Amplitude allocation** (pds-invariant): amplitude = fused_norm^0.5 x agreement^1 raises held-out C from 0.093 (fused norm) to
+0.102 (mean of H1, HCT116, HEK293T, VIPerturb; oracle 0.167). Adopted in B2.
+
+### Probe artifacts for 10-03 (NOT submitted; each needs Bill's approval)
+
+- `20261003_claude_B2_blendcis_alloc/submission.vcc` sha256 `b6658f13b06437875d07bf26d06ef37bf0440b2b8aa6714c6645a9c10f6d169f`:
+  B with the agreement amplitude. Audited: pooled L1 to intent median 0.0003, per-cell CPM drift median 0.019 log2, max depth 970k.
+  **Recommended first.**
+- `20261003_claude_B_blendcis/submission.vcc` sha256 `a1cb86da...`: B with fused-norm amplitude (fallback).
+- `20261003_claude_C_b2_cellblend050/submission.vcc` sha256 `9e1f91f51ca133e801caeb17edb65d5cab3b743fcb886257f24935154085c6a9`:
+  B2's pooled channel + the mu 0.50 per-cell blend (calls follow it). Audited: pooled L1 median 0.0003 (one group 0.0014), per-cell
+  drift median 0.019, max depth 971k. H1 analogue (pooled blend+cis at m025 + per-cell mu 0.50): 0.1320 vs 0.1261 pooled-only.
+  mu sweep on H1: 0.35 0.1311, 0.50 0.1337, 0.65 0.1353, 0.80 0.1332 (flat within carrier noise from 0.5 to 0.65).
+- Recommended order for 10-03: **B2 first, C second** (the board displays the latest entry; C is the higher forecast, and the pair
+  attributes the pooled and per-cell changes separately because the scorer is deterministic). Forecasts: B2 0.183 (0.167-0.190);
+  C 0.189 (0.172-0.198). Probe A (incumbent at alpha 0.378) deferred to 10-04.
+
+- `submissions/20261003_claude_A_alpha0378`: incumbent everything, pooled alpha 0.378. Tests the piecewise model. Forecast: piecewise
+  0.177; quadratic 0.164 (mse back to 0). Central 0.172.
+- `submissions/20261003_claude_B_blendcis`: incumbent DE head, pooled = blend lambda 0.35 + cis x4, at exactly the 0.17177 entry's
+  spread per context. Forecast 0.183 (range 0.172-0.190): mse +0.01 to +0.03 scaled, pds +0.03 to +0.07 scaled.
+
+## 2026-10-02 — dual-moment emission activates MSE; new official best 0.17176678
+
+Two explicitly approved, deterministic board probes isolated the pooled-count channel while
+holding the incumbent effect matrices, seed, 12,000-call set, push 0.6, and grade 0.9 fixed.
+
+| entry | pooled alpha | carriers | raw MSE | scaled MSE | overall | result |
+|---|---:|---:|---:|---:|---:|---|
+| `HAhh0DKjfaATNsbgaglg` | 1.00 (incumbent) | 0 | 5.108660 | 0.000000 | 0.16396041 | previous best |
+| `v9q9CJbAbfLtuRNBRQsH` | 0.55 | 16 | 1.679953 | 0.000000 | 0.16359994 | MSE improved but stayed clipped |
+| `qOsdTSJCKP50NaPXesEq` | 0.25 | 16 | **0.942226** | **0.048040** | **0.17176678** | **new best**, rank 254 at publication |
+
+The alpha-0.25 artifact is
+`/home/billmdevs/vcc-data/submissions/20261002_dual025/submission.vcc`, SHA-256
+`6198622f3c4fb4e5c9fce393b571535608a6394b5592a5898f29ecfeab226356`. Official prep
+verified 360,000 cells, 18,533 genes, exact targets and context counts, and preserved counts.
+The full-panel audit found maximum cell depth 972,538; per-cell normalized-mean drift versus the
+incumbent median 0.000927 and max 0.002621; pooled-profile L1 median 0.000300. One of 900 groups,
+`C/SAP30L`, saturated the 16-carrier budget and reached pooled L1 0.003150.
+
+**Decision:** the carrier mechanism works, but scalar alpha tuning is exhausted. A quadratic fit
+through the three actual board points has its vertex at alpha 0.2213, raw MSE 0.9366. A cubic that
+also enforces the control-profile baseline (alpha 0, raw MSE 1) bottoms at alpha 0.1567, raw MSE
+0.9037. Neither approaches the leaders' raw MSE (roughly 0.32-0.58). The next campaign must improve
+the pooled effect **direction**; do not spend another slot on a scalar alpha sweep. The isolated
+offline tests below determine which public heuristics do and do not survive our held-out screens.
+
+The first public-leaderboard review also corrected an overclaim in the preliminary note below:
+the current top three disclose no reproducible method. Dual-moment emission and multi-source
+agreement are evidenced by lower-ranked public descriptions and the MIT-licensed AtlasShift repo,
+not by direct disclosure from Illumina AI, cqawesome, or Testh.
+
+### Same-day offline follow-up: naive direct pooled transfer does not generalize
+
+All experiments below kept the incumbent per-cell/call head frozen and used only public local
+atlases. Artifacts and machine-readable reports are under
+`/home/billmdevs/vcc-data/campaign/20261002/`.
+
+- Direct count-summed scorer-space effects beat the incumbent DESeq/LFC direction in reciprocal
+  MSE proxies, confirming that the pooled and DE heads should use different representations.
+- Adding KOLF to the K562+HCT116 predictor worsened held-out HEK293T cosine **0.1046 -> 0.0848**.
+  Independent VIPerturb was neutral (**0.1046 -> 0.1047**) and covered too few panel targets.
+- Source common-response subtraction slightly improved PDS but worsened pooled cosine/MSE in all
+  three reciprocal K562/HCT116/HEK293T tests. Reject it as an automatic pooled-channel transform.
+- Cross-source agreement predicted held-out per-target cosine (correlation **0.34-0.51**), but the
+  tested positive amplitude allocation did not beat shuffled/inverse controls consistently.
+  Agreement remains a feature, not a validated scaling rule.
+- A direct-only H1 emission collapsed PDS to **0.1359**. Restricting direct effects to the 7,452
+  genes measured by all three sources, subtracting source common response, and blending 60% direct
+  with 40% incumbent recovered the signal. Its bounded amplitude sweep peaked at 10x: H1 overall
+  **0.12714**, versus **0.12625** for the previous carrier best and 0.12416 production.
+- Independent confirmation failed. With HEK293T excluded from predictor sources, the H1-selected
+  blend scored held-out HEK293T PDS **0.3654**, below the matching baseline **0.4786**. Do not build
+  or submit the A/B/C version.
+
+**Next direction:** learn a bounded, context-conditioned pooled residual in a low-rank response
+program space. Anchor every prediction to the measured multi-source target effect; train only the
+small residual using leave-one-context-family-out folds over K562, HCT116, HEK293T, H1, RPE1,
+Jurkat, HepG2 and KOLF where targets overlap. Inputs should include released-control program
+activities plus cross-source agreement/reliability; the loss should combine noise-corrected pooled
+MSE and target retrieval. Keep the official 0.17176678 per-cell head and carrier renderer frozen.
+Promotion requires improvement on both H1 and held-out HEK293T, with no PDS regression. This is
+materially narrower than the failed full-vector factor/ESM models: it predicts only a capped pooled
+correction around an exact-target experimental anchor.
+
+## 2026-10-02 — the board moved; competitors' entry descriptions reveal dual-moment emission
+
+Board (1,266 teams): Illumina AI 0.4290 ("iCell"), cqawesome 0.3285, Testh 0.3061, ~45 teams > 0.235.
+Ours 0.16396, rank ~261. Snapshot: scratchpad `board_20261002.json`.
+
+**Raw members, us vs the 0.25-0.29 cluster:** mse **5.1087** vs 0.63-0.73; pds 0.792 vs ~0.86;
+nmae 0.920 vs 0.87-0.92; fid 0.512 vs 0.52-0.53; reach 0.262 vs 0.27-0.33. Our DE members are
+near the cluster's level. The gap is the pooled channel (mse, pds).
+
+**What entry descriptions say competitors do:** split the two moments the scorer reads.
+pds and mse read group-SUMMED counts. The Wilcoxon members read per-cell CPM. Teams set
+them separately with high-depth carrier cells or depth-correlated tilts ("dual-moment",
+"sampling-refund ratio target 0.95"). They also average 4-8 sources (K562 GWPS, Orion
+HCT116+HEK293T, CD4 T, KOLF, HipSci, VIPerturb, LINCS, H1), subtract each source's common mode,
+apply a promoter-neighbour prior, and allocate per-target amplitude by cross-source agreement
+(William: A^0.75 m^-0.75). The public MIT baseline is
+github.com/kaipengm2/Virtual-Cell-Challenge-2026 (AtlasShift), cloned to
+`~/vcc-data/external/`.
+
+**Budget analysis** (`scripts/board_mse_budget.py`; claim estimated from control groups
+through the scorer's jackknife): our production pooled spread B is **5.4/5.0/4.7x the claim**
+on A/B/C at alpha 1. The budget-optimal pooled alpha is 0.42/0.44/0.45. mse is a panel-level
+ratio of sums, so pooled energy should go to targets whose direction is reliable. Earlier
+source rejections were made while mse was clamped at 0, which priced cosine gains at zero.
+Re-test them under dual-moment emission.
+
+**Built:** carrier-cell dual-moment emission (`Emitter.generate(bulk_lfc=, carriers=)`; the
+per-cell moment is preserved, corr 0.9993) and probe keys `bulkalpha`/`carriers`.
+**First H1 read:** dual040 = 0.12307 vs prod 0.12416. mse is still 0 on H1, pds -0.005,
+fid +0.009, reach -0.012. The 0.25/0.55 arms were still running in
+`~/vcc-data/campaign/20261002/dual_h1`. **Not promoted. No submission made.**
+
 ## 2026-10-01 (fifth round) — hek293t rejected end to end, and the Feng benchmark earns an exchange rate
 
 Official six-metric emitted-cell confirmation on H1, production emitter

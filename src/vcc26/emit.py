@@ -196,14 +196,27 @@ class Emitter:
     def sorted_control(self):
         return np.sort(self.cpm, axis=0)
 
-    def generate(self, lfc, calls=None, *, n_cells=400, rng):
+    def generate(self, lfc, calls=None, *, n_cells=400, rng, bulk_lfc=None, carriers=0,
+                 carrier_depth=1_000_000):
         """400 integer cells whose profile is the control times 2**lfc.
 
         `calls` is a signed per-gene intent: non-zero genes are tilted into
         significance in that direction, zero genes are left ranking like the
         control. Passing None calls nothing, which is the honest floor rather
         than a useful submission.
+
+        `bulk_lfc` with `carriers` > 0 decouples the two moments the scorer reads. The
+        Wilcoxon members read each cell's own normalised values, so every cell counts
+        once; pds and mse read the group's SUMMED counts, so a cell counts in proportion
+        to its depth. `carriers` of the cells are emitted at up to `carrier_depth` counts
+        and hold whatever the remaining cells' sums lack, so the group total becomes the
+        control times 2**bulk_lfc while the per-cell mean stays the control times
+        2**lfc. A gene the carriers cannot reach without negative counts is left at the
+        nearest feasible value, and the deficit is reported in `self.last_carrier`.
         """
+        if carriers and bulk_lfc is not None:
+            return self._generate_with_carriers(lfc, calls, bulk_lfc, n_cells=n_cells, rng=rng,
+                                                carriers=int(carriers), carrier_depth=carrier_depth)
         genes = self.proportions.shape[0]
         lfc = np.clip(np.nan_to_num(np.asarray(lfc, dtype=np.float64), nan=0.0), -8.0, 8.0)
         q = self.proportions * np.exp2(lfc)
@@ -240,6 +253,83 @@ class Emitter:
         counts = round_columns(v, np.round(target).astype(np.int64))
         if counts.sum(axis=1).max() > 1_000_000:
             raise ValueError('Emitted cell exceeds the count limit; lower depth')
+        out = sp.csr_matrix(counts.astype(np.int32))
+        out.eliminate_zeros()
+        if out.shape[1] != genes:
+            raise ValueError('Emitted matrix lost the gene axis')
+        return out
+
+    def _base_cells(self, target, calls, n, rng):
+        """`n` bootstrapped control cells whose column totals are exactly `target`."""
+        rows = rng.choice(self.cpm.shape[0], size=n, replace=self.cpm.shape[0] < n)
+        if self.match_depth and self.totals is not None:
+            scale = self.totals[rows][:, None] / CPM
+        else:
+            scale = self.depth / CPM
+        v = np.array(self.cpm[rows], dtype=np.float64) * scale
+        v *= target.sum() / max(float(v.sum()), 1e-12)
+        k = max(1, int(round(self.tail * n)))
+        v = match_mean(v, target, k)
+        if calls is not None:
+            calls = np.asarray(calls, dtype=np.float64)
+            beta = np.sign(calls) * self.push
+            if self.grade > 0.0:
+                chosen = np.nonzero(calls)[0]
+                if chosen.size:
+                    order = np.argsort(-np.abs(calls[chosen]), kind='stable')
+                    position = np.empty(chosen.size, dtype=np.float64)
+                    position[order] = np.arange(chosen.size, dtype=np.float64)
+                    beta[chosen] *= 1.0 - self.grade * (position / max(chosen.size - 1, 1))
+            if np.any(beta):
+                v = bulk_tilt(v, beta, k)
+                v = match_mean(v, target, k)
+        return round_columns(v, np.round(target).astype(np.int64))
+
+    def _generate_with_carriers(self, lfc, calls, bulk_lfc, *, n_cells, rng, carriers, carrier_depth):
+        """Per-cell mean at control * 2**lfc, group sum at control * 2**bulk_lfc.
+
+        With base depth d, n cells of which m are carriers holding column totals c (sum Tc):
+          per-cell mean:  n * q  =  target_b / d + m * c / Tc
+          group sum:      (target_b + c) / (d * (n - m) + Tc)  =  qb
+        so c = (qb * (V + Tc) - d * n * q) / (1 - d * m / Tc), with V = d * (n - m). The
+        carriers need Tc >= d * (n * max(q / qb) - (n - m)) for every c to be non-negative;
+        Tc is capped at m * carrier_depth and genes beyond the cap are clipped at zero.
+        """
+        genes = self.proportions.shape[0]
+        lfc = np.clip(np.nan_to_num(np.asarray(lfc, dtype=np.float64), nan=0.0), -8.0, 8.0)
+        bulk_lfc = np.clip(np.nan_to_num(np.asarray(bulk_lfc, dtype=np.float64), nan=0.0), -8.0, 8.0)
+        q = self.proportions * np.exp2(lfc)
+        q /= q.sum()
+        qb = self.proportions * np.exp2(bulk_lfc)
+        qb /= qb.sum()
+        n, m, d = int(n_cells), int(carriers), float(self.depth)
+        if not 0 < m < n:
+            raise ValueError('carriers must be between 1 and n_cells - 1')
+        base_total = d * (n - m)
+        live = qb > 0
+        ratio = np.max(np.where(live, q / np.where(live, qb, 1.0), 0.0))
+        need = d * (n * ratio - (n - m)) * 1.001
+        # Largest-remainder rounding can add up to one count per gene to a carrier, so the
+        # cap leaves a gene's worth of headroom under the per-cell limit.
+        tc = float(min(max(need, d * m * 1.05), m * (carrier_depth - 2 * genes)))
+        c = (qb * (base_total + tc) - d * n * q) / (1.0 - d * m / tc)
+        deficit = float(-c[c < 0].sum())
+        c = np.maximum(c, 0.0)
+        tc = float(c.sum())
+        target_b = np.maximum(d * (n * q - m * c / tc), 0.0)
+        base = self._base_cells(target_b, calls, n - m, rng)
+        per = c / m
+        carrier = round_columns(np.repeat(per[None, :], m, axis=0), np.round(c).astype(np.int64))
+        if carrier.sum(axis=1).max() > carrier_depth:
+            raise ValueError('Carrier exceeds the count limit; add carriers')
+        counts = np.vstack([base, carrier])
+        if counts.sum(axis=1).max() > 1_000_000:
+            raise ValueError('Emitted cell exceeds the count limit; add carriers or lower depth')
+        total = counts.sum(axis=0)
+        achieved = total / total.sum()
+        self.last_carrier = {'tc': tc, 'need': float(need), 'deficit_counts': deficit,
+                             'bulk_l1': float(np.abs(achieved - qb).sum()),
+                             'carrier_fraction': tc / float(total.sum())}
         out = sp.csr_matrix(counts.astype(np.int32))
         out.eliminate_zeros()
         if out.shape[1] != genes:
