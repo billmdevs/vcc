@@ -36,20 +36,40 @@ def main():
     p.add_argument('--incumbent-dir', type=Path, default=DATA / 'submissions/20260929_cap_grade/effects')
     p.add_argument('--out-dir', type=Path, required=True)
     p.add_argument('--mu', type=float, default=0.5)
-    p.add_argument('--contexts', default='ABC')
+    p.add_argument('--contexts', default='', help='context letters (default: the bundle manifest)')
     p.add_argument('--eps-cpm', type=float, default=5.0)
+    p.add_argument('--se-shrink', type=float, default=0.0,
+                   help='if > 0, shrink every source entry by its own sampling noise before fusion (H1: c 2 with the per-cell '
+                        'control-PCA smoothing +0.0056, journal 10-06)')
+    p.add_argument('--source-weight', default='',
+                   help='name:weight pairs that SET a source weight, adding atlas sources outside the default set')
+    p.add_argument('--expr-gamma', type=float, default=0.0,
+                   help="if > 0, weight each source per gene by its own pooled-space slope^gamma in the fusion (H1 fixture, "
+                        "journal 10-08: nmae 0.9147 -> 0.9109, reach 0.2273 -> 0.2301 at gamma 1)")
     a = p.parse_args()
+    weights = dict(WEIGHTS)
+    for item in filter(None, a.source_weight.split(',')):
+        name, _, w = item.partition(':')
+        if not (pf.ATLAS / name / 'targets.csv').exists():
+            raise ValueError(f'unknown atlas source {name}')
+        weights[name] = float(w)
     pf.SPACE.update(kind='ratio', eps_cpm=a.eps_cpm)
     a.out_dir.mkdir(parents=True, exist_ok=True)
-    meta = {'mu': a.mu, 'eps_cpm': a.eps_cpm, 'weights': WEIGHTS, 'contexts': {}}
+    meta = {'mu': a.mu, 'eps_cpm': a.eps_cpm, 'weights': weights, 'se_shrink': a.se_shrink, 'contexts': {}}
+    if a.expr_gamma > 0:
+        meta['expr_gamma'] = a.expr_gamma
     fused_cache = {}
-    for ctx in a.contexts:
+    from vcc26 import challenge
+    for ctx in (a.contexts or ''.join(challenge.contexts())):
         with np.load(a.incumbent_dir / f'{ctx}.npz') as f:
             targets, genes, lfc = f['targets'].astype(str), f['genes'].astype(str), f['lfc'].astype(np.float64)
         key = tuple(targets)
         if key not in fused_cache:
-            sources = [load_source(n, targets, genes, center=True) for n in WEIGHTS]
-            fused_cache[key] = fuse(sources, WEIGHTS, len(targets), len(genes))[0]
+            sources = [load_source(n, targets, genes, center=True) for n in weights if weights[n] > 0]
+            if a.se_shrink > 0:
+                from vcc26.pooled_fusion import se_shrink
+                sources = [se_shrink(src, a.se_shrink) for src in sources]
+            fused_cache[key] = fuse(sources, weights, len(targets), len(genes), expr_gamma=a.expr_gamma)[0]
         out = blend(lfc, fused_cache[key], a.mu)
         np.savez_compressed(a.out_dir / f'{ctx}.npz', targets=targets, genes=genes, lfc=out)
         cos = [(out[i] @ lfc[i]) / (np.linalg.norm(out[i]) * np.linalg.norm(lfc[i]))

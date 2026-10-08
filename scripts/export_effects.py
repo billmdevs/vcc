@@ -6,6 +6,14 @@ from vcc26.hybrid import HybridPredictor
 from vcc26.atlas_predictor import AtlasPredictor
 from vcc26.provenance import atomic_json,file_identity,source_identity,complete,cache_valid
 
+
+def validate_effects(lfc, targets, genes):
+    """Reject corrupt predictor output using the released bundle's dimensions."""
+    expected = (len(targets), len(genes))
+    if not np.isfinite(lfc).all() or lfc.shape != expected:
+        raise ValueError(f"Invalid output effects: expected finite {expected}, got {lfc.shape}")
+
+
 def export(config,out):
     out=Path(out);out.mkdir(parents=True,exist_ok=True);data=Path.home()/'vcc-data'
     inputs=[]
@@ -21,13 +29,13 @@ def export(config,out):
     else:raise NotImplementedError('Only reviewed hybrid configurations are enabled for submission export')
     implementation=source_identity([Path('src/vcc26')/s for s in ['hybrid.py','backbone/library.py','challenge.py','provenance.py','transfer.py']])
     identity=dict(config=config,inputs=inputs,implementation=implementation,script=file_identity(__file__),
-                  controls=[file_identity(challenge.CHALLENGE/f'context_{c}.h5ad') for c in 'ABC'],
+                  controls=[file_identity(challenge.CHALLENGE/f'context_{c}.h5ad') for c in challenge.contexts()],
                   axis=file_identity(challenge.CHALLENGE/'gene_names.csv'),panel=file_identity(challenge.CHALLENGE/'pert_counts.csv'))
     if cache_valid(out/'complete.json',identity):return
     predictor=HybridPredictor(config);targets=challenge.panel();genes=challenge.axis();outputs=[];diagnostics={}
-    for c in 'ABC':
+    for c in challenge.contexts():
         counts=challenge.controls(c);p=challenge.proportions(counts);lfc=predictor.predict(targets,p)
-        if not np.isfinite(lfc).all() or lfc.shape!=(300,18533):raise ValueError('Invalid output effects')
+        validate_effects(lfc, targets, genes)
         dest=out/f'{c}.npz';np.savez(dest,targets=np.asarray(targets),genes=genes.astype(str),lfc=lfc.astype(np.float64));outputs.append(dest)
         diagnostics[c]=dict(nonzero=int(np.count_nonzero(lfc)),quantiles=np.quantile(lfc,[.001,.01,.5,.99,.999]).tolist())
         print('EXPORTED',c,diagnostics[c],flush=True)

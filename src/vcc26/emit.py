@@ -125,6 +125,73 @@ def round_columns(v, total):
     return np.maximum(out, 0.0)
 
 
+def round_columns_random_ties(v, total, rng):
+    """Largest-remainder integers with random rather than row-order tie breaks.
+
+    When every cell starts from the same fractional mean, deterministic largest
+    remainder rounding always gives the extra count to the first rows. That is
+    not stochastic rounding: it creates a fixed block of identical cells whose
+    membership is shared by every tied gene. Random tie breaks retain exact
+    column totals while making the receiving cells a reproducible random subset.
+
+    Non-tied fractions keep largest-remainder ordering. The tiny random term is
+    only a tie breaker, so this helper has the same total/error guarantees as
+    `round_columns` and does not add unbounded pseudobulk sampling noise.
+    """
+    floor = np.floor(v)
+    residual = (total - floor.sum(axis=0)).astype(np.int64)
+    fraction = v - floor
+    out = floor
+    index = np.arange(v.shape[0])[:, None]
+    jitter = rng.random(v.shape) * np.finfo(np.float64).eps * 8.0
+    give = residual > 0
+    if give.any():
+        order = np.argsort(-(fraction[:, give] + jitter[:, give]), axis=0, kind='stable')
+        rank = np.empty_like(order)
+        np.put_along_axis(rank, order, np.broadcast_to(index, order.shape), axis=0)
+        out[:, give] += rank < residual[give][None, :]
+    take = residual < 0
+    if take.any():
+        key = np.where(floor[:, take] >= 1, fraction[:, take] + jitter[:, take], np.inf)
+        order = np.argsort(key, axis=0, kind='stable')
+        rank = np.empty_like(order)
+        np.put_along_axis(rank, order, np.broadcast_to(index, order.shape), axis=0)
+        out[:, take] -= rank < -residual[take][None, :]
+    return np.maximum(out, 0.0)
+
+
+def stochastic_mean_cells(proportions, lfc, *, n_cells, depth, rng, exact=False):
+    """Render one fractional mean profile with stochastic integer rounding.
+
+    `exact=False` reproduces the independently rounded mean-cell construction
+    reported in the challenge Discord. `exact=True` is a controlled ablation
+    that randomizes the receiving rows while fixing every column total.
+    Neither variant repairs row totals or adds Gamma/Poisson biological noise.
+    """
+    proportions = np.asarray(proportions, dtype=np.float64)
+    if proportions.ndim != 1 or not np.isfinite(proportions).all() or proportions.sum() <= 0:
+        raise ValueError('proportions must be a finite positive vector')
+    lfc = np.clip(np.nan_to_num(np.asarray(lfc, dtype=np.float64), nan=0.0), -8.0, 8.0)
+    q = proportions * np.exp2(lfc)
+    q /= q.sum()
+    mean = float(depth) * q
+    v = np.broadcast_to(mean, (int(n_cells), mean.size))
+    if exact:
+        total = np.round(v.sum(axis=0)).astype(np.int64)
+        counts = round_columns_random_ties(v, total, rng)
+    else:
+        lo = np.floor(mean).astype(np.int64)
+        counts = lo[None, :] + (
+            rng.random((int(n_cells), mean.size)) < (mean - lo)[None, :]
+        )
+    counts = counts.astype(np.int32, copy=False)
+    if counts.sum(axis=1).max() > 1_000_000:
+        raise ValueError('Rendered cell exceeds the count limit; lower depth')
+    out = sp.csr_matrix(counts)
+    out.eliminate_zeros()
+    return out
+
+
 def mwu_z(sorted_control, ours, zeros_control=None):
     """Tie-corrected two-sided rank-sum z of our cells against a control pool.
 
@@ -182,6 +249,12 @@ class Emitter:
     # p-values in the order we actually believe. 0.0 reproduces the constant-push behaviour
     # exactly; `grade` is the fraction of `push` that is put at risk on the least confident call.
     grade: float = 0.0
+    # `base` chooses where the non-carrier cells come from. 'bootstrap' resamples released control
+    # cells (every uncalled gene of an emitted cell is then a copied measurement); 'nb' draws them
+    # from a per-gene gamma-Poisson fitted to the controls and copies no released count measurement.
+    base: str = 'bootstrap'
+    nb_mean: np.ndarray | None = None
+    nb_phi: np.ndarray | None = None
 
     @classmethod
     def from_counts(cls, counts, **kwargs):
@@ -191,13 +264,22 @@ class Emitter:
             raise ValueError('Empty control cell')
         cpm = np.asarray(counts.multiply(CPM / totals[:, None]).todense(), dtype=np.float32)
         pooled = np.asarray(counts.sum(axis=0)).ravel().astype(np.float64)
-        return cls(cpm, pooled / pooled.sum(), totals=totals, **kwargs)
+        out = cls(cpm, pooled / pooled.sum(), totals=totals, **kwargs)
+        if out.base == 'nb':
+            # Method of moments in CPM space: Var(CPM) = m * E[1e6 / L] (sampling) + m^2 * phi (biology).
+            m = cpm.mean(axis=0, dtype=np.float64)
+            var = cpm.var(axis=0, dtype=np.float64)
+            sampling = m * float(np.mean(CPM / totals))
+            phi = np.where(m > 0, np.maximum(var - sampling, 0.0) / np.maximum(m * m, 1e-300), 0.0)
+            out.nb_mean = m / CPM
+            out.nb_phi = np.minimum(phi, 1e4)
+        return out
 
     def sorted_control(self):
         return np.sort(self.cpm, axis=0)
 
     def generate(self, lfc, calls=None, *, n_cells=400, rng, bulk_lfc=None, carriers=0,
-                 carrier_depth=1_000_000):
+                 carrier_depth=1_000_000, carrier_exempt=0, carrier_clamp=False):
         """400 integer cells whose profile is the control times 2**lfc.
 
         `calls` is a signed per-gene intent: non-zero genes are tilted into
@@ -213,10 +295,17 @@ class Emitter:
         control times 2**bulk_lfc while the per-cell mean stays the control times
         2**lfc. A gene the carriers cannot reach without negative counts is left at the
         nearest feasible value, and the deficit is reported in `self.last_carrier`.
+        `carrier_exempt` = k sizes the carriers for the (k+1)-th largest per-cell/pooled share
+        ratio instead of the largest, so the k most extreme genes take a deficit rather than
+        forcing carrier mass for the whole group (0 = exact, the shipped behaviour). With
+        `carrier_clamp` the group sum stays exact instead: those genes' per-cell means are lowered to
+        the ratio the carriers are sized for.
         """
         if carriers and bulk_lfc is not None:
             return self._generate_with_carriers(lfc, calls, bulk_lfc, n_cells=n_cells, rng=rng,
-                                                carriers=int(carriers), carrier_depth=carrier_depth)
+                                                carriers=int(carriers), carrier_depth=carrier_depth,
+                                                carrier_exempt=int(carrier_exempt),
+                                                carrier_clamp=bool(carrier_clamp))
         genes = self.proportions.shape[0]
         lfc = np.clip(np.nan_to_num(np.asarray(lfc, dtype=np.float64), nan=0.0), -8.0, 8.0)
         q = self.proportions * np.exp2(lfc)
@@ -260,13 +349,24 @@ class Emitter:
         return out
 
     def _base_cells(self, target, calls, n, rng):
-        """`n` bootstrapped control cells whose column totals are exactly `target`."""
-        rows = rng.choice(self.cpm.shape[0], size=n, replace=self.cpm.shape[0] < n)
-        if self.match_depth and self.totals is not None:
-            scale = self.totals[rows][:, None] / CPM
+        """`n` base cells whose column totals are exactly `target`."""
+        if self.base == 'nb':
+            if self.nb_mean is None:
+                raise ValueError("base='nb' needs Emitter.from_counts to fit the per-gene model")
+            mu = self.depth * self.nb_mean
+            phi = self.nb_phi
+            gamma = np.ones((n, mu.size))
+            over = phi > 0
+            shape = 1.0 / phi[over]
+            gamma[:, over] = rng.gamma(shape, 1.0 / shape, size=(n, int(over.sum())))
+            v = rng.poisson(mu[None, :] * gamma).astype(np.float64)
         else:
-            scale = self.depth / CPM
-        v = np.array(self.cpm[rows], dtype=np.float64) * scale
+            rows = rng.choice(self.cpm.shape[0], size=n, replace=self.cpm.shape[0] < n)
+            if self.match_depth and self.totals is not None:
+                scale = self.totals[rows][:, None] / CPM
+            else:
+                scale = self.depth / CPM
+            v = np.array(self.cpm[rows], dtype=np.float64) * scale
         v *= target.sum() / max(float(v.sum()), 1e-12)
         k = max(1, int(round(self.tail * n)))
         v = match_mean(v, target, k)
@@ -285,7 +385,8 @@ class Emitter:
                 v = match_mean(v, target, k)
         return round_columns(v, np.round(target).astype(np.int64))
 
-    def _generate_with_carriers(self, lfc, calls, bulk_lfc, *, n_cells, rng, carriers, carrier_depth):
+    def _generate_with_carriers(self, lfc, calls, bulk_lfc, *, n_cells, rng, carriers, carrier_depth,
+                                carrier_exempt=0, carrier_clamp=False):
         """Per-cell mean at control * 2**lfc, group sum at control * 2**bulk_lfc.
 
         With base depth d, n cells of which m are carriers holding column totals c (sum Tc):
@@ -307,7 +408,18 @@ class Emitter:
             raise ValueError('carriers must be between 1 and n_cells - 1')
         base_total = d * (n - m)
         live = qb > 0
-        ratio = np.max(np.where(live, q / np.where(live, qb, 1.0), 0.0))
+        ratios = np.where(live, q / np.where(live, qb, 1.0), 0.0)
+        if carrier_exempt > 0:
+            ratio = float(np.partition(ratios, ratios.size - 1 - carrier_exempt)[ratios.size - 1 - carrier_exempt])
+        else:
+            ratio = np.max(ratios)
+        if carrier_exempt > 0 and carrier_clamp:
+            # Keep the pooled moment exact: lower the per-cell mean of the most extreme genes to the
+            # ratio the carriers are sized for (renormalising raises the rest slightly, so iterate).
+            for _ in range(8):
+                q = np.where(live, np.minimum(q, ratio * qb), q)
+                q /= q.sum()
+            ratio = float(np.max(np.where(live, q / np.where(live, qb, 1.0), 0.0)))
         need = d * (n * ratio - (n - m)) * 1.001
         # Largest-remainder rounding can add up to one count per gene to a carrier, so the
         # cap leaves a gene's worth of headroom under the per-cell limit.

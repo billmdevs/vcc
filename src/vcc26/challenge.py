@@ -1,6 +1,8 @@
 """Challenge inputs: the scored gene axis, the panel, and released control cells."""
 from __future__ import annotations
 
+import json
+import os
 from pathlib import Path
 
 import h5py
@@ -8,7 +10,22 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-CHALLENGE = Path.home() / 'vcc-data/challenge2026'
+# The final phase ships a new bundle (contexts D/E/F); point VCC_CHALLENGE_DIR at it and every
+# builder that goes through this module follows. Defaults to the validation bundle.
+CHALLENGE = Path(os.environ.get('VCC_CHALLENGE_DIR', str(Path.home() / 'vcc-data/challenge2026')))
+
+
+def contexts():
+    """Context letters of the bundle, from its manifest; the validation bundle's A/B/C otherwise."""
+    manifest = CHALLENGE / 'manifest.json'
+    if manifest.exists():
+        values = json.loads(manifest.read_text()).get('contexts')
+        if (not isinstance(values, list) or not values
+                or any(not isinstance(value, str) or not value for value in values)
+                or len(values) != len(set(values))):
+            raise ValueError(f'{manifest}: contexts must be a nonempty list of unique strings')
+        return tuple(values)
+    return ('A', 'B', 'C')
 
 
 def axis():

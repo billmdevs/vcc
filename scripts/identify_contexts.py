@@ -28,7 +28,8 @@ from vcc26.atlas import CONTROL, Screen
 from vcc26.provenance import atomic_json, file_identity
 
 DATA = Path.home() / 'vcc-data'
-CHALLENGE = DATA / 'challenge2026'
+from vcc26 import challenge as _challenge
+CHALLENGE = _challenge.CHALLENGE
 DEPMAP = DATA / 'raw/depmap'
 OUT = DATA / 'campaign/20260912/identify'
 ATLAS_SCREENS = ['replogle_k562_gwps', 'replogle_k562_essential', 'replogle_rpe1',
@@ -129,5 +130,9 @@ def main(contexts):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('contexts', nargs='*', default=['A', 'B', 'C'])
-    main(p.parse_args().contexts)
+    p.add_argument('contexts', nargs='*', default=None)
+    p.add_argument('--out', type=Path, default=None, help='directory for contexts.json (default: the 09-12 location)')
+    a = p.parse_args()
+    if a.out is not None:
+        OUT = a.out
+    main(a.contexts or list(_challenge.contexts()))

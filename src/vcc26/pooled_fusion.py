@@ -102,13 +102,23 @@ def load_source(name, panel, genes, *, prior=1e5, min_cells=20, center=True, chu
                   db.astype(np.float32), measured, control, common)
 
 
-def fuse(sources, weights, n_panel, n_genes):
-    """Per-gene weighted mean over the sources that measure a gene and cover a target."""
+def fuse(sources, weights, n_panel, n_genes, expr_gamma=0.0):
+    """Per-gene weighted mean over the sources that measure a gene and cover a target.
+
+    With `expr_gamma` > 0 each source's weight at a gene is also scaled by s(p)^gamma, s(p) = TS p / (1 + TS p) the local
+    slope of the pooled space at the source's own control share: a source that barely expresses a gene can only report
+    ~0 there, and that 0 otherwise dilutes the sources that do see the gene. Held out (journal 10-08): on the H1 simulator
+    pds +0.008 and C +6%; with the weak-row source blend it beats the blend alone on H1, HCT116 and HEK293T truths."""
     num = np.zeros((n_panel, n_genes), dtype=np.float64)
     den = np.zeros((n_panel, n_genes), dtype=np.float64)
     for s in sources:
         w = float(weights.get(s.name, 0.0))
         if w <= 0:
+            continue
+        if expr_gamma > 0:
+            wg = w * (TS * s.control / (1.0 + TS * s.control)) ** expr_gamma * s.measured
+            num[s.rows] += wg[None, :] * s.d
+            den[s.rows] += wg[None, :]
             continue
         num[s.rows] += w * s.d
         den[np.ix_(s.rows, np.flatnonzero(s.measured))] += w
@@ -131,6 +141,54 @@ def agreement(sources, n_panel):
                 if nx > 0 and ny > 0:
                     cs.append(float(x @ y / (nx * ny)))
         out[r] = np.mean(cs) if cs else np.nan
+    return out
+
+
+def reexpress(source, dest_control, mode='sens'):
+    """A copy of `source` with its effects moved to a destination's expression level.
+
+    A pooled-space shift d estimated where the source expresses a gene at share p_s moves the
+    scored space of a destination at share p_d by about d * s(p_d) / s(p_s), with
+    s(p) = TS p / (1 + TS p) the local slope of log1p(TS p) in log p. 'sens' applies that ratio
+    capped at 1 (shrink only): a gene the destination barely expresses no longer receives the
+    source's full shift. Held out on four screens it raised the pooled cosine on all four
+    (mean +4.5%) with pds unchanged; letting the ratio amplify was worse (low-count noise).
+    """
+    if mode != 'sens':
+        raise ValueError(mode)
+    s_src = TS * source.control / (1.0 + TS * source.control)
+    s_dst = TS * dest_control / (1.0 + TS * dest_control)
+    ratio = np.minimum(np.divide(s_dst, s_src, out=np.zeros_like(s_dst), where=s_src > 0), 1.0)
+    out = Source(**{k: getattr(source, k) for k in source.__dataclass_fields__})
+    for attr in ('d', 'da', 'db'):
+        m = getattr(source, attr).astype(np.float64) * ratio[None, :]
+        m[:, ~source.measured] = 0.0
+        setattr(out, attr, m.astype(np.float32))
+    return out
+
+
+def se_shrink(source, c=1.5):
+    """A copy of `source` with every entry shrunk by its own sampling noise: d * d^2 / (d^2 + c * sigma^2).
+
+    sigma^2 per (target, gene) comes from the source's two independent halves: v_g = mean_t[(da - db)^2 / 4 * n_t / nbar],
+    sigma^2_tg = v_g * nbar / n_t (n_t = target t's cells). Large, reproducible effects pass almost unchanged; entries at the
+    noise level are halved or less. Held out (S3 recipe, lambda 0.5, c 1.5; journal 10-06): pds +0.005, C +3%.
+    """
+    table = pd.read_csv(ATLAS / source.name / 'targets.csv')
+    cells = dict(zip(table.target.astype(str), (table.cells_a + table.cells_b).to_numpy(dtype=float)))
+    n = np.array([cells.get(x, np.nan) for x in source.targets], dtype=float)
+    nbar = np.nanmean(n)
+    n = np.where(np.isfinite(n) & (n > 0), n, nbar)
+    da, db = source.da.astype(np.float64), source.db.astype(np.float64)
+    v = ((da - db) ** 2 / 4.0 * (n / nbar)[:, None]).mean(axis=0)
+    sig2 = v[None, :] * (nbar / n)[:, None]
+    out = Source(**{k: getattr(source, k) for k in source.__dataclass_fields__})
+    for attr in ('d', 'da', 'db'):
+        x = getattr(source, attr).astype(np.float64)
+        s2 = sig2 if attr == 'd' else 2 * sig2
+        y = x * x * x / (x * x + c * s2 + 1e-30)
+        y[:, ~source.measured] = 0.0
+        setattr(out, attr, y.astype(np.float32))
     return out
 
 

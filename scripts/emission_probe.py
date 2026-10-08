@@ -30,7 +30,7 @@ import anndata as ad
 import numpy as np
 import scipy.sparse as sp
 
-from vcc26.emit import Emitter
+from vcc26.emit import Emitter, stochastic_mean_cells
 from vcc26.engine.gpu import GPUGenerator
 from vcc26.engine.generate import assemble_prediction
 from vcc26.evalx.campaign import bridge_controls, de_diagnostics
@@ -38,18 +38,21 @@ from vcc26.evalx.tierA import build_bundle, run_pred, scale_scores
 from vcc26.provenance import atomic_json, cache_valid, complete, digest, file_identity, stable_seed
 
 DATA = Path.home() / 'vcc-data'
+MODES = {'sampled', 'emit', 'mean_sr', 'mean_sr_exact'}
 
 
 def parse_arm(text):
     tag, _, rest = text.partition('=')
     arm = {'tag': tag, 'mode': 'emit', 'alpha': 1.0, 'calls': 0, 'push': 0.6, 'tail': 0.05,
            'depth': 20000.0, 'seed': 0, 'pool': 'visible', 'topk': 0, 'matchdepth': 0, 'grade': 0.0,
-           'bulkalpha': -1.0, 'carriers': 0}
+           'bulkalpha': -1.0, 'carriers': 0, 'nbbase': 0, 'cexempt': 0, 'cclamp': 0}
     for item in filter(None, rest.split(',')):
         key, _, value = item.partition(':')
         if key not in arm:
             raise ValueError(f'unknown arm key {key!r}')
         arm[key] = value if key in ('mode', 'pool') or value == 'auto' else float(value)
+    if arm['mode'] not in MODES:
+        raise ValueError(f'unknown mode {arm["mode"]!r}; choose from {sorted(MODES)}')
     return arm
 
 
@@ -76,9 +79,11 @@ def build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference,
         # constant depth emits CV 0.030 -- 15x too uniform. Gene totals are unaffected, but
         # pseudobulk weights cells BY their totals and the rank test reads per-cell normalised
         # values, so the expression members may be reading a distorted profile.
+        base = 'nb' if int(arm['nbbase']) else 'bootstrap'
         engine = Emitter.from_counts(controls, depth=arm['depth'], tail=arm['tail'],
                                      push=arm['push'], match_depth=bool(arm['matchdepth']),
-                                     grade=float(arm['grade']))
+                                     grade=float(arm['grade']),
+                                     base=base)
     blocks, diagnostics = {}, []
     started = time.time()
     for i, target in enumerate(targets):
@@ -88,6 +93,13 @@ def build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference,
         if arm['mode'] == 'sampled':
             blocks[target] = engine.generate(lfc, rng=rng)
             n = 0
+            carrier = {}
+        elif arm['mode'] in {'mean_sr', 'mean_sr_exact'}:
+            blocks[target] = stochastic_mean_cells(
+                engine.proportions, lfc, n_cells=400, depth=arm['depth'], rng=rng,
+                exact=arm['mode'] == 'mean_sr_exact')
+            n = 0
+            carrier = {}
         else:
             n = min(len(genes), call_budget(lfc_all[i] if call_lfc_all is None else call_lfc_all[i], arm['calls'], energy_reference))
             calls = None
@@ -120,7 +132,9 @@ def build_arm(arm, controls, targets, lfc_all, genes, tested, energy_reference,
                 requested_bulk = lfc_all[i] if bulk_lfc_all is None else bulk_lfc_all[i]
                 blocks[target] = engine.generate(profile_lfc, calls, rng=rng,
                                                  bulk_lfc=requested_bulk * arm['bulkalpha'],
-                                                 carriers=int(arm['carriers']))
+                                                 carriers=int(arm['carriers']),
+                                                 carrier_exempt=int(arm['cexempt']),
+                                                 carrier_clamp=bool(int(arm['cclamp'])))
                 carrier = dict(engine.last_carrier)
             else:
                 blocks[target] = engine.generate(profile_lfc, calls, rng=rng)

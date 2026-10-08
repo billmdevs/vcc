@@ -21,7 +21,8 @@ import scipy.sparse as sp
 
 from cell_eval2.metrics.delta import _across_pert_budget, _row_weights
 from cell_eval2.moments import jackknife_correction
-from vcc26.pooled_fusion import TS, fuse, load_source
+from vcc26 import challenge
+from vcc26.pooled_fusion import ATLAS, TS, fuse, load_source
 
 DATA = Path.home() / 'vcc-data'
 WEIGHTS = {'replogle_k562_gwps': 1, 'viperturb_k562': 1, 'orion_hct116': 2, 'orion_hek293t': 2,
@@ -36,6 +37,150 @@ def claim_estimate(counts, cols, n_targets, n_genes, groups=40, seed=7):
     return float(w.mean() * c.mean() * n_targets)
 
 
+def control_pca_smooth(direction, counts, targets, genes, k, retain, fraction, max_cells=10_000, seed=0):
+    """Pull the strongest targets' pooled directions toward the context's own control-cell programs.
+
+    PCs come from the context's control cells in the scored space (log1p(TS * x / depth)), centred, on the
+    non-panel genes (the ones pds and mse score). For the top `fraction` of targets by norm, the part of
+    the direction outside the top-k PCs is kept at `retain`, and the row norm is restored. Held out on
+    four screens (S2 recipe, k 100, retain 0.3, fraction 0.1): C +15.5% on all four, pds -0.006
+    (journal 10-06). Applied before the cis boost; uses only released control cells.
+    """
+    import torch
+    keep = ~np.isin(genes, targets)
+    rng = np.random.default_rng(seed)
+    rows = np.sort(rng.choice(counts.shape[0], min(max_cells, counts.shape[0]), replace=False))
+    x = sp.csr_matrix(counts[rows])[:, keep].astype(np.float64)
+    depth = np.maximum(np.asarray(counts[rows].sum(axis=1)).ravel(), 1.0)
+    x = sp.diags(TS / depth) @ x
+    x.data = np.log1p(x.data)
+    dev = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    xt = torch.from_numpy(x.toarray().astype(np.float32)).to(dev)
+    xt -= xt.mean(dim=0, keepdim=True)
+    torch.manual_seed(seed)
+    _, _, v = torch.svd_lowrank(xt, q=k, niter=4)
+    V = v.cpu().numpy().astype(np.float64)
+    del xt, v
+    out = direction.copy()
+    D = out[:, keep]
+    norms = np.linalg.norm(D, axis=1)
+    n = max(1, int(np.ceil(fraction * len(D))))
+    chosen = np.argpartition(norms, -n)[-n:]
+    proj = (D[chosen] @ V) @ V.T
+    sm = proj + retain * (D[chosen] - proj)
+    sm *= (norms[chosen] / np.maximum(np.linalg.norm(sm, axis=1), 1e-12))[:, None]
+    D[chosen] = sm
+    out[:, keep] = D
+    return out
+
+
+#: Remaining expression fraction of a gene by distance (kb, upper bin edge) from the target's TSS under Flex CRISPRi,
+#: after the public H1 (Arc, Flex) calibration: 0.17 within 500 bp, 0.53 at 0.5-1 kb, weaker out to 50 kb.
+H1FLEX_PROFILE = [(0.5, 0.17), (1, 0.53), (2, 0.75), (10, 0.85), (50, 0.92)]
+
+
+def source_z(source):
+    """Per-entry z of a loaded Source: d over its own split-half sampling noise (as in `se_shrink`)."""
+    import pandas as pd
+    table = pd.read_csv(ATLAS / source.name / 'targets.csv')
+    cells = dict(zip(table.target.astype(str), (table.cells_a + table.cells_b).to_numpy(dtype=float)))
+    n = np.array([cells.get(x, np.nan) for x in source.targets], dtype=float)
+    nbar = np.nanmean(n)
+    n = np.where(np.isfinite(n) & (n > 0), n, nbar)
+    da, db = source.da.astype(np.float64), source.db.astype(np.float64)
+    v = ((da - db) ** 2 / 4.0 * (n / nbar)[:, None]).mean(axis=0)
+    z = source.d / (np.sqrt(v[None, :] * (nbar / n)[:, None]) + 1e-12)
+    z[:, ~source.measured] = 0.0
+    return z
+
+
+def neighbour_prior(targets, genes, share, profile=H1FLEX_PROFILE, max_kb=50):
+    """Pooled-space change at genes near each target's TSS from CRISPRi spreading alone, at the context's control share."""
+    import pandas as pd
+    ann = pd.read_csv(DATA / 'raw/annotation/ensembl110_genes.tsv', sep='\t').drop_duplicates('gene_name').set_index('gene_name')
+    chrom = ann.chrom.astype(str).reindex(genes).to_numpy()
+    tss = ann.tss.reindex(genes).to_numpy(dtype=np.float64)
+    base = np.log1p(TS * share)
+    out = np.zeros((len(targets), len(genes)))
+    for r, t in enumerate(targets):
+        if t not in ann.index:
+            continue
+        d = np.abs(tss - float(ann.at[t, 'tss']))
+        near = np.flatnonzero((chrom == str(ann.at[t, 'chrom'])) & np.isfinite(d) & (d <= max_kb * 1000) & (genes != t))
+        f = np.ones(len(near))
+        lo = 0.0
+        for edge, rem in profile:
+            m = (d[near] > lo * 1000 - 1e-9) & (d[near] <= edge * 1000)
+            f[m] = rem
+            lo = edge
+        out[r, near] = np.log1p(TS * share[near] * f) - base[near]
+    return out
+
+
+def weak_pds_transform(direction, sources, targets, genes, share, share_weak=0.8, cons_factor=0.5, topk=300, nbr_rel=1.0):
+    """Sharpen the weakest targets' pooled directions for retrieval, keeping each row's norm (so the amplitude allocation,
+    and with it most of C, is unchanged): on the non-panel genes of the bottom `share_weak` of rows by norm, (1) genes
+    without cross-source sign consensus (>= 2 sources at |z| > 2 agreeing with the direction's sign, none opposing) are
+    scaled by `cons_factor`; (2) only the `topk` largest entries are kept; (3) the Flex neighbour-knockdown prior, scaled
+    to `nbr_rel` x the row norm, replaces entries it undercuts. Held out on four screens with the S4 recipe (journal
+    10-07): pds +0.040, C -3.2%, i.e. about +0.010 overall by the calibrated objective. `sources` must be the centred
+    sources BEFORE SE shrinkage (z is read from their split halves)."""
+    keep = ~np.isin(genes, targets)
+    up = np.zeros((len(targets), len(genes)))
+    dn = np.zeros_like(up)
+    for s in sources:
+        z = source_z(s)
+        up[s.rows] += z > 2
+        dn[s.rows] += z < -2
+    out = direction.copy()
+    D = out[:, keep]
+    norms = np.linalg.norm(D, axis=1)
+    weak = norms <= np.quantile(norms, share_weak)
+    X = D[weak].copy()
+    u, d = up[weak][:, keep], dn[weak][:, keep]
+    agree = np.where(X > 0, u, np.where(X < 0, d, 0))
+    oppose = np.where(X > 0, d, np.where(X < 0, u, 0))
+    X *= np.where((agree >= 2) & (oppose == 0), 1.0, cons_factor)
+    if topk and topk < X.shape[1]:
+        cut = -np.partition(-np.abs(X), topk - 1, axis=1)[:, topk - 1:topk]
+        X = np.where(np.abs(X) >= cut, X, 0.0)
+    if nbr_rel > 0:
+        P = neighbour_prior(targets, genes, share)[weak][:, keep]
+        n = np.linalg.norm(X, axis=1, keepdims=True)
+        pn = np.linalg.norm(P, axis=1, keepdims=True)
+        Ps = np.divide(P * nbr_rel * n, pn, out=np.zeros_like(P), where=pn > 0)
+        X = np.where((Ps < -1e-12) & (Ps < X), Ps, X)
+    X *= (norms[weak] / np.maximum(np.linalg.norm(X, axis=1), 1e-12))[:, None]
+    D[weak] = X
+    out[:, keep] = D
+    return out, int(weak.sum())
+
+
+def weak_source_blend(direction, source, base, targets, genes, weight=0.5, share=0.8):
+    """Blend one source's own pooled direction into the weakest targets' rows, keeping each row's norm.
+
+    On the H1 simulator (Arc's own Flex screen, 300 targets, board-like depth, journal 10-08) Replogle's K562 genome-wide
+    screen is the only source whose responses identify WEAK targets (pds 0.748 there against 0.53-0.62 for Orion, CD4 T,
+    KOLF and VIPerturb; Arc's guide IDs follow the Replogle dual-guide nomenclature), and the fusion gives it a tenth of
+    the weight. Mixing its unit direction in at `weight` on the bottom `share` of rows by norm, before the cis boost and the
+    weak-target sharpening: pds +0.013, C unchanged. `source` is the processed (re-expressed, SE-shrunk) Source;
+    rows it does not cover are left alone."""
+    keep = ~np.isin(genes, targets)
+    G = np.zeros_like(direction)
+    G[source.rows] = source.d
+    G = np.maximum(base[None, :] + G, 0.0) - base[None, :]
+    out = direction.copy()
+    X, Gk = out[:, keep], G[:, keep]
+    norms = np.linalg.norm(X, axis=1)
+    nG = np.linalg.norm(Gk, axis=1)
+    use = (norms <= np.quantile(norms, share)) & (nG > 0) & (norms > 0)
+    V = (1 - weight) * X[use] / norms[use, None] + weight * Gk[use] / nG[use, None]
+    V *= (norms[use] / np.maximum(np.linalg.norm(V, axis=1), 1e-12))[:, None]
+    X[use] = V
+    out[:, keep] = X
+    return out, int(use.sum())
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--incumbent-dir', type=Path, default=DATA / 'submissions/20260929_cap_grade/effects')
@@ -44,30 +189,65 @@ def main():
     p.add_argument('--ratio', type=float, default=0.72,
                    help='target across-perturbation spread / estimated claim')
     p.add_argument('--center', type=int, default=1)
-    p.add_argument('--contexts', default='ABC', help='context letters, e.g. DEF for the final phase')
+    p.add_argument('--contexts', default='', help='context letters (default: the bundle manifest), e.g. DEF')
     p.add_argument('--source-boost', default='',
                    help='name:multiplier pairs applied to the fusion weights, e.g. orion_hek293t:2 for a matched line')
+    p.add_argument('--source-weight', default='',
+                   help='name:weight pairs that SET a source weight, adding atlas sources outside the default set, '
+                        'e.g. whitehead_h1:1 (applied before --source-boost)')
     p.add_argument('--cis-boost', type=float, default=1.0,
                    help='multiply predicted decreases at genes within --cis-window of the target TSS')
     p.add_argument('--cis-window', type=float, default=10_000)
     p.add_argument('--amp-beta', type=float, default=1.0, help='amplitude = fused_norm^beta * agreement^gamma')
     p.add_argument('--amp-gamma', type=float, default=0.0)
+    p.add_argument('--ess-kappa', type=float, default=0.0,
+                   help='multiply amplitude by 1 + kappa * essentiality (DepMap -gene effect, clipped at 0)')
+    p.add_argument('--depmap-ids', default='A:ACH-000995,B:ACH-001086,C:ACH-000518',
+                   help='context:DepMap ModelID; contexts without CRISPR data fall back to the pan-line mean')
     p.add_argument('--match-incumbent-alpha', type=float, default=0.0,
                    help='if > 0, set each context spread equal to the incumbent pooled moment at this alpha')
+    p.add_argument('--reexpress', choices=['none', 'sens'], default='none',
+                   help="'sens': shrink each source's effects to the context's expression level before fusion")
+    p.add_argument('--se-shrink', type=float, default=0.0,
+                   help='if > 0, shrink every source entry by its own sampling noise, d^3 / (d^2 + c sigma^2), after re-expression')
+    p.add_argument('--ctrl-pca-k', type=int, default=0,
+                   help="if > 0, smooth the strongest targets' directions toward the top-k PCs of the context's own "
+                        "control cells (scored space), keeping --ctrl-pca-retain of the orthogonal part")
+    p.add_argument('--ctrl-pca-retain', type=float, default=0.3)
+    p.add_argument('--ctrl-pca-fraction', type=float, default=0.1, help='share of targets (largest norm) smoothed')
+    p.add_argument('--weak-share', type=float, default=0.0,
+                   help='if > 0, sharpen the weakest share of targets for retrieval (`weak_pds_transform`), after the cis boost')
+    p.add_argument('--weak-cons-factor', type=float, default=0.5)
+    p.add_argument('--weak-topk', type=int, default=300)
+    p.add_argument('--weak-nbr-rel', type=float, default=1.0)
+    p.add_argument('--weak-source-blend', type=float, default=0.0,
+                   help="if > 0, blend --weak-source's own direction into the weakest --weak-source-share of rows at this "
+                        "weight (`weak_source_blend`), after control-PCA smoothing and before the cis boost")
+    p.add_argument('--weak-source', default='replogle_k562_gwps')
+    p.add_argument('--weak-source-share', type=float, default=0.8)
+    p.add_argument('--expr-gamma', type=float, default=0.0,
+                   help="if > 0, weight each source per gene by its own pooled-space slope^gamma in the fusion (`fuse`)")
     a = p.parse_args()
     a.out_dir.mkdir(parents=True, exist_ok=True)
     meta = {'lam': a.lam, 'ratio': a.ratio, 'weights': WEIGHTS, 'center': a.center, 'contexts': {}}
+    if a.reexpress != 'none':
+        meta['reexpress'] = a.reexpress
     weights = dict(WEIGHTS)
+    for item in filter(None, a.source_weight.split(',')):
+        name, _, w = item.partition(':')
+        if not (ATLAS / name / 'targets.csv').exists():
+            raise ValueError(f'unknown atlas source {name}')
+        weights[name] = float(w)
     for item in filter(None, a.source_boost.split(',')):
         name, _, mult = item.partition(':')
         if name not in weights:
             raise ValueError(f'unknown source {name}')
         weights[name] *= float(mult)
     meta['weights'] = weights
-    for ctx in a.contexts:
+    for ctx in (a.contexts or ''.join(challenge.contexts())):
         with np.load(a.incumbent_dir / f'{ctx}.npz') as f:
             targets, genes, lfc = f['targets'].astype(str), f['genes'].astype(str), f['lfc'].astype(np.float64)
-        counts = sp.csr_matrix(ad.read_h5ad(DATA / f'challenge2026/context_{ctx}.h5ad').X, dtype=np.float64)
+        counts = sp.csr_matrix(ad.read_h5ad(challenge.CHALLENGE / f'context_{ctx}.h5ad').X, dtype=np.float64)
         share = np.asarray(counts.sum(axis=0)).ravel()
         share /= share.sum()
         base = np.log1p(TS * share)
@@ -75,7 +255,17 @@ def main():
         q /= q.sum(axis=1, keepdims=True)
         inc = np.log1p(TS * q) - base[None, :]
         sources = [load_source(n, targets, genes, center=bool(a.center)) for n in weights if weights[n] > 0]
-        fused, den = fuse(sources, weights, len(targets), len(genes))
+        raw_sources = sources
+        if a.reexpress != 'none':
+            from vcc26.pooled_fusion import reexpress
+            sources = [reexpress(s, share, a.reexpress) for s in sources]
+        if a.se_shrink > 0:
+            from vcc26.pooled_fusion import se_shrink
+            sources = [se_shrink(s, a.se_shrink) for s in sources]
+            meta['se_shrink'] = a.se_shrink
+        fused, den = fuse(sources, weights, len(targets), len(genes), expr_gamma=a.expr_gamma)
+        if a.expr_gamma > 0:
+            meta['expr_gamma'] = a.expr_gamma
         fused = np.maximum(base[None, :] + fused, 0.0) - base[None, :]
         nI = np.linalg.norm(inc, axis=1, keepdims=True)
         nF = np.linalg.norm(fused, axis=1, keepdims=True)
@@ -86,15 +276,49 @@ def main():
             from vcc26.pooled_fusion import agreement
             A = np.nan_to_num(agreement(sources, len(targets)), nan=0.0)
             amp = amp ** a.amp_beta * np.clip(A, 0.02, None)[:, None] ** a.amp_gamma
+        if a.ess_kappa > 0:
+            import pandas as pd
+            ge = pd.read_csv(DATA / 'raw/depmap/CRISPRGeneEffect.csv', index_col=0)
+            ge.columns = [c.split(' (')[0] for c in ge.columns]
+            ge = ge.loc[:, ~ge.columns.duplicated()]
+            pan = (-ge.mean(axis=0)).clip(lower=0).reindex(targets).fillna(0).to_numpy()
+            ids = dict(x.split(':') for x in a.depmap_ids.split(',') if x)
+            mid = ids.get(ctx)
+            if mid in ge.index:
+                own = (-ge.loc[mid]).clip(lower=0).reindex(targets).fillna(0).to_numpy()
+                ess = 0.5 * (own + pan)
+            else:
+                ess = pan
+            amp = amp * (1 + a.ess_kappa * ess)[:, None]
+            meta.setdefault('essentiality', {})[ctx] = 'own+pan' if mid in ge.index else 'pan'
         direction = u * amp
+        if a.ctrl_pca_k > 0:
+            direction = control_pca_smooth(direction, counts, targets, genes, a.ctrl_pca_k, a.ctrl_pca_retain,
+                                           a.ctrl_pca_fraction)
+            meta['ctrl_pca'] = {'k': a.ctrl_pca_k, 'retain': a.ctrl_pca_retain, 'fraction': a.ctrl_pca_fraction}
+        if a.weak_source_blend > 0:
+            src = next((s for s in sources if s.name == a.weak_source), None)
+            if src is None:
+                raise ValueError(f'--weak-source {a.weak_source} is not among the fused sources')
+            direction, n_blend = weak_source_blend(direction, src, base, targets, genes, a.weak_source_blend,
+                                                   a.weak_source_share)
+            meta['weak_source_blend'] = {'source': a.weak_source, 'weight': a.weak_source_blend,
+                                         'share': a.weak_source_share}
+            meta.setdefault('weak_source_rows', {})[ctx] = n_blend
         if a.cis_boost != 1.0:
             from cis_boost_effects import neighbours
             cis = neighbours(targets, genes, a.cis_window) & (direction < 0)
             direction[cis] *= a.cis_boost
             meta.setdefault('cis_entries', {})[ctx] = int(cis.sum())
+        if a.weak_share > 0:
+            direction, n_weak = weak_pds_transform(direction, raw_sources, targets, genes, share, a.weak_share,
+                                                   a.weak_cons_factor, a.weak_topk, a.weak_nbr_rel)
+            meta['weak_pds'] = {'share': a.weak_share, 'cons_factor': a.weak_cons_factor, 'topk': a.weak_topk,
+                                'nbr_rel': a.weak_nbr_rel, 'profile': H1FLEX_PROFILE}
+            meta.setdefault('weak_rows', {})[ctx] = n_weak
         gi = {g: i for i, g in enumerate(genes)}
         cols = {k: gi[t] for k, t in enumerate(targets) if t in gi}
-        weights = _row_weights(len(targets), len(genes), cols)
+        row_w = _row_weights(len(targets), len(genes), cols)
         claim = claim_estimate(counts, cols, len(targets), len(genes))
 
         def bulk_at(s):
@@ -104,14 +328,14 @@ def main():
             return qq
 
         def budget(s):
-            return _across_pert_budget(np.log1p(TS * bulk_at(s)), cols, weights)
+            return _across_pert_budget(np.log1p(TS * bulk_at(s)), cols, row_w)
 
         qi = share[None, :] * np.exp2(0.25 * lfc)
         target_budget = a.ratio * claim
         if a.match_incumbent_alpha > 0:
             qm = share[None, :] * np.exp2(a.match_incumbent_alpha * lfc)
             qm /= qm.sum(axis=1, keepdims=True)
-            target_budget = _across_pert_budget(np.log1p(TS * qm), cols, weights)
+            target_budget = _across_pert_budget(np.log1p(TS * qm), cols, row_w)
         lo, hi = 0.0, 1.0
         while budget(hi) < target_budget and hi < 64:
             hi *= 2
@@ -126,13 +350,13 @@ def main():
         np.savez_compressed(a.out_dir / f'{ctx}.npz', targets=targets, genes=genes, lfc=bulk_lfc)
         # Reference point: where the incumbent's own pooled moment sits at alpha 0.25.
         qi /= qi.sum(axis=1, keepdims=True)
-        b_inc025 = _across_pert_budget(np.log1p(TS * qi), cols, weights)
+        b_inc025 = _across_pert_budget(np.log1p(TS * qi), cols, row_w)
         meta['contexts'][ctx] = {'claim_estimate': claim, 'scale': s, 'budget': budget(s),
                                  'budget_over_claim': budget(s) / claim,
                                  'incumbent_alpha025_budget_over_claim': b_inc025 / claim,
                                  'covered_targets': int((den.sum(axis=1) > 0).sum())}
         print(ctx, json.dumps({k: round(v, 4) if isinstance(v, float) else v for k, v in meta['contexts'][ctx].items()}), flush=True)
-    (a.out_dir / 'config.json').write_text(json.dumps(meta, indent=1))
+    (a.out_dir / f"config_{''.join(a.contexts or challenge.contexts())}.json").write_text(json.dumps(meta, indent=1))
 
 
 if __name__ == '__main__':

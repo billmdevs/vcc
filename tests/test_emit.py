@@ -10,7 +10,8 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
-from vcc26.emit import Emitter, bulk_tilt, match_mean, mwu_z, round_columns
+from vcc26.emit import (Emitter, bulk_tilt, match_mean, mwu_z, round_columns,
+                        round_columns_random_ties, stochastic_mean_cells)
 
 
 def controls(n_cells=400, n_genes=60, seed=0):
@@ -147,6 +148,38 @@ def test_carriers_set_bulk_profile_while_preserving_per_cell_mean():
     assert np.abs(got_mean - want_mean).sum() < 0.02
     assert dense.sum(axis=1).max() <= 1_000_000
     assert emitter.last_carrier['bulk_l1'] < 0.01
+
+
+def test_random_tie_rounding_is_exact_reproducible_and_seeded():
+    v = np.full((400, 24), 3.37)
+    total = np.round(v.sum(axis=0)).astype(np.int64)
+    a = round_columns_random_ties(v, total, np.random.default_rng(17))
+    b = round_columns_random_ties(v, total, np.random.default_rng(17))
+    c = round_columns_random_ties(v, total, np.random.default_rng(18))
+    assert np.array_equal(a.sum(axis=0).astype(np.int64), total)
+    assert np.array_equal(a, b)
+    assert not np.array_equal(a, c)
+    assert np.array_equal(a, np.floor(a))
+    assert (a.max(axis=0) - a.min(axis=0) <= 1).all()
+
+
+def test_stochastic_mean_renderer_faithful_and_exact_variants():
+    p = np.arange(1, 61, dtype=np.float64)
+    lfc = np.linspace(-0.4, 0.4, 60)
+    a = stochastic_mean_cells(p, lfc, n_cells=400, depth=20_000,
+                              rng=np.random.default_rng(21), exact=False)
+    b = stochastic_mean_cells(p, lfc, n_cells=400, depth=20_000,
+                              rng=np.random.default_rng(21), exact=False)
+    exact = stochastic_mean_cells(p, lfc, n_cells=400, depth=20_000,
+                                  rng=np.random.default_rng(22), exact=True)
+    assert np.array_equal(a.toarray(), b.toarray())
+    assert a.shape == exact.shape == (400, 60)
+    q = p * np.exp2(lfc)
+    q /= q.sum()
+    got = np.asarray(exact.sum(axis=0)).ravel()
+    assert np.array_equal(got, np.round(400 * 20_000 * q).astype(np.int64))
+    assert np.std(np.asarray(a.sum(axis=1)).ravel()) > 0
+    assert max(a.sum(axis=1).max(), exact.sum(axis=1).max()) <= 1_000_000
 
 
 @pytest.mark.parametrize('carriers', [-1, 400])
