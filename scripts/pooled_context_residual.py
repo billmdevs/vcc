@@ -115,7 +115,7 @@ def training_rows(atlases: dict[str, SubsetAtlas], held_family: str, banned: set
     return np.vstack(anchors), np.vstack(residuals), controls, np.concatenate(ids), used
 
 
-def e_anchor(t: Truth, boost: float = 8.0) -> tuple[np.ndarray, np.ndarray]:
+def e_anchor(t: Truth, boost: float = 8.0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     src = t.sources(True)
     fused, _ = fuse(src, BASE_W, len(t.panel), len(t.axis))
     agr = np.nan_to_num(agreement(src, len(t.panel))[t.T.rows], nan=0.0)
@@ -129,7 +129,7 @@ def e_anchor(t: Truth, boost: float = 8.0) -> tuple[np.ndarray, np.ndarray]:
     d = u * amp[:, None]
     m = t.cis & (d < 0)
     d[m] *= boost
-    return d[:, t.keep][live].astype(np.float32), live
+    return d[:, t.keep][live].astype(np.float32), live, d[live].astype(np.float32)
 
 
 def score(pred: np.ndarray, ta: np.ndarray, tb: np.ndarray) -> tuple[float, float]:
@@ -161,19 +161,20 @@ def main(args):
                                            penalty=args.penalty, members=args.members,
                                            seed=args.seed, device=device)
         truth = Truth(truth_name)
-        base, live = e_anchor(truth)
+        base, live, base_full = e_anchor(truth)
         ta, tb = truth.ta[live], truth.tb[live]
         eval_cols = measured[truth.keep]
-        anchor_input, _ = unit_rows(base[:, eval_cols])
+        anchor_input, _ = unit_rows(base_full[:, measured])
         control = atlases[truth_name].context
         residual, snr, ood = model.predict(anchor_input, control, interaction=True, device=device)
         blind, blind_snr, _ = model.predict(anchor_input, control, interaction=False, device=device)
         base_score = score(base, ta, tb)
         for cap in args.caps:
             candidate = base.copy()
-            candidate[:, eval_cols] = capped_update(base[:, eval_cols], residual, cap, snr * ood)
+            residual_keep = truth.keep[measured]
+            candidate[:, eval_cols] = capped_update(base[:, eval_cols], residual[:, residual_keep], cap, snr * ood)
             blind_candidate = base.copy()
-            blind_candidate[:, eval_cols] = capped_update(base[:, eval_cols], blind, cap, blind_snr)
+            blind_candidate[:, eval_cols] = capped_update(base[:, eval_cols], blind[:, residual_keep], cap, blind_snr)
             cand_score, blind_score = score(candidate, ta, tb), score(blind_candidate, ta, tb)
             rec = {"truth": truth_name, "cap": cap, "targets": int(live.sum()),
                    "train_rows": len(x), "train_contexts": used, "genes": len(cols),

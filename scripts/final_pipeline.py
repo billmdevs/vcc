@@ -7,15 +7,15 @@ Steps, each a subprocess so every stage leaves its own artifacts and can be reru
      amplitude, and a matched atlas screen (if the control profile correlates above --match-r) for a 2x
      source boost;
   2. production hybrid effects (`export_effects.py`, the reviewed cap3 config);
-  3. per-cell head: production LFC blended with multi-source log2 count fusion, sources SE-shrunk
-     (`cell_blend_effects.py`), then control-PCA smoothing and L1-optimal rank-neutral sizes (`percell_finish.py`), with
-     directions outside our top decile from PIE's context-wide response (`pie_generic.py`);
-  4. pooled moment: production direction blended with re-expressed, SE-shrunk multi-source pooled-space fusion,
-     control-PCA smoothing, neighbour boost, agreement x essentiality amplitude, weak-target sharpening, spread matched
-     to the production direction at `--spread` (`blend_bulk_abc.py`);
+  3. per-cell head: production LFC blended with expression-aware multi-source log2 count fusion, sources SE-shrunk
+     (`cell_blend_effects.py`), then control-PCA smoothing and L1-optimal rank-neutral sizes (`percell_finish.py`);
+     `--pie 1` restores S7's PIE-directed signs (they cost -0.049 on the board, so off by default);
+  4. pooled moment: production direction blended with re-expressed, SE-shrunk, expression-aware multi-source pooled-space
+     fusion, control-PCA smoothing, Replogle GWPS mixed into the weakest rows, neighbour boost, agreement x essentiality
+     amplitude, weak-target sharpening, spread matched to the production direction at `--spread` (`blend_bulk_abc.py`);
   5. cells (`build_from_effects.py`, 16 carriers, exempt 20) with the per-context bulk alpha calibrated on our own
      cells to B / claim = --claim-target (`ctx_alpha.py`, `measure_claim.py`), and `vcc prep`.
-Nothing is submitted. Every choice is written to <run-dir>/pipeline.json. The recipe is S5/S6's (journal 10-06/07).
+Nothing is submitted. Every choice is written to <run-dir>/pipeline.json. The recipe is S8c's (journal 10-08).
 """
 from pathlib import Path
 import argparse
@@ -61,7 +61,8 @@ def main():
     p.add_argument('--cell-se-shrink', type=float, default=2.0)
     p.add_argument('--cell-cpca', default='100,0.5,0.2', help='per-cell control-PCA k,retain,fraction ("" = off)')
     p.add_argument('--l1opt', type=int, default=1, help='L1-optimal rank-neutral per-cell fold changes (S5)')
-    p.add_argument('--pie', type=int, default=1, help="per-cell directions from PIE's context-wide response (S7)")
+    p.add_argument('--pie', type=int, default=0,
+                   help="per-cell directions from PIE's context-wide response (S7: -0.049 on the board, off by default)")
     p.add_argument('--generic-p', type=float, default=0.65)
     p.add_argument('--lam', type=float, default=0.5)
     p.add_argument('--cis-boost', type=float, default=8.0)
@@ -69,6 +70,10 @@ def main():
     p.add_argument('--se-shrink', type=float, default=1.5)
     p.add_argument('--pooled-cpca', default='100,0.3,0.2', help='pooled control-PCA k,retain,fraction ("" = off)')
     p.add_argument('--weak', default='0.8,0.5,300,1.0', help='weak-target sharpening share,cons,topk,nbr ("" = off)')
+    p.add_argument('--weak-source-blend', type=float, default=0.5,
+                   help='Replogle GWPS direction mixed into the weakest 80%% of pooled rows at this weight (S8, 0 = off)')
+    p.add_argument('--expr-gamma', type=float, default=1.0,
+                   help='expression-aware source fusion in both heads (S8b/S8c, 0 = off)')
     p.add_argument('--alpha0', type=float, default=1.28, help='starting per-context bulk alpha before calibration')
     p.add_argument('--claim-target', type=float, default=0.92, help='B / claim per context after calibration')
     p.add_argument('--calibration-rounds', type=int, default=1)
@@ -112,7 +117,7 @@ def main():
 
     run([py, 'scripts/export_effects.py', '--config', PROD_CONFIG, '--out', run_dir / 'effects'], log)
     cell_cmd = [py, 'scripts/cell_blend_effects.py', '--incumbent-dir', run_dir / 'effects', '--out-dir', run_dir / 'cell_raw',
-                '--mu', a.mu, '--se-shrink', a.cell_se_shrink]
+                '--mu', a.mu, '--se-shrink', a.cell_se_shrink, '--expr-gamma', a.expr_gamma]
     extra = [x for x in a.extra_sources.split(',') if x]
     weights_for = {c: ','.join(extra + record['matches'][c]) for c in contexts}
     groups = {}
@@ -136,7 +141,9 @@ def main():
     bulk_cmd = [py, 'scripts/blend_bulk_abc.py', '--incumbent-dir', run_dir / 'effects', '--out-dir', run_dir / 'bulk',
                 '--lam', a.lam, '--cis-boost', a.cis_boost, '--amp-beta', 0.5, '--amp-gamma', 1.0,
                 '--ess-kappa', a.ess_kappa, '--match-incumbent-alpha', a.spread, '--reexpress', 'sens',
-                '--se-shrink', a.se_shrink]
+                '--se-shrink', a.se_shrink, '--expr-gamma', a.expr_gamma]
+    if a.weak_source_blend > 0:
+        bulk_cmd += ['--weak-source-blend', a.weak_source_blend, '--weak-source', 'replogle_k562_gwps']
     if a.pooled_cpca:
         k, r, f = a.pooled_cpca.split(',')
         bulk_cmd += ['--ctrl-pca-k', k, '--ctrl-pca-retain', r, '--ctrl-pca-fraction', f]

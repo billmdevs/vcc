@@ -67,6 +67,11 @@ contexts' generic is unknown. Non-essential-target generics agree across screens
 GWPS/Orion/T/TeloHAEC 0.25-0.65), and VCC 2025 H1's generic is close to none of them (best Whitehead H1 0.47, Nadig Jurkat 0.33);
 the sources' pooled common mode recovers only part of H1's gain (sign acc 0.633, nmae worse). Open problem, not shipped.
 
+### Final pipeline brought to the S8c recipe
+`final_pipeline.py` defaults: `--pie 0` (it was still 1, S7's failed head), `--weak-source-blend 0.5` (GWPS into the weakest 80%
+of pooled rows) and `--expr-gamma 1.0` (expression-aware fusion in both heads). 121 tests pass. Revisit after S8c's board result.
+The generic-response prediction (previous section) could not be pursued this session; it remains open.
+
 ### Built for 10-09 (none submitted)
 All three keep S5's DE head unless noted and the S6 pooled recipe (lam 0.5, se 1.5, re-expression, cpca 100/0.3/0.2, cis x8,
 weak 0.8/0.5/300/1.0, ess 2), per-context alpha calibrated on our own cells in two rounds to B/claim 0.920.
