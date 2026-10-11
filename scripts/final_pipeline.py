@@ -70,16 +70,23 @@ def main():
     p.add_argument('--se-shrink', type=float, default=1.5)
     p.add_argument('--pooled-cpca', default='100,0.3,0.2', help='pooled control-PCA k,retain,fraction ("" = off)')
     p.add_argument('--weak', default='0.8,0.5,300,1.0', help='weak-target sharpening share,cons,topk,nbr ("" = off)')
-    p.add_argument('--weak-source-blend', type=float, default=0.5,
+    p.add_argument('--weak-source-blend', type=float, default=0.0,
                    help='Replogle GWPS direction mixed into the weakest 80%% of pooled rows at this weight (S8, 0 = off)')
-    p.add_argument('--expr-gamma', type=float, default=1.0,
+    p.add_argument('--expr-gamma', type=float, default=0.0,
                    help='expression-aware source fusion in both heads (S8b/S8c, 0 = off)')
     p.add_argument('--alpha0', type=float, default=1.28, help='starting per-context bulk alpha before calibration')
     p.add_argument('--claim-target', type=float, default=0.92, help='B / claim per context after calibration')
     p.add_argument('--calibration-rounds', type=int, default=1)
     p.add_argument('--carrier-exempt', type=int, default=20)
+    # E1 (board 0.24213, +0.0073 over S6a): carriers made unequal so our jackknife reaches the reference cap
+    # (claim/cap 0.86 -> 1.00, mse +0.0270 scaled), and L1-optimal sizes x1.15 (nmae +0.0140 scaled).
+    p.add_argument('--carrier-spread', type=float, default=0.3)
+    p.add_argument('--kappa', type=float, default=1.15)
+    p.add_argument('--calls', type=int, default=12000,
+                   help='E2 measured 4,000 at +0.0137 fid / +0.0106 reach / -0.0082 jac against 12,000; left at '
+                        '12,000 until a clean base confirms it')
     p.add_argument('--depmap-min-r', type=float, default=0.80, help='DepMap correlation needed to trust a line ID')
-    p.add_argument('--base', choices=['bootstrap', 'nb'], default='nb',
+    p.add_argument('--base', choices=['bootstrap', 'nb'], default='bootstrap',
                    help="non-carrier cells: 'nb' (model-generated, default for the final) or 'bootstrap'")
     p.add_argument('--extra-sources', default='whitehead_h1:1,vcc2025_h1_full:2',
                    help='source weights added for every context (both heads); a matched context overrides them')
@@ -132,7 +139,7 @@ def main():
     else:
         finish += ['--cpca-k', 0]
     if a.l1opt:
-        finish += ['--l1opt']
+        finish += ['--l1opt', '--kappa', a.kappa]
         if a.pie:
             # PIE's context-wide response sets the per-cell directions outside our top decile (S7, journal 10-07)
             run([py, 'scripts/pie_generic.py', run_dir / 'pie', '--lines', record['depmap_lines']], log)
@@ -169,8 +176,9 @@ def main():
         if pred.exists():
             pred.unlink()
         run([py, 'scripts/build_from_effects.py', run_dir / 'cell', pred, '--engine', 'emit',
-             '--workers', 3, '--calls', 12000, '--push', 0.6, '--grade', 0.9, '--carriers', 16,
-             '--carrier-exempt', a.carrier_exempt, '--bulk-effects-dir', run_dir / 'bulk_alpha', '--bulk-alpha', 1.0,
+             '--workers', 3, '--calls', a.calls, '--push', 0.6, '--grade', 0.9, '--carriers', 16,
+             '--carrier-exempt', a.carrier_exempt, '--carrier-spread', a.carrier_spread,
+             '--bulk-effects-dir', run_dir / 'bulk_alpha', '--bulk-alpha', 1.0,
              '--base', a.base], log)
         claim_json = run_dir / f'claim_round{rnd}.json'
         for parts in run_dir.glob('parts-*'):    # this round's per-context parts (~15 GB): the h5ad holds the cells

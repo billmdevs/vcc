@@ -1,3 +1,126 @@
+## 2026-10-11 (Claude, later) — G3 built for 10-13; the C-model is refuted; the pooled channel resists every shared low-rank treatment
+
+### URGENT, FIXED: `final_pipeline.py` would have shipped a materially worse model on 10-22
+Found while trying to reproduce the S6 pooled dir (my reconstructed `blend_bulk_abc` command did NOT reproduce
+`blend/s6_cpca02_weak080` -- scale 31.14 against the original's 26.89 -- so do not hand-reconstruct that recipe; the
+authoritative copy is `final_pipeline.py`). Checking it turned up five stale things in the one command that builds the
+D/E/F entry:
+
+1. **`build_from_effects.py` had no `--carrier-spread` CLI flag at all**, only the `build()` keyword, so the final
+   pipeline could not pass it. E1's carrier spread 0.3 is worth **mse +0.0270 scaled** on the board.
+2. `percell_finish` was called without `--kappa`, i.e. kappa 1.0, not E1's board-validated **1.15 (nmae +0.0140)**.
+3. `--weak-source-blend 0.5` and `--expr-gamma 1.0` were still the defaults -- the S8c recipe, which the board refuted
+   on 10-10 (S6a 0.23481 beat S8c 0.23216).
+4. `--base nb` was the default although `nb` has never been confirmed on the board; every E-series entry used
+   `bootstrap`.
+5. The call budget was hard-coded at 12,000.
+
+Run today, that pipeline would have produced an entry roughly **0.02-0.03 below our board best**. Fixed: added
+`--carrier-spread` to `build_from_effects.py` and wired it (default 0.3), added `--kappa` (1.15) and `--calls` (12,000,
+with E2's 4,000 result recorded in the help) to `final_pipeline.py`, set `--expr-gamma` and `--weak-source-blend` to 0
+and `--base` to `bootstrap`. 123 tests pass; `--skip-build` dry run on the validation bundle is clean
+(`campaign/20261011/final_dryrun`) and now emits `--kappa 1.15`, `--expr-gamma 0.0` and no weak-source blend. Context A
+again picks up `nadig_jurkat:2` as its matched-line boost.
+
+**A SIXTH bug, found only by running the full build.** The `--skip-build` dry run passes because it never reaches the
+emitter. The real build died immediately:
+
+    TypeError: build() got an unexpected keyword argument 'carrier_spread'
+
+`carrier_spread` existed only on `build_context()`. `build()` did not accept it, did not forward it, and did not put it
+in the part-cache identity. So the flag I added in the first pass was wired from `final_pipeline` into a function that
+could not take it. Threaded properly now: `build()` and `write_context_part()` accept and forward it, the range is
+validated as the other carrier options are, and **`carrier_spread` is in the cache identity** -- two spreads make
+different cells from the same effects, exactly as `calls` does, and must never share a cached part. 123 tests pass and
+the full build now runs with `--carrier-spread 0.3` across all three contexts.
+
+**Lesson, worth keeping:** `--skip-build` is not a verification of the final pipeline. It exercises the four effect
+stages and stops before the emitter, the alpha calibration loop and `vcc prep` -- which is where five of the six
+problems lived. Before 10-22 the gate is a FULL build, and it should be rerun whenever any builder signature changes.
+
+**VERIFIED: the full build now runs end to end and lands E1-class.** `campaign/20261011/final_fullbuild`,
+`submission.vcc` 3,218,944,000 bytes. Build identity records `carrier_spread: 0.3`, carriers 16, carrier_exempt 20,
+calls 12,000, base bootstrap -- byte-for-byte the E1 emitter settings. Two calibration rounds:
+
+| | round 0 (alpha 1.28) | round 1 | E1 |
+|---|---|---|---|
+| A | B/claim 0.8172 | **0.9188** at alpha 1.3581 | 0.9212 at 1.3633 |
+| B | 0.7682 | **0.9184** at 1.4008 | 0.9210 at 1.4043 |
+| C | 0.7209 | **0.9182** at 1.4460 | 0.9209 at 1.4537 |
+
+claim/cap 1.000 in all three contexts and both rounds -- which is the carrier spread doing its job; without it S6a sat
+at 0.86. Alphas land within 0.5% of E1's and B/claim within 0.003. The residual difference is the deliberate one: the
+final pipeline's pooled stage uses `--match-incumbent-alpha 0.31` plus the extra sources
+(`whitehead_h1:1,vcc2025_h1_full:2`, and `nadig_jurkat:2` for context A from the matched-line boost), where E1 used the
+frozen `blend/s6_cpca02_weak080` dir. The 16 GB prediction and its parts were deleted after verification; the `.vcc`
+and every JSON are kept as the evidence.
+
+**Still to do before 10-22:** revisit `--mu` and `--calls` once G2/E7 (10-12) and G3 (10-13) have scored, and rerun
+this full build once more after those defaults change.
+
+### G3 built and packaged
+`submissions/20261011_claude_G3/submission.vcc` sha256 `de58dddc1cd0e672f499e17088867c2f5bd0bb2bfcfcc87ae878565934807588`,
+1,991,019,427 entries, `vcc prep --dry-run` clean. Chain: `scripts/operator_cell_effects.py --mu 0.75
+--operator-share 0.5` -> `percell_finish.py --cpca-k 100 --cpca-retain 0.5 --cpca-fraction 0.2 --l1opt --kappa 1.15` ->
+`build_streaming.py` with E1's pooled dir (`blend/s6_cpca02_weak080`) and E1's alphas 1.3633 / 1.4043 / 1.4537,
+carrier spread 0.3, 12,000 calls. B/claim 0.9198 / 0.9202 (claim/cap 1.00, 0.9993). All 300 targets in all three contexts
+carry an operator prediction; median cos with the production fusion 0.617 / 0.616 / 0.627.
+**G3 is ONE change on top of G2** (the 10-12 slot-1 artifact, mu 0.75): the per-cell fusion direction is blended 50/50
+with an operator-transferred version of the same eight sources. So G3 - G2 is the operator, cleanly.
+**Forecast +0.003 (-0.005 .. +0.010).**
+
+### Pre-flight: the operator's DE gain is small on top of the PRODUCTION head
+`scripts/h1_operator_de_check.py`, H1 fixture, official 400-cell reference, 69 targets:
+
+| arm | sign | fid scaled | reach | reach scaled |
+|---|---|---|---|---|
+| base (production call_lfc) | 0.5388 | 0.0885 | 0.0865 | 0.0087 |
+| plain_0.5 | **0.6047** | **0.3107** | 0.1052 | 0.0298 |
+| plain_0.75 | 0.6031 | 0.3053 | 0.1105 | 0.0358 |
+| oper_0.75 (operator ALONE) | 0.5697 | 0.1927 | 0.0940 | 0.0172 |
+| **both_0.75 (plain + operator)** | 0.6003 | 0.2957 | **0.1222** | **0.0490** |
+
+Two things. (1) The operator ALONE is worse than the plain fusion at every mix -- the form that pays is plain + operator,
+which is what `xcontext_operator_de.py` validated; my first pre-flight tested the wrong arm and read negative. (2) On top
+of production the operator is worth only +0.004 scaled over plain (reach +0.013, fid -0.010). H1 was the weakest of the
+six destinations in the 6/6 reach result, so this is the pessimistic end.
+
+**The bigger news in that table is not the operator.** Blending the production per-cell head with a flat multi-source
+pooled fusion takes sign accuracy 0.5388 -> 0.6047 and fid from +0.089 to +0.311 scaled -- **+0.25 scaled across fid and
+reach, about +0.04 overall before discounting**. That is the single largest DE finding of the campaign and it is exactly
+the axis G2 tests on 10-12. If G2 lands, push that axis further before anything else.
+
+### REFUTED: the coefficient model in the control-PC basis (the "C-model")
+`scripts/xcontext_coefficient_model.py`. Predict the destination's response as coefficients in ITS OWN control-PC basis
+(K=64), from per-axis source evidence, with one shared model applied per axis so it is permutation-equivariant and needs
+no cross-context PC alignment. Ridge over 26 features, trained leave-one-context-out on every other host context's own
+basis. Mean over 13 held-out contexts:
+
+| arm | mse_raw | pds_raw | mse_sc | pds_sc | sum |
+|---|---|---|---|---|---|
+| flat fusion | **0.9552** | **0.8854** | 0.0345 | 0.8547 | **0.8892** |
+| the fusion merely projected into the basis | 0.9744 | 0.7360 | 0.0144 | 0.5219 | 0.5363 |
+| c_model | 0.9803 | 0.6824 | 0.0082 | 0.4025 | 0.4107 |
+| flat + c_model | 0.9571 | 0.8250 | 0.0326 | 0.7201 | 0.7527 |
+
+Worse than the plain fusion on BOTH members in essentially every context. The diagnostic is the `projected` row:
+**merely projecting the existing fusion into the 64-PC basis costs pds 0.885 -> 0.736 before any model is fitted.**
+
+### The structural conclusion, now confirmed three independent ways
+A shared low-dimensional representation of the response raises mse and destroys pds:
+1. a shared linear transfer operator (15/15 contexts lose pds);
+2. projecting the prediction onto the context's control PCs (12/12 worse);
+3. predicting coefficients in that basis (13/13 worse on both).
+
+**Correction to the 10-11 claim that "the output space is not the bottleneck".** The control-PC span holds 0.60 of the
+truth's ENERGY, but the part it does not hold is what carries DISCRIMINATION, and pds scores discrimination. Energy
+share is the wrong figure of merit for a basis here. Any future low-rank idea for the pooled channel must be checked
+against pds first, at K well above 1024 or not at all.
+
+What this leaves for mse/pds: per-GENE treatments (a diagonal map preserves between-target structure where a dense
+low-rank map collapses it), and more source coverage of the panel targets -- the structural problem that median n_real
+for panel targets is 1-4 in our source lines.
+
 ## 2026-10-11 (Claude) — Track B: the identity assumption is wrong (40/40), but the fix only pays in the DE channel
 
 Corpus `~/vcc-data/corpus_xctx`, gate `scripts/xcontext_gate.py`, steps in

@@ -96,7 +96,8 @@ def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6,
 
 def write_context_part(context, effects_dir, targets, genes, engine, seed, part_path, part_identity,
                        calls=0, push=0.6, grade=0.0, bulk_effects_dir=None, bulk_alpha=1.0,
-                       carriers=0, carrier_depth=1_000_000, base='bootstrap', carrier_exempt=0):
+                       carriers=0, carrier_depth=1_000_000, base='bootstrap', carrier_exempt=0,
+                       carrier_spread=0.0):
     lfc = load_effects(Path(effects_dir) / f'{context}.npz', targets, genes)
     call_lfc = None
     with np.load(Path(effects_dir) / f'{context}.npz') as f:
@@ -110,7 +111,8 @@ def write_context_part(context, effects_dir, targets, genes, engine, seed, part_
     build_context(context, lfc, targets, genes, engine, seed,
                   calls=calls, push=push, grade=grade, bulk_lfc=bulk_lfc,
                   carriers=carriers, carrier_depth=carrier_depth, base=base,
-                  carrier_exempt=carrier_exempt, call_lfc=call_lfc).write_h5ad(part_path)
+                  carrier_exempt=carrier_exempt, carrier_spread=carrier_spread,
+                  call_lfc=call_lfc).write_h5ad(part_path)
     gc.collect()
     complete(Path(part_path).with_suffix('.complete.json'), part_identity, [part_path])
 
@@ -122,7 +124,8 @@ def resolve_contexts(contexts=None):
 
 def build(effects_dir, out, *, engine='gpu', seed=0, contexts=None, workers=1,
           calls=0, push=0.6, grade=0.0, bulk_effects_dir=None, bulk_alpha=1.0,
-          carriers=0, carrier_depth=1_000_000, base='bootstrap', carrier_exempt=0):
+          carriers=0, carrier_depth=1_000_000, base='bootstrap', carrier_exempt=0,
+          carrier_spread=0.0):
     effects_dir, out = Path(effects_dir), Path(out)
     contexts = resolve_contexts(contexts)
     bulk_effects_dir = Path(bulk_effects_dir) if bulk_effects_dir else None
@@ -130,6 +133,8 @@ def build(effects_dir, out, *, engine='gpu', seed=0, contexts=None, workers=1,
         raise ValueError('Dual-moment emission requires --engine emit')
     if carriers < 0 or carriers >= N_CELLS:
         raise ValueError(f'carriers must be between 0 and {N_CELLS - 1}')
+    if not 0 <= carrier_spread <= 1:
+        raise ValueError('carrier_spread must be in [0, 1]')
     if carriers and not 0 < carrier_depth <= 1_000_000:
         raise ValueError('carrier_depth must be in [1, 1000000]')
     if not np.isfinite(bulk_alpha) or bulk_alpha < 0:
@@ -153,6 +158,8 @@ def build(effects_dir, out, *, engine='gpu', seed=0, contexts=None, workers=1,
         identity['base'] = base
     if carrier_exempt:
         identity['carrier_exempt'] = int(carrier_exempt)
+    if carrier_spread:
+        identity['carrier_spread'] = float(carrier_spread)
     marker = out.with_suffix('.complete.json')
     if cache_valid(marker, identity):
         print(f'PRESENT {out}', flush=True)
@@ -168,7 +175,7 @@ def build(effects_dir, out, *, engine='gpu', seed=0, contexts=None, workers=1,
         if not cache_valid(part_path.with_suffix('.complete.json'), part_identity):
             pending.append((context, effects_dir, targets, genes, engine, seed, part_path, part_identity,
                             calls, push, grade, bulk_effects_dir, bulk_alpha, carriers, carrier_depth, base,
-                            carrier_exempt))
+                            carrier_exempt, carrier_spread))
         parts.append(str(part_path))
     if workers > 1:
         with ProcessPoolExecutor(max_workers=min(workers,3), mp_context=multiprocessing.get_context('spawn')) as pool:
@@ -227,8 +234,11 @@ if __name__ == '__main__':
     p.add_argument('--carrier-exempt', type=int, default=0,
                    help='emit only: size carriers for the (k+1)-th most extreme per-cell/pooled ratio, so the k '
                         'most extreme genes of each target take a pooled deficit (0 = exact)')
+    p.add_argument('--carrier-spread', type=float, default=0.0,
+                   help='emit only: make the carriers unequal (group sums and every carrier depth unchanged) so our '
+                        'jackknife reaches the reference cap. Board E1: claim/cap 0.86 -> 1.00, mse +0.0270 scaled')
     a = p.parse_args()
     build(a.effects_dir, a.out, engine=a.engine, seed=a.seed, workers=a.workers, contexts=challenge.contexts(),
           calls=a.calls, push=a.push, grade=a.grade, bulk_effects_dir=a.bulk_effects_dir,
           bulk_alpha=a.bulk_alpha, carriers=a.carriers, carrier_depth=a.carrier_depth, base=a.base,
-          carrier_exempt=a.carrier_exempt)
+          carrier_exempt=a.carrier_exempt, carrier_spread=a.carrier_spread)
