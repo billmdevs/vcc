@@ -225,6 +225,12 @@ def main():
                         "weight (`weak_source_blend`), after control-PCA smoothing and before the cis boost")
     p.add_argument('--weak-source', default='replogle_k562_gwps')
     p.add_argument('--weak-source-share', type=float, default=0.8)
+    p.add_argument('--direction-weights', default='',
+                   help="name:weight pairs; if set, each covered target's pooled DIRECTION comes from this sub-fusion alone "
+                        "(amplitudes still from the full fusion; uncovered targets keep the blended direction)")
+    p.add_argument('--kd-scale', type=float, default=0.0,
+                   help="if > 0, weight each source per TARGET by its own on-target knockdown (`knockdown_factor`): full "
+                        "weight at <= -(0.5 + scale) log2, 0.05 at >= -0.5")
     p.add_argument('--expr-gamma', type=float, default=0.0,
                    help="if > 0, weight each source per gene by its own pooled-space slope^gamma in the fusion (`fuse`)")
     a = p.parse_args()
@@ -263,14 +269,26 @@ def main():
             from vcc26.pooled_fusion import se_shrink
             sources = [se_shrink(s, a.se_shrink) for s in sources]
             meta['se_shrink'] = a.se_shrink
-        fused, den = fuse(sources, weights, len(targets), len(genes), expr_gamma=a.expr_gamma)
+        fused, den = fuse(sources, weights, len(targets), len(genes), expr_gamma=a.expr_gamma, kd_scale=a.kd_scale)
         if a.expr_gamma > 0:
             meta['expr_gamma'] = a.expr_gamma
+        if a.kd_scale > 0:
+            meta['kd_scale'] = a.kd_scale
         fused = np.maximum(base[None, :] + fused, 0.0) - base[None, :]
         nI = np.linalg.norm(inc, axis=1, keepdims=True)
         nF = np.linalg.norm(fused, axis=1, keepdims=True)
         u = (1 - a.lam) * inc / np.maximum(nI, 1e-12) + a.lam * fused / np.maximum(nF, 1e-12)
         u = u / np.maximum(np.linalg.norm(u, axis=1, keepdims=True), 1e-12)
+        if a.direction_weights:
+            dw = {k: float(v) for k, v in (x.split(':') for x in a.direction_weights.split(','))}
+            dsrc = [s for s in sources if dw.get(s.name, 0) > 0]
+            Fd, _ = fuse(dsrc, dw, len(targets), len(genes), expr_gamma=a.expr_gamma, kd_scale=a.kd_scale)
+            Fd = np.maximum(base[None, :] + Fd, 0.0) - base[None, :]
+            nd = np.linalg.norm(Fd, axis=1, keepdims=True)
+            covered = nd[:, 0] > 0
+            u[covered] = Fd[covered] / nd[covered]
+            meta['direction_weights'] = dw
+            meta.setdefault('direction_covered', {})[ctx] = int(covered.sum())
         amp = np.where(nF > 0, nF, nI)          # fused norm; incumbent norm where no source covers
         if a.amp_beta != 1.0 or a.amp_gamma != 0.0:
             from vcc26.pooled_fusion import agreement

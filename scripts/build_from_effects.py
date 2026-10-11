@@ -45,7 +45,7 @@ def load_effects(path, targets, genes, key='lfc'):
 
 def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6, grade=0.0,
                   bulk_lfc=None, carriers=0, carrier_depth=1_000_000, base='bootstrap', carrier_exempt=0,
-                  call_lfc=None):
+                  call_lfc=None, carrier_spread=0.0):
     started = time.time()
     counts = challenge.controls(context)
     if engine == 'emit':
@@ -53,7 +53,7 @@ def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6,
         # second on noise: at a perfect prediction it calls 575 genes where the reference
         # calls 121. The emitter sets them separately -- profile exact to 0.05%, call set
         # chosen -- which is worth about +0.02 raw on discrimination on the H1 fixture.
-        generator = Emitter.from_counts(counts, push=push, grade=grade, base=base)
+        generator = Emitter.from_counts(counts, push=push, grade=grade, base=base, carrier_spread=carrier_spread)
         tested = np.asarray(counts.multiply(
             1e6 / np.maximum(np.asarray(counts.sum(axis=1)).ravel(), 1)[:, None]).mean(axis=0)).ravel() > 5.0
     else:

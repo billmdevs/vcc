@@ -30,3 +30,18 @@ def test_gamma_zero_is_the_original_fusion():
     b = _source('b', rng.standard_normal((3, 5)), np.full(5, 5e-5))
     w = {'a': 2.0, 'b': 1.0}
     np.testing.assert_array_equal(fuse([a, b], w, 3, 5)[0], fuse([a, b], w, 3, 5, expr_gamma=0.0)[0])
+
+
+def test_knockdown_weighting_downweights_a_failed_knockdown():
+    g = 3
+    ctrl = np.full(g, 1e-3)
+    a = _source('a', np.array([[1.0, 1.0, 1.0], [1.0, 1.0, 1.0]]), ctrl)
+    b = _source('b', np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]), ctrl)
+    a.ontarget = np.array([-3.0, -3.0])              # strong knockdown on both targets
+    b.ontarget = np.array([-0.2, -3.0])              # failed on target 0, strong on target 1
+    w = {'a': 1.0, 'b': 1.0}
+    plain, _ = fuse([a, b], w, 2, g)
+    kd, _ = fuse([a, b], w, 2, g, kd_scale=1.5)
+    np.testing.assert_allclose(plain, 0.5)
+    assert kd[0, 0] > 0.9                            # target 0: b's failed knockdown barely counts
+    np.testing.assert_allclose(kd[1], 0.5)           # target 1: both strong, unchanged

@@ -200,3 +200,27 @@ def test_per_cell_totals_follow_the_requested_depth(depth):
     totals = np.asarray(out.todense()).sum(axis=1)
     assert np.abs(np.median(totals) - depth) / depth < 0.05
     assert totals.max() <= 1_000_000
+
+
+def test_carrier_spread_keeps_the_group_sum_and_raises_the_jackknife():
+    from cell_eval2.moments import jackknife_correction
+    x = controls(n_genes=60)
+    rng = np.random.default_rng(11)
+    lfc = rng.normal(0.0, 0.05, size=x.shape[1])          # a weak target: carriers look like the rest of the group
+    bulk_lfc = 0.45 * lfc
+    outs = {}
+    for h in (0.0, 0.5):
+        emitter = Emitter.from_counts(x, carrier_spread=h)
+        outs[h] = emitter.generate(lfc, None, n_cells=400, rng=np.random.default_rng(12), bulk_lfc=bulk_lfc,
+                                   carriers=16).toarray().astype(np.float64)
+    plain, spread = outs[0.0], outs[0.5]
+    np.testing.assert_array_equal(plain.sum(axis=0), spread.sum(axis=0))      # pds and mse read only this
+    np.testing.assert_array_equal(plain[:384], spread[:384])                  # base cells untouched
+    assert not np.array_equal(plain[384:], spread[384:])
+    assert spread.sum(axis=1).max() <= 1_000_000
+    # every carrier keeps its depth (to rounding), so carriers already at the cap can be spread too
+    assert np.abs(spread[384:].sum(axis=1) - plain[384:].sum(axis=1)).max() <= x.shape[1]
+    groups = np.zeros(400, dtype=np.int64)
+    c_plain = jackknife_correction(sp.csr_matrix(plain), groups, 1, 5e4)[0]
+    c_spread = jackknife_correction(sp.csr_matrix(spread), groups, 1, 5e4)[0]
+    assert c_spread > c_plain

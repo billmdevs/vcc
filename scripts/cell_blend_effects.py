@@ -43,6 +43,9 @@ def main():
                         'control-PCA smoothing +0.0056, journal 10-06)')
     p.add_argument('--source-weight', default='',
                    help='name:weight pairs that SET a source weight, adding atlas sources outside the default set')
+    p.add_argument('--kd-scale', type=float, default=0.0,
+                   help="if > 0, weight each source per TARGET by its own on-target knockdown (`knockdown_factor`): full "
+                        "weight at <= -(0.5 + scale) log2, 0.05 at >= -0.5")
     p.add_argument('--expr-gamma', type=float, default=0.0,
                    help="if > 0, weight each source per gene by its own pooled-space slope^gamma in the fusion (H1 fixture, "
                         "journal 10-08: nmae 0.9147 -> 0.9109, reach 0.2273 -> 0.2301 at gamma 1)")
@@ -58,6 +61,8 @@ def main():
     meta = {'mu': a.mu, 'eps_cpm': a.eps_cpm, 'weights': weights, 'se_shrink': a.se_shrink, 'contexts': {}}
     if a.expr_gamma > 0:
         meta['expr_gamma'] = a.expr_gamma
+    if a.kd_scale > 0:
+        meta['kd_scale'] = a.kd_scale
     fused_cache = {}
     from vcc26 import challenge
     for ctx in (a.contexts or ''.join(challenge.contexts())):
@@ -69,7 +74,7 @@ def main():
             if a.se_shrink > 0:
                 from vcc26.pooled_fusion import se_shrink
                 sources = [se_shrink(src, a.se_shrink) for src in sources]
-            fused_cache[key] = fuse(sources, weights, len(targets), len(genes), expr_gamma=a.expr_gamma)[0]
+            fused_cache[key] = fuse(sources, weights, len(targets), len(genes), expr_gamma=a.expr_gamma, kd_scale=a.kd_scale)[0]
         out = blend(lfc, fused_cache[key], a.mu)
         np.savez_compressed(a.out_dir / f'{ctx}.npz', targets=targets, genes=genes, lfc=out)
         cos = [(out[i] @ lfc[i]) / (np.linalg.norm(out[i]) * np.linalg.norm(lfc[i]))

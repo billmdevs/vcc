@@ -37,6 +37,7 @@ class Source:
     measured: np.ndarray         # (G,) bool
     control: np.ndarray          # (G,) non-targeting share
     common: np.ndarray           # (G,) the source's mean effect over all its targets
+    ontarget: np.ndarray | None = None   # (n_present,) log2 ratio of the target's own gene (NaN where unmeasurable)
 
 
 SPACE = {'kind': 'pooled', 'eps_cpm': 1.0}
@@ -94,31 +95,54 @@ def load_source(name, panel, genes, *, prior=1e5, min_cells=20, center=True, chu
     for m in (d, da, db):
         m[:, ~measured] = 0.0
     gi = {g: i for i, g in enumerate(genes)}
+    # The target's own knockdown in this screen, before its column is zeroed: a perturbation the screen barely knocked down
+    # reports an attenuated or absent response (journal 09-30: cross-study reliability is monotone in it, 2.7x).
+    ontarget = np.full(len(rows), np.nan)
+    for j, r in enumerate(rows):
+        g = gi.get(panel[r])
+        if g is not None and control[g] * 1e6 >= 2.0:
+            q = (a[j, g] + b[j, g]) / max(ua[j] + ub[j], 1.0)
+            ontarget[j] = np.log2((q + 1e-7) / (control[g] + 1e-7))
     for j, r in enumerate(rows):
         g = gi.get(panel[r])
         if g is not None:
             d[j, g] = da[j, g] = db[j, g] = 0.0
     return Source(name, np.asarray(panel)[rows], rows, d.astype(np.float32), da.astype(np.float32),
-                  db.astype(np.float32), measured, control, common)
+                  db.astype(np.float32), measured, control, common, ontarget)
 
 
-def fuse(sources, weights, n_panel, n_genes, expr_gamma=0.0):
+def knockdown_factor(source, kd_scale, floor=0.05):
+    """Per-row weight from the source's own on-target knockdown: 1 at <= -(0.5 + kd_scale) log2, `floor` at >= -0.5 log2,
+    linear between; rows whose knockdown is unmeasurable (target barely expressed in the screen) keep weight 1."""
+    if source.ontarget is None or kd_scale <= 0:
+        return np.ones(len(source.rows))
+    ot = np.asarray(source.ontarget, dtype=np.float64)
+    return np.where(np.isfinite(ot), np.clip((-ot - 0.5) / kd_scale, floor, 1.0), 1.0)
+
+
+def fuse(sources, weights, n_panel, n_genes, expr_gamma=0.0, kd_scale=0.0):
     """Per-gene weighted mean over the sources that measure a gene and cover a target.
 
     With `expr_gamma` > 0 each source's weight at a gene is also scaled by s(p)^gamma, s(p) = TS p / (1 + TS p) the local
     slope of the pooled space at the source's own control share: a source that barely expresses a gene can only report
     ~0 there, and that 0 otherwise dilutes the sources that do see the gene. Held out (journal 10-08): on the H1 simulator
-    pds +0.008 and C +6%; with the weak-row source blend it beats the blend alone on H1, HCT116 and HEK293T truths."""
+    pds +0.008 and C +6%; with the weak-row source blend it beats the blend alone on H1, HCT116 and HEK293T truths.
+    With `kd_scale` > 0 each source's weight for a TARGET is scaled by its own on-target knockdown (`knockdown_factor`):
+    Orion HEK293T knocks half the panel down by less than 2-fold, K562 GWPS and the CD4 T screens almost none (journal 10-09)."""
     num = np.zeros((n_panel, n_genes), dtype=np.float64)
     den = np.zeros((n_panel, n_genes), dtype=np.float64)
     for s in sources:
         w = float(weights.get(s.name, 0.0))
         if w <= 0:
             continue
+        rw = w * knockdown_factor(s, kd_scale)                     # (n_present,)
+        gw = s.measured.astype(np.float64)
         if expr_gamma > 0:
-            wg = w * (TS * s.control / (1.0 + TS * s.control)) ** expr_gamma * s.measured
-            num[s.rows] += wg[None, :] * s.d
-            den[s.rows] += wg[None, :]
+            gw = gw * (TS * s.control / (1.0 + TS * s.control)) ** expr_gamma
+        if expr_gamma > 0 or kd_scale > 0:
+            wg = rw[:, None] * gw[None, :]
+            num[s.rows] += wg * s.d
+            den[s.rows] += wg
             continue
         num[s.rows] += w * s.d
         den[np.ix_(s.rows, np.flatnonzero(s.measured))] += w

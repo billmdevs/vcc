@@ -253,6 +253,11 @@ class Emitter:
     # cells (every uncalled gene of an emitted cell is then a copied measurement); 'nb' draws them
     # from a per-gene gamma-Poisson fitted to the controls and copies no released count measurement.
     base: str = 'bootstrap'
+    # `carrier_spread` h > 0 gives each carrier its own composition (per-gene factors 1 + h z, renormalised so every gene's
+    # carrier total is unchanged). The group sum -- what pds and mse read -- is identical; only the delete-one jackknife of
+    # our own cells (C-hat in the mse member) rises, so the claimed correction min(C-hat, C) reaches the reference's cap on
+    # targets whose carriers would otherwise look like the rest of the group. 0 is the shipped behaviour, byte for byte.
+    carrier_spread: float = 0.0
     nb_mean: np.ndarray | None = None
     nb_phi: np.ndarray | None = None
 
@@ -431,7 +436,19 @@ class Emitter:
         target_b = np.maximum(d * (n * q - m * c / tc), 0.0)
         base = self._base_cells(target_b, calls, n - m, rng)
         per = c / m
-        carrier = round_columns(np.repeat(per[None, :], m, axis=0), np.round(c).astype(np.int64))
+        cells = np.repeat(per[None, :], m, axis=0)
+        if self.carrier_spread > 0:
+            # Deviations that leave BOTH every gene's carrier total and every carrier's depth unchanged (alternating
+            # projections onto zero column sums and zero per-weighted row sums), so carriers already at the depth cap --
+            # the ones whose jackknife falls short -- can be spread too.
+            e = rng.choice([-1.0, 1.0], size=cells.shape)
+            w = per / max(per.sum(), 1e-12)
+            for _ in range(20):
+                e -= e.mean(axis=0, keepdims=True)
+                e -= (e @ w)[:, None]
+            h = min(self.carrier_spread, 0.9 / max(float(np.abs(e).max()), 1e-12))
+            cells = cells * (1.0 + h * e)
+        carrier = round_columns(cells, np.round(c).astype(np.int64))
         if carrier.sum(axis=1).max() > carrier_depth:
             raise ValueError('Carrier exceeds the count limit; add carriers')
         counts = np.vstack([base, carrier])

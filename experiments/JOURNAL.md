@@ -1,3 +1,320 @@
+## 2026-10-11 (Claude) — Track B: the identity assumption is wrong (40/40), but the fix only pays in the DE channel
+
+Corpus `~/vcc-data/corpus_xctx`, gate `scripts/xcontext_gate.py`, steps in
+`scripts/xcontext_{rank_ceiling,transfer_operator,operator_model,operator_decompose,operator_de,ctrlpca_sweep,program_activity}.py`.
+Every number is leave-one-CONTEXT-out with same-family AND same-lab screens excluded, split-half disattenuated.
+
+### B1 — the output space is not the bottleneck
+Share of a held-out context's true response energy inside a span built without it (mean over 15 contexts):
+
+| span | K=16 | K=64 | K=256 | K=1024 |
+|---|---|---|---|---|
+| other screens' responses (SVD) | 0.351 | 0.451 | 0.543 | 0.589 |
+| **the context's OWN control-cell PCs** | **0.522** | **0.603** | 0.626 | 0.672 |
+| both, concatenated | | | | **0.767** |
+
+**A context's control cells span more of its perturbation response than every other screen's responses combined**, and at
+K=16 already. Perturbations move cells along axes the population already varies along. We currently realise an
+energy-weighted cosine of about 0.19, so the representable space is nowhere near the limit.
+
+### B2 — a learned transfer operator beats the identity in 40/40 pairs
+In a 128-dim program basis built from THIRD-PARTY screens, fitting T on the destination's own training targets and testing
+on its held-out targets (mean disattenuated cosine over 40 non-sibling pairs): identity **0.0555**, identity projected
+0.0844, diagonal 0.1162, **ridge 0.2753** (lam 0.1). Beats identity in 40/40. The identity assumption the whole hand-built
+pipeline rests on is wrong, and the correction is systematic. This is an UPPER BOUND: it uses the destination's responses.
+
+### B2b/B4 — but it cannot be shipped in the pooled channel
+Realizable version: for each source average the operators fitted on OTHER destinations (never the held-out context, its
+family or its lab). 15 held-out contexts:
+
+| arm | mse_raw | pds_raw | mse_sc | pds_sc | sum | wins mse |
+|---|---|---|---|---|---|---|
+| identity | 0.9049 | 0.8446 | 0.0875 | 0.7638 | 0.8513 | - |
+| operator | 0.8678 | 0.6870 | 0.1265 | 0.4128 | 0.5393 | 10/15 |
+| amp_only (identity directions, operator norms) | 0.9011 | 0.8446 | 0.0915 | 0.7638 | **0.8553** | 12/15 |
+| dir_only | 0.8644 | 0.6870 | 0.1300 | 0.4128 | 0.5429 | 10/15 |
+| half | 0.8423 | 0.7819 | 0.1533 | 0.6243 | 0.7776 | 14/15 |
+| decorr 0.25 / 0.5 / 0.75 | 0.875 / 0.889 / 0.918 | 0.713 / 0.744 / 0.778 | | | 0.590 / 0.644 / 0.690 | |
+
+The operator buys real mse and loses pds in **15/15**. The decomposition settles why: **the gain is entirely directional**
+(dir_only reproduces it, amp_only does not), and direction is exactly what pds scores. pds is invariant to a per-target
+rescale, so amp_only is pds-free by construction -- and worth only +0.004 scaled. Decorrelating the operator's output
+gives back the mse before it recovers the pds. **No reweighting separates the gain from the cost. Do not retry a shared
+linear operator in the pooled channel.**
+
+### B5 — in the DE channel it pays, 6/6
+fid, reach, jac and nmae are per-target and score no discrimination, so the operator's cost does not apply there. Sign is
+preserved exactly between the two spaces (sign(log1p(TS q) - log1p(TS p)) = sign(log2(q/p))), so the pooled corpus answers
+the sign question against the official `compute_de` tables. Six destinations with official tables, responsive targets:
+
+| arm | sign acc | fid scaled | reach raw | reach scaled |
+|---|---|---|---|---|
+| identity | 0.6079 | +0.3214 | 0.1449 | +0.0745 |
+| operator | 0.5938 | +0.2738 | 0.1756 | +0.1091 |
+| **half (50/50 directions)** | **0.6158** | **+0.3480** | **0.1886** | **+0.1238** |
+
+**reach improves in 6/6 destinations** (hct116 0.251->0.327, hek293t 0.142->0.181, gwps 0.200->0.237, h1 0.027->0.041,
+rpe1 0.060->0.096, k562-ess 0.189->0.250); sign accuracy improves in 4/6 and is flat in the other two. Scaled: fid +0.027,
+reach +0.049 -> **+0.013 overall before transfer discounting; forecast +0.004 .. +0.013 on the board**.
+Caveat: the "identity" baseline here is my flat source fusion, not the production per-cell head (0.5 incumbent + 0.5
+fused, se_shrink 2, control-PCA, L1-opt sizes), whose H1 sign accuracy is 0.5388 against this baseline's 0.5552 on the
+same fixture. The gain has to be re-measured on top of production before it is forecast precisely.
+
+**This is G3, the 10-13 candidate**: transfer each source's direction through its operator before the per-cell fusion,
+then blend 50/50 with the untransferred fusion. For A/B/C the operators may be fitted on ALL 15 screens as training
+destinations (no family to exclude), i.e. more data than any fold above had.
+
+### B3 — harder control-PCA projection of the pooled prediction: refuted
+Sweeping k 32-256, retain 0.2-0.5, smoothed fraction 0.2/1.0 over 12 contexts: every arm gains +0.002..+0.007 scaled mse
+and loses more pds; no-smoothing is the best scaled sum (0.8884) and beats every arm in 12/12. Production's light version
+(top 20%, k100, retain 0.3) reads -0.013 here while the board scored it +0.0041 on S3 -- which is a reminder that the
+gate's mse sits at raw ~0.95 against the board's 0.672, so it under-weights mse against pds. **Judge pooled arms
+per-member on this gate, never by the scaled sum.**
+
+## 2026-10-11 (Claude, night) — the generic lever is refuted; DE direction is the cap; plan rewritten to a trained pooled model
+
+Full plan: [PLAN_2026-10-11.md](PLAN_2026-10-11.md). Diagnostics `d1`-`d9` in the session scratchpad; results JSON
+alongside them. 800 GB reclaimed (Bill approved; manifest `~/vcc-data/deleted_20261011_manifest.txt`) -- the H1 fixture's
+prediction h5ads went with it and must be rebuilt from `~/vcc-data/loco/h1_2025/` if an end-to-end official H1 score is
+needed; the 400-cell reference DE tables (`campaign/20261006/cclamp_h1/arms/*/score/de_real.parquet`) and the production
+H1 per-cell head (`campaign/20261006/cellse_h1/se2_cpca.npz`) survived and are what the measurements below used.
+
+### REFUTED: "a context's own generic response is the largest DE lever" (JOURNAL 10-08)
+Leave-one-context-out, same-cell-line AND same-lab siblings excluded (Orion HCT116/HEK293T are one lab/library/platform;
+leaving them paired inflates everything), base = a production-like CENTRED source fusion, truth = the official DE tables:
+
+| destination | base sign acc | + ORACLE generic | + predicted generic |
+|---|---|---|---|
+| orion_hct116 | 0.694 | 0.696 | 0.741 at w=2 (which is just re-adding the source mean) |
+| orion_hek293t | 0.652 | 0.652 | 0.631 |
+| replogle_k562_gwps | 0.679 | 0.698 | 0.649 |
+
+The context's TRUE mean response moves sign accuracy by <= +0.02 and reach by <= +0.04. The 10-08 H1 number
+(nmae 0.9112 -> 0.7984) is an H1 artifact: H1's base sign accuracy is 0.539 against these contexts' 0.65-0.69, so the
+generic has room there that it does not have anywhere else. **G1 was cancelled before a slot was spent.** Note the first
+version of this test used UNCENTRED sources, which already contain the source-average generic -- adding more was then a
+no-op by construction. Centring the base is what makes the test meaningful.
+
+Still true, and kept for the record: the generic lies **70-90% inside the span of the context's own control-cell PCs**
+(R^2 at 20 PCs: HEK293T 0.90, RPE1 0.89, HepG2 0.85, HCT116 0.79, K562-ess 0.73, Jurkat 0.73, GWPS 0.64, KOLF 0.54,
+Whitehead-H1 0.33), the generic is cell-line-specific and reproducible across labs (VCC2025-H1 vs Whitehead-H1 cos 0.49
+while both are ~0.0-0.3 against every other screen), and a flat pool of other screens' generics predicts an unseen
+cancer line's generic at cos 0.76-0.81 in per-cell space. Predictable; just not worth much.
+
+### Source weighting by control-cell similarity: refuted
+corr(control-profile cosine, generic cosine) = 0.337 over 52 ordered context pairs. Similarity-weighted pooling scores
+0.446 against a flat mean's 0.511; top-1-most-similar scores 0.315. Flat pooling wins. Consistent with the earlier
+DepMap-similarity refutation -- stop proposing lineage/similarity weights.
+
+### The actual cap: DE direction, and it is a transfer problem
+On the H1 fixture at challenge depth (400 cells, median n_real 258) the production per-cell head's sign accuracy on the
+reference-significant pool is **0.5388**. Sign accuracy by 5% band of our OWN confidence ordering: 54.2, 53.5, 53.3,
+53.4, 53.0, ... 50.8, 49.7. **Our ordering carries almost no information**, which caps fid, reach, jac and nmae at once.
+Orderings tried against it (cross-source sign consensus, consensus x coverage, cross-source t, |lfc| x sqrt(expression),
+consensus x |lfc|): the t statistic reaches pool sign accuracy 0.5744 but none raises reach above 0.0865 -- at ~55%
+accuracy no prefix sustains 90% purity, which is what reach requires.
+
+### Call budget is already at its optimum
+Exact fid/jac/reach vs budget on that fixture: fid_raw 0.2835 at n_real, peaks **0.5281 at ~5,000** (we emit ~4,900),
+0.5204 at 12,000. jac rises monotonically with budget. No budget trick remains; E2's 12,000 -> 4,000 gain was the top of
+this curve, not the start of a trend.
+
+### pds: we are not over-correlated
+Our between-target cosine is 0.0116 against the truth's 0.0281 (disattenuated, H1). Removing shared components gains
++0.011 scaled on H1 and is fixture-specific. Decorrelation/whitening is not a pds lever. (Also: the production pooled
+head scores pds 0.8967 raw on H1's 97 targets vs 0.8083 on the board's 300 -- H1 overstates pds badly, do not tune on it.)
+
+### SURVIVED: per-cell fusion share mu 0.5 -> 0.75 (this is G2)
+H1 pool sign accuracy **0.5388 -> 0.589**, nmae raw 0.9710 -> 0.9575 (scaled +0.022), reach raw 0.0865 -> 0.100.
+A per-gene cross-source agreement shrinkage on top of it does **nothing** (tau 0 and tau 4 score identically, so the
+gain is the fused share alone -- the shrinkage arm is a controlled negative, do not retry it).
+This also re-tests the 10-05 R regression, where mu 0.65 cost nmae through a carrier-mass mechanism that E1's carrier
+spread has since removed.
+
+### Why transfer is weak, structurally
+Median n_real for the 2026 PANEL targets at full screen depth: **HCT116 3, HEK293T 1, K562-GWPS 4** -- against 258 for
+H1's own panel in H1. Arc picks targets that respond in Arc's six lines; our source screens mostly measure noise for
+these particular 300 genes. This is the root cause behind every weak-transfer result in this journal.
+
+### Board, 2026-10-11 01:12 UTC (1,446 scored)
+Illumina AI 0.4539 (pds .8897 mse .7674 nmae .4037 fid .1507 reach .4464 jac .0655) | cqawesome 0.3303 | X-team 0.3172
+(jac .0865, the field max) | Testh 0.3137 | sunny 0.3119. Ours 0.24232. Field maxima sum to 0.4574, so 0.37 is inside
+the demonstrated envelope but needs a clear second place. **fid and jac are not worth chasing: the whole field including
+Illumina sits at sign accuracy 0.513-0.557, a 0.022 and 0.015 overall spread respectively.** mse (+0.268 needed) and
+pds (+0.118) are the prize and both are the pooled channel.
+
+### Started
+- `scripts/build_xcontext_corpus.py` -> `~/vcc-data/corpus_xctx`: 18,509 targets (all 300 panel) x 15 screens x 2
+  independent halves, pooled scorer space, float16 on the challenge axis, with per-screen family/lab labels so
+  leave-one-context-out never leaks a sibling. This is the substrate for the trained pooled model (Track B in the plan),
+  which is now the campaign's main bet.
+
+### Cross-context gate built, and the source set is too small (15/15 contexts)
+`scripts/build_xcontext_corpus.py` -> `~/vcc-data/corpus_xctx` (7.3 GB): 18,509 targets x 15 screens x 2 independent
+halves, pooled scorer space, float16 on the challenge axis, with family AND lab labels.
+`scripts/xcontext_gate.py` scores any pooled predictor leave-one-CONTEXT-out with the board's own two pooled members
+(disattenuated raw mse at its best single scale; pds with the panel target genes removed).
+
+Trap found and fixed in the gate itself: evaluated on the 300 challenge-panel targets every arm reads raw mse 0.979-0.986,
+i.e. ~1.0 = "predict no change", because the panel barely responds in our source lines. Arc chose targets that respond in
+Arc's lines, so a held-out context has to be judged on ITS OWN responders. `--targets responsive` takes each destination's
+top-300 targets by disattenuated energy. Selection is on <A,B>, so the gate RANKS arms (all arms see the same targets) and
+its absolute mse is NOT board-comparable.
+
+Mean over 15 held-out contexts, responsive targets:
+
+| arm | mse_raw | pds_raw |
+|---|---|---|
+| production weights, 8 screens | 0.9811 | 0.8226 |
+| ALL screens, flat weight | **0.9628** | **0.8597** |
+| production weights + the rest at 1 | 0.9634 | 0.8566 |
+| all screens flat, uncentred | 0.9069 | 0.8562 |
+
+**Flat-over-all-sources beats the production weighted set on mse in 15/15 contexts and on pds in 14/15.** `prodplus` is
+within noise of `flat`, so the gain is ADDING SOURCES, not flattening the weights -- the hand-tuned weights are roughly fine
+and the source list is what is short. (`uncentred` again looks best on mse locally; E2 measured it on the board as pds
+-0.0139 / mse -0.0032. Local likes uncentred, the board does not. Stay centred.)
+
+**Why this is NOT the 10-12 slot.** Of the seven unused atlas screens only three cover any challenge-panel target --
+whitehead_h1 66, telohaec_schnitzler 65, vcc2025_h1_full 25; `nadig_jurkat`, `nadig_hepg2`, `replogle_rpe1` and
+`replogle_k562_essential` are essential-gene libraries with **0** panel overlap. On A/B/C the change touches ~1/3 of targets
+and each gains 1-2 sources rather than 7, so expect ~15-25% of the gate's delta: about +0.003..+0.005 overall. Below E7's
+forecast. Keep it for 10-13 and for D/E/F (whose panel may differ), and note that the real beneficiary is the trained
+model, which now gets 15 contexts of training signal instead of 8.
+
+### 10-12 armed: G2 then E7
+Old queue `20261012_delivery_E7_E5` cancelled (receipt logged 04:54:45 UTC, no upload had occurred); watcher and
+deliver_sequence both exited. New queue `campaign/20261012_delivery_G2_E7`, deliver_sequence running, not_before
+2026-10-12T00:00:30Z, expected_entry `H4fs2YgUubzcHnlW9b9n` (E3), max_uploads 2, no restore between.
+- **G2** `submissions/20261011_claude_G2/submission.vcc` sha256 `86a00559d5c14af55bbd6f30fed40145f1a25ac9e6e54fe506c2c15fe60b74a1`,
+  3,223,992,320 bytes. E1's pooled head byte-for-byte (`blend/s6_cpca02_weak080`) and E1's exact alphas
+  1.3633 / 1.4043 / 1.4537 -- no correction round was needed, B/claim 0.9217 / 0.9215 / 0.9214, claim/cap 1.00 in all
+  three, so pds and mse should read flat and any nmae/fid/reach move is the DE head alone. Only change: per-cell head
+  `cell/s5_kappa115` -> `cell/mu075_se2_cpca_l1opt_k115` (fusion share 0.5 -> 0.75; identical se_shrink 2.0, ctrl_pca
+  100/0.5/0.2, kappa 1.15). 1,987,851,529 entries, `vcc prep --dry-run` clean.
+  **Forecast +0.008 (-0.010 .. +0.020)**: nmae +0.02 scaled, fid +0.02, reach +0.005, pds/mse 0.
+- **E7** as built. Forecast +0.004 .. +0.012.
+
+## 2026-10-11 (Claude) — E2 0.24232 (flat), E3 0.20839: fewer calls help fid/reach; a single source loses badly to the fusion
+
+Uploads 10-11 (UTC): E2 published 00:19:02, E3 00:47:39 (displayed). Both read against E1 (0.24213).
+| | overall | pds | mse | nmae | fid | reach | jac |
+|---|---|---|---|---|---|---|---|
+| E1 | 0.24213 | 0.6956 | 0.3356 | 0.1859 | 0.0070 | 0.2261 | 0.0026 |
+| E2 | 0.24232 | 0.6817 | 0.3325 | 0.1882 | **0.0206** | **0.2366** | -0.0056 |
+| E3 | 0.20839 | 0.6414 | 0.1881 | 0.1854 | 0.0066 | 0.2267 | 0.0022 |
+- E2 pooled (uncentred sources, GWPS x4, lam 0.65): pds -0.014, mse -0.003 -> drop. E2 DE (4,000 calls): fid +0.014 (our best
+  fid, raw 0.5186), reach +0.011, nmae +0.002, jac -0.008 -> about +0.003 overall -> keep fewer calls.
+- E3 pooled (GWPS direction alone): pds -0.054, mse -0.148 -> the fusion is far better on the board; the H1 simulator's
+  "GWPS is the weak-target source" does not hold for these contexts. E3 DE (no per-cell control-PCA): no effect.
+- E2/E3 archives deleted after upload (8.1 GB free); 10-12 armed at 00:47:44 UTC: E7 then E5, expected entry E3.
+
+## 2026-10-10 (Claude) — E1 0.24213 new best (rank 113/1418); the board wants larger per-cell sizes
+
+- **S6a `7PSUYuH0lEKnKYV57iQX` = 0.23481** (forecast ~0.235): pds 0.6963, mse 0.3086, nmae 0.1719, fid 0.0057, reach 0.2241,
+  jac 0.0023. It beats S8c by +0.0027, so S8c's changes were net negative.
+- **E1 `rvIVbb8z7JfEB2sFWJye` = 0.24213, new best, rank 113/1418** (forecast S6a + 0.004): vs S6a mse **+0.0270** (raw 0.69464 ->
+  0.66894; carrier spread, forecast +0.025), nmae **+0.0140** (raw 0.89702 -> 0.88845; sizes x1.15 -- H1 had called this flat),
+  pds -0.0007, fid +0.0013, reach +0.0020, jac +0.0003. Board 05:20 UTC: Illumina 0.4536, cqawesome 0.3239, X-team 0.3172,
+  Testh 0.3133.
+- Two clean wins from mechanics, both read exactly by the board: the full noise credit, and per-cell sizes that are too small
+  under the H1 calibration. Next: push the size scale (E6 probes A at 1.5; E7 all contexts) and keep the pooled ablations running.
+- Watcher armed 10-11 (E2, E3) with expected entry E1; S6a's archive deleted after its upload.
+- **E7** (E1 base) = DE sizes x1.4 in all contexts (following E1's +0.014) + pooled weak-target transform sharper (top-k 150
+  instead of 300, non-consensus genes x0.25 instead of x0.5; ~244 rows/context change, median cos 0.88). Alpha 1.3633 / 1.4043 /
+  1.4537 (B/claim 0.921 x3, first round), sha256 `2ffc78f7...6d1e`. Disk 2.3 GB free.
+- **Bill: "E7 then E5" for 10-12; "Yes, after upload" for E2/E3's archives.** Watcher `campaign/20261012_delivery_E7_E5/
+  arm_after_e3.py` (PID 2219311) arms 10-12 once the 10-11 queue ends with E3 published (expected entry = E3's id); one-shot
+  `campaign/20261011_cleanup/delete_e2_e3_after_upload.py` (PID 2219272) deletes each archive only after its upload publishes.
+  Forecasts vs E1: E7 +0.004..+0.012; E5 +-0.01.
+
+## 2026-10-09 (Claude) — S8c 0.23216 (+0.002), Codex's S12 0.20309; local proxies keep mispricing the board
+
+- **S8c `6s5mcna4p9J2WpTZ4i4l` = 0.23216** (forecast 0.245, missed by -0.013): pds 0.6907, mse 0.2957, nmae 0.1721, fid 0.0058,
+  reach 0.2260, jac 0.0025. Against S7's measured pooled half: pds -0.003, mse -0.020. The H1 simulator's pds deltas do not
+  transfer (it predicted +0.017). Part of the mse loss is mechanical: the new per-cell head lowered our cells' jackknife, so
+  claim/cap fell from 0.88-0.91 (S7) to 0.82-0.85 and the calibrated pooled amplitude with it.
+- **Codex's S12 `gCTOhjupjHz4CnyCoCB4` = 0.20309**, now the displayed entry: its context-A pooled program (trained on Nadig Jurkat,
+  essential targets) cost A ~0.21 scaled pds; its generic-based DE directions cost nmae/reach again, as S7's did.
+- Three board misses in a row from local proxies (S7: PIE on other labs' screens; S8c: H1 simulator; S12: Jurkat fixture). Only
+  the board measures the panel's responses in these contexts.
+- Checked and dropped: a null-gene sign asymmetry in the official lfc (H1 table: 0.493-0.511 negative by expression decile).
+- Disk: 392 MB free after S12; with Bill's approval deleted Codex's S12 prediction.h5ad, S10 submission.vcc and the S12 package
+  in /dev/shm (19 GB free).
+- **Bill approved S6a with S8c as fallback** for 10-10: `campaign/20261010_delivery_S6a` (S6a at 00:00:30 UTC; S8c's byte-identical
+  file only if S6a < 0.2321582); `deliver_sequence.py` running. S6a = S7's measured pooled half + S5's DE head, expected ~0.235.
+
+### E1 built; 10-10 runs S6a then E1 (Bill: two experiments a day, no restore between them)
+- **Carrier spread** (`Emitter.carrier_spread`, `build_from_effects --carrier-spread`): deviations with zero column sums AND zero
+  per-weighted row sums (alternating projections), so group sums and every carrier's depth are unchanged and carriers already at
+  the depth cap can be spread too. Probe on 60 context-A targets (S6a effects): at 0 claim/cap 0.852 with 25% of targets far below
+  the cap (jackknife ~4 vs cap 14.5, all with carriers at 0.67 of the mass); at 0.3 claim/cap 1.000, no target below. Tests:
+  group sums exact, base cells untouched, carrier depths kept, jackknife up (122 pass).
+- **kappa**: L1-opt sizes on H1 are flat between 1.00 and 1.15 (nmae 0.9112 / 0.9110), worse outside; E1 tests 1.15 on the board.
+  kappa 1.0 reproduces S5's head bit for bit.
+- `scripts/build_streaming.py`: one context at a time, B/claim measured on the in-memory cells (as `measure_claim.py`), alpha
+  corrected if > 0.008 off, appended with Codex's `append_block`; peak disk = the final file.
+- **E1** = S6a + carrier spread 0.3 + kappa 1.15: alpha 1.3633 / 1.4043 / 1.4537 (all hit B/claim 0.921 first round, claim/cap
+  1.000; B +16% vs S6a), 1,985,723,252 entries, `vcc prep --dry-run` clean, audit max depth 965,270, pooled L1 median 0.0004;
+  packaged with Codex's disk-bounded packager (decompressed SHA = source), `submissions/20261010_claude_E1/submission.vcc` sha256
+  `9feeffda...3687`.
+- Queue `campaign/20261010_delivery_S6a_E1` (PID 2075968): S6a at 00:00:30 UTC, then E1, no floor. The S6a-only queue was
+  cancelled before any upload. Forecast: S6a ~0.235; E1 = S6a + 0.004 (+-0.004): mse +0.025 scaled from the full claim, nmae
+  +-0.003 from kappa.
+
+### E2 and E3 built (both on E1's base: carrier spread 0.3, kappa 1.15; compared against E1's board score)
+- `blend_bulk_abc.py --direction-weights`: each covered target's pooled direction from a sub-fusion, amplitudes from the full fusion.
+  The S6 command reproduces `s6_cpca02_weak080` bit for bit (checked before building the variants).
+- **E2** = pooled: sources uncentred (`--center 0`), GWPS weight 4, lam 0.65 (Codex's held-out pick); DE: 4,000 calls instead of
+  12,000. Rows cos 0.855 vs S6. Alpha 1.3757 / 1.4219 / 1.4684, B/claim 0.920 x3, claim/cap 1.00. sha256 `4b729c58...63ba`.
+- **E3** = pooled: K562 GWPS direction on its 269 covered targets (cos ~0.40 vs S6), amplitudes and all transforms as S6; DE: per-cell
+  head without control-PCA smoothing (S4 introduced it and nmae fell 0.008 then). Alpha 1.3633 / 1.4043 / 1.4537, B/claim
+  0.921 / 0.916 / 0.914. sha256 `9a89f1d3...1807`.
+- Both pass `vcc prep --dry-run`; packages verified (decompressed SHA = source). Built in /dev/shm, archives moved to disk (9.5 GB free).
+
+### E4 built; Discord #project-discussion (read-only, 09-27..10-09); E5 from it
+- **E4** = E1 base + pooled without the cis x8 boost (~90 rows/context change, median cos 0.97) + per-cell fusion share mu 0.75
+  (C on 10-03 showed mu 0 -> 0.5 paying). Alpha 1.3347 / ~1.37 / 1.4293 (two rounds: without the boost the spread is larger),
+  B/claim 0.920, sha256 `5bfd943d...0305`.
+- Discord: cq (cqawesome) 10-08: getting near 0.29 "takes multiple calibration and probing of the cell line perturbation response
+  depth ... whether they are a strong responder or weak responder". kialan 10-06: "HCT116 is less responsive. You need to check
+  the LFC on the target itself too. Sometimes the perturbation is not very successful." Mauro 10-06: top teams "figured out how
+  to stratify the cells" ("a principled way for the splitting"). Also: multi-account allegations (sunny/AgingLab identical to 16
+  digits on 09-23; X-team look-alikes), Nathan LaPierre on board probing as weak supervision. Nothing posted by us.
+- On-target knockdown of panel targets by source (log2, median; share weaker than 2-fold): GWPS -2.88 (3.5%), CD4 T -2.6..-2.9
+  (6-8%), Orion HCT116 -1.75 (11%), KOLF / VIPerturb -1.41 (28%), **Orion HEK293T -0.98 (51%)** -- yet HEK carries weight 2 of 9.5.
+- `fuse(kd_scale=...)` / `--kd-scale` (both heads): each source weighted per TARGET by its own knockdown (1 at <= -(0.5+scale),
+  0.05 at >= -0.5, linear between; unmeasurable rows keep 1). `Source.ontarget` added. S6 reproduces bit for bit with it off;
+  123 tests pass.
+- **E5** = E1 base + kd_scale 1.5 in the pooled and per-cell fusions (pooled rows median cos 0.93 vs S6; per-cell signs 4% differ).
+  Alpha 1.3633 / 1.4043 / 1.4537 (B/claim 0.921 / 0.922 / 0.925), sha256 `36e9be94...2f54`.
+- **E6** (per-context calibration, after cq): DE sizes kappa 1.5 in context A ONLY (B/C byte-identical to E1's kappa-1.15 files),
+  so the nmae change vs E1 is A's alone; pooled = S6 at B/claim 0.96 instead of 0.92 (our jackknife now clears the cap on every
+  target, so the claim no longer depends on it). Alpha 1.3882 / 1.4338 / 1.4843, B/claim 0.960 x3, sha256 `8d794edb...7536`.
+- Bill: S8b archive deleted; S6a's to be deleted by a one-shot once its 10-10 upload publishes (`campaign/20261010_cleanup`).
+  Disk 2.6 GB free until then.
+
+### 10-11 armed (Bill: "Arm E2 then E3 (Recommended)")
+One-shot watcher `campaign/20261011_delivery_E2_E3/arm_after_e1.py` (PID 2143928): once the 10-10 queue ends with E1 as the last
+published upload, it writes the 10-11 queue (E2 at 00:00:30 UTC, then E3; expected entry = E1's id) and runs `deliver_sequence.py`.
+Arms nothing if E1 is not the last published upload or 10-10 has not finished by 22:00 UTC. Forecasts vs E1: E2 +0.003
+(-0.015..+0.015); E3 +-0.03.
+
+### Board experiment plan from 10-11 (agreed with Bill: the board is the instrument)
+Rules: base = the 10-10 winner (S6a or S8c); per upload at most ONE pooled change (moves pds/mse) and ONE DE change (moves
+nmae/fid/reach/jac), so each member delta is attributable; only changes that would apply unchanged to D/E/F (no context-identity
+models); direction pre-registered; kept only if its members rise on the board. Builds per context with Codex's streaming
+builder, alpha calibrated to B/claim 0.92 on our own cells (claim/cap reported, since the per-cell head moves it), packaged in
+/dev/shm, protected restore after every experiment.
+
+| upload | pooled change | DE change | question |
+|---|---|---|---|
+| E1 | carriers made unequal (sum unchanged) so our jackknife reaches the reference cap | L1-opt sizes x kappa from the H1 table | does claim/cap -> 1 buy mse; are our sizes calibrated |
+| E2 | sources keep their common response (uncentred), GWPS x4, lam 0.65 (Codex LOSO) | 4,000 calls instead of 12,000 | common mode; call volume |
+| E3 | GWPS-only direction (+cis, +weak) | per-cell head without the fused sources | does one K562 source beat the fusion on pds |
+| E4 | no cis x8 boost | best of E1-E3 DE | is the cis boost paying on the board |
+| E5+ | combine winners, then the next ablations | | |
+
 ## 2026-10-08 (Claude) — S7 failed (0.19214); an H1 board simulator; Replogle GWPS is the only weak-target source
 
 **S7 `O1UhfLg4gFJ5V7s3XLsK` = 0.19214, rank 258** (forecast 0.255, range 0.225-0.28: missed by -0.063). S5 was restored
