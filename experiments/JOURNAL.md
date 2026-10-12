@@ -1,3 +1,54 @@
+## 2026-10-12 (Claude) — G2 0.24294 new best but +0.0008; E7 regressed; six structural ideas measured and all six are negative
+
+### Board, 10-12
+- **G2 `ne2zEk6PMuXSwe5E27ho` = 0.24294, new best** (+0.00081 vs E1). Per member vs E1: pds +0.0007, mse +0.00005,
+  nmae +0.0036, fid +0.0003, reach +0.0001, jac +0.0002.
+- **E7 `aLX6ysaMspTitmVrqW8x` = 0.24002** (-0.00211 vs E1): sizes kappa 1.4 cost nmae -0.0038 (so E1's 1.15 is at or past
+  the optimum) and the sharper weak-target pooled transform cost pds -0.0056. Both refuted; displayed entry until 10-13.
+- Board: Illumina 0.4625 and climbing about +0.002/day, cqawesome 0.3298 and FLAT for three days, 1,465 scored teams.
+
+**The methodological result, and it is bad.** The H1 fixture predicted G2's change at fid +0.22 scaled. The board
+delivered **+0.0003**. That is a factor of ~700. The pooled half of the forecast was exactly right (pds and mse flat to
+5e-5, as designed), so the attribution machinery works -- it is the H1 DE fixture that has no predictive value for the
+board's DE members. **Stop forecasting DE changes from H1.** Combined with the 10-11 finding that the 2026 panel targets
+are near-inert in every non-stem source we have, the reason is clear: H1 responds to these targets (disattenuated panel
+energy 46.5) and our sources do not (HCT116 7.2, HEK293T 12.1, GWPS 9.9), so a fixture built on H1 measures a regime
+the board is not in.
+
+### Six structural ideas, all measured, all negative
+| idea | measurement | verdict |
+|---|---|---|
+| context's own generic response | ORACLE generic moves sign accuracy <= +0.02, reach <= +0.04, on 3 contexts | dead |
+| shared linear transfer operator, pooled | mse +0.059 scaled, pds -0.379, net negative in 15/15 contexts | dead |
+| control-PC projection of the prediction | 12/12 contexts worse | dead |
+| coefficient model in the control-PC basis | 13/13 worse on BOTH members; projection alone costs pds 0.885 -> 0.736 | dead |
+| per-target amplitude | ORACLE amplitude worth +0.0226 scaled mse = **+0.0038 overall**; beta 0..1 spans 0.0007 | ~dead |
+| control co-expression as a DE prior | sign accuracy **0.4125, below chance**; 0.4992 with 3 PCs out | dead |
+
+`scripts/xcontext_amplitude_ceiling.py` and `scripts/control_coexpression_de.py`. Two details worth keeping:
+Spearman(production amplitude, oracle amplitude) is **+0.14** across 13 held-out contexts, not the 0.59 the H1
+simulator reported -- but since the oracle itself is only worth +0.0038 overall, closing that gap is not a lever.
+And raw co-expression is *anti*-predictive because gene-gene covariance in control cells is dominated by depth.
+
+### The wall, stated plainly
+Both channels are limited by the same thing and it is not the method. fid/jac/reach/nmae are gated by our inability to
+say which genes respond and in which direction (board sign accuracy 0.5147 against a 0.5126 baseline); pds/mse are
+gated by capturing 33% of the response energy. Every idea above reshapes signal we already have. Six for six, that is
+not where the deficit is.
+
+**And we cannot validate panel-target transfer locally at all.** The only screens in which the 2026 panel responds
+strongly are the stem lines (KOLF 45.0, VCC2025-H1 46.5, Whitehead-H1 24.4); every cancer-line source sits at 7-12.
+A/B/C are cancer lines. So there is no held-out fixture that is in the board's regime, which is why the gate reads raw
+mse ~0.96 where the board reads 0.669, and why H1 mis-forecast G2 by 700x. The board is not merely the best
+instrument, it is the ONLY one for this panel.
+
+### Not yet tested, and the honest shortlist
+- **KOLF is weighted 0.5, the lowest in the fusion, and has 4-6x the panel-target response energy of HCT116/HEK293T
+  (weighted 2.0).** The 10-08 dismissal of KOLF boosting ("iPSC as H1's lineage match, not transferable") was reasoning
+  about lineage; the measurement here is about SNR for these specific genes. Untested on the board.
+- **B/claim has never been raised above 0.92 on the board.** The simulator puts the mse optimum at exactly 1.00
+  (+0.014 scaled) and falling fast above it. E6 was built at 0.96 and never submitted.
+
 ## 2026-10-11 (Claude, later) — G3 built for 10-13; the C-model is refuted; the pooled channel resists every shared low-rank treatment
 
 ### URGENT, FIXED: `final_pipeline.py` would have shipped a materially worse model on 10-22
