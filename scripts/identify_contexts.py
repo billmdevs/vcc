@@ -32,8 +32,14 @@ from vcc26 import challenge as _challenge
 CHALLENGE = _challenge.CHALLENGE
 DEPMAP = DATA / 'raw/depmap'
 OUT = DATA / 'campaign/20260912/identify'
-ATLAS_SCREENS = ['replogle_k562_gwps', 'replogle_k562_essential', 'replogle_rpe1',
-                 'orion_hct116', 'orion_hek293t', 'nadig_jurkat', 'nadig_hepg2',
+# Every built screen, not a subset: on 10-22 this panel is the only thing that can propose a
+# matched source, and D/E/F is unlikely to be all cancer lines. Arc's "Behind the Data" post says
+# the six span hTERT-immortalised healthy-tissue lines, cancer lines, and lineage-diverse lines
+# unlike H1, while A/B/C identified as Jurkat / HeLa / CAL33 -- all cancer. telohaec_schnitzler,
+# kolf2026, whitehead_h1 and viperturb were missing entirely, including both hTERT screens we own.
+ATLAS_SCREENS = ['replogle_k562_gwps', 'replogle_k562_essential', 'viperturb_k562_filtered',
+                 'replogle_rpe1', 'orion_hct116', 'orion_hek293t', 'nadig_jurkat', 'nadig_hepg2',
+                 'kolf2026', 'telohaec_schnitzler', 'whitehead_h1',
                  'vcc2025_h1', 'tcell_rest', 'tcell_stim8hr', 'tcell_stim48hr']
 
 

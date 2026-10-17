@@ -1,3 +1,697 @@
+## 2026-10-17 (Claude, later still) — the final pipeline's extra sources were never board-tested; dress rehearsal = clean breadth test
+
+The dress rehearsal (`final_pipeline.py`, corrected defaults) does **not** reproduce CLAIM100: ~132 targets per
+context change in the per-cell head (cosine to production down to 0.70) and 135-156 in the pooled head (down to
+**0.03**). Cause, established exactly: **every production entry since S6 (S6a, E1, G2, G4, CLAIM097-100) was built
+from the 8 base sources only** -- `mu075_se2` and `s6_cpca02_weak080` carry weights {GWPS 1, VIPerturb 1, HCT116 2,
+HEK293T 2, KOLF 0.5, T x3 1}. `final_pipeline.py --extra-sources` (Whitehead H1 1, VCC2025 H1 2, TeloHAEC 1, plus four
+screens with zero panel coverage) has never been in anything scored. Those three cover ~130 panel targets and the H1
+screens' coherent responses take over their directions; B drifts more broadly (median 0.986) through the weak-target
+transform. **Run with `--extra-sources ''` the pipeline reproduces production bit for bit** (relative L2 0.0, both
+heads, all contexts): the code is right, breadth is the only difference.
+
+So the rehearsal is a clean single-change board test of a final-phase decision:
+- **BREADTH** `submissions/20261017_claude_BREADTH` sha256 `9fd2b0552e5aaaef8aa5b2755311029beab803fc0294637ed6b7594df6ff915c`
+  (B/claim 0.998/0.998/0.997, claim/cap 1.0, packaged by `vcc prep`). Forecast vs CLAIM100 0.24780: the 10-13 gate
+  estimate was +0.003..+0.005; my range -0.006..+0.008. H1 sources agree with non-stem sources at r 0.17-0.36 on the
+  panel (kolf only 0.03-0.08), TeloHAEC is half generic. **Falsifier: below 0.2448 means breadth hurts on cancer lines;
+  the final then keeps the extra sources out unless identification matches their lineage.**
+- **SHR050** as built earlier today (DE head only). Forecast ~+0.005 (0..+0.015).
+Both compare to CLAIM100 independently. Queue drafted for 10-18 (BREADTH then SHR050), NOT armed: awaiting Bill.
+
+## 2026-10-17 (Claude, later) — shared-response DE head built (SHR050); its size is small, not the +0.03..0.05 I quoted; three stale final-pipeline defaults fixed
+
+### Correction to my own estimate, from measurements we already had
+Before building I found Codex's 10-08 end-to-end runs (official scorer, H1 fixture, DE head only, pds/mse constant):
+
+| H1 arm | overall | vs base `se2cpca_l1opt` 0.1483 |
+|---|---|---|
+| oracle shared response (H1's own), 0.35 | 0.1785 | **+0.030** |
+| same line, other lab (Whitehead H1), 0.50 | 0.1660 | +0.018 |
+| same line, 0.20 / 0.35 | 0.1630 / 0.1634 | +0.015 |
+| **pooled estimate** (similarity-weighted), 0.35 | 0.1527 | **+0.004** |
+
+Plus Nadig-Jurkat's generic on held-out Nadig targets +0.0154 at 0.5 (`jurkat_generic_validation`), and an epithelial
+generic from four other epithelial families on held-out HepG2 +0.010..+0.013, reproduced on seed 1
+(`epithelial_generic_hepg2*`). Sign-accuracy view against a 0.600 base: oracle +0.059, Whitehead +0.022, pooled +0.009.
+**Realistic board range 0..+0.015, central ~+0.005.** I told Bill +0.03..+0.05 (0.28-0.30) this morning without
+having looked for these runs. That was wrong, and I have told him so.
+
+Neither board test isolated it: S7 (PIE estimate, replacement form) and S12 (Nadig generic bundled with a
+transported pooled+per-cell program for A, pds -0.071).
+
+### SHR050 built
+`scripts/build_shared_response_head.py` applies Codex's validated form (`build_s12_effects.add_generic`: additive in
+the call ranking, per-cell lfc takes the new sign at its original magnitude, own-target rows untouched, both
+asserted) to the production per-cell head `20261009/cell/mu075_se2_cpca_l1opt_k115`:
+A = Nadig-Jurkat generic at 0.5, B/C = epithelial generic at 0.4 (the fixture-selected strengths). Sign flips on live
+entries A 15.0%, B 9.5%, C 9.4%. Rendered with CLAIM100's exact pooled inputs and alphas: **B 0.2341/0.2388/0.2693,
+identical to CLAIM100**, B/claim 0.9997/1.0001/1.0000, claim/cap 1.0 -- the pooled channel is pinned as designed.
+`submissions/20261017_claude_SHR050/submission.vcc` sha256 `1fed807fc64189ba0f947ce2983f8da431acc448727ebcba0697530bbf0f9e89`.
+Falsifier vs CLAIM100: pds and mse equal to 4 dp (0.6964 / 0.3494); fid and nmae must rise. If they fall, the family
+is closed for A/B/C and for the final.
+
+### Three stale defaults in `final_pipeline.py` -- the code we will run blind on D/E/F
+| flag | was | now | board evidence |
+|---|---|---|---|
+| `--claim-target` | 0.92 | **1.00** | 0.92->0.97->0.99->1.00 monotone, +0.0023, other members flat |
+| `--calls` | 12000 | **4000** | G4 = G2 + calls only: +0.00256; 2,000 and 800 lose |
+| `--mu` | 0.5 | **0.75** | G2 = E1 + mu only: +0.00081; every best entry since uses it |
+
+Together roughly +0.005 that the final would otherwise have left behind. 123 tests pass. A full dress rehearsal
+(`campaign/20261017/final_rehearsal`) is running so the pipeline's own output can be scored before 10-22 -- we have
+never scored what `final_pipeline.py` produces, only hand-assembled builds, and the final phase may have no live board.
+
+## 2026-10-17 (Claude) — CLAIM099/100 on forecast; why we discriminate but fail set overlap; sweep for missed levers
+
+### Board
+CLAIM099 `demWrHsXXgdGciXPhm63` **0.24767**, CLAIM100 `YIyzMity37E8hK81bVpN` **0.24780** -- both exactly on forecast,
+non-mse members flat, mse 0.34500 -> 0.34885 -> 0.34944: concave, saturated at B/claim 1.00. Family closed. Best 0.24780.
+
+### Why we discriminate (pds) but fail set overlap -- measured
+- pds aggregates weak signal over ~18k genes and is RELATIVE (closer to own truth than to 299 others). The other five
+  members are per-gene and absolute. Our per-gene sign accuracy is ~52-54%; that is enough for pds 0.815, and leaves
+  fid/jac at baseline.
+- Our call ranking is in the wrong space for Wilcoxon. On H1 with the reference's TRUE fold changes, ranking by |lfc|
+  recovers **36%** of the significant set at depth n_real; |lfc| x sqrt(control CPM) recovers **78%**; control CPM
+  alone (target-independent) 15.8%. Significant genes at 275 CPM moved a median |lfc| 0.15, at 7.6 CPM 0.72.
+- BUT with our model's fold changes, `scripts/de_ranking_replay.py` (official fid/reach/jac formulas, budget fixed) gives
+  current 12.2% membership -> 14.0-14.8% re-ranked, worth **+0.0012 overall**. Model noise is binding, not ranking.
+- pds history: 0.646 (09-13) -> 0.696 (10-10), +0.05 in a month. Every gain since mid-September came from scorer
+  mechanics (noise refund, carriers, call budget), now saturated.
+
+### Re-opened: the shared response in the DE head (10-08 upper bound, 10-11 refutation)
+10-11 refuted it on HCT116/HEK293T/K562 where our base DE sign accuracy was already 0.65-0.69 (no room). H1 sits at
+0.54 and the board's fid (0.519) matches H1's (0.522). Those are not identical measures, so this is suggestive, not
+proof -- but the refutation tested the wrong regime. Song Jurkat's decoder (10-04) also "learned mostly a shared
+response" (raw C 0.129 vs centred 0.009) in context A's own cell line. Only board test of a generic was S7: PIE's
+estimate in REPLACEMENT form, whose profile matched a random generic. Next: additive form, estimated generics.
+
+### Sweep for missed levers (all negative unless stated)
+- `vcc status` returns aggregates only -- no per-context member scores exist for us to read.
+- No public recipe near the 15-team cluster. Best disclosed: William raw pds 0.848 (rank 23 at the time), AtlasShift
+  0.824. The cluster (0.866-0.882) is above every disclosed method.
+- Released controls are depth-matched (median UMI 20,109 / 19,946 / 20,034): no technical generic from depth.
+- No unused same-line source: Song Jurkat is TAP-seq (374 genes), correctly rejected 10-04; X-Atlas/Pisces still
+  unreleased (HF usedStorage 0, last modified 2026-03-25).
+- Arc's bundled `vcc skill` is CLI help only.
+- **REFUTED (my 10-16 suggestion): kolf2026 up-weighting.** Disattenuated, centred cross-source agreement on PANEL
+  targets: kolf vs every non-stem source r = **0.03-0.08**, vs the H1 screens 0.25-0.27. Its large panel energy is
+  stem-specific. The non-stem sources agree with each other (HEK x HCT 0.37, GWPS x HCT 0.37, T x GWPS 0.23-0.28) and
+  with Arc's VCC2025-H1 (0.17-0.36): that small shared signal is what transfers, and current weights already favour it.
+- **The panel is regulators, not essential genes**: 32 KRAB-ZNFs, ~40 TFs, ~30 chromatin regulators, Mediator/CDK8,
+  TAFs, RNA-processing factors, signalling; no ribosome or proteasome cores. That is why the big non-stem sources are
+  near-inert on it, and why cross-cell-type transfer of these responses is bounded.
+
+## 2026-10-16 (Claude, night) — CORRECTION on NB's cost, and 10-17 armed with B/claim 0.99 and 1.00
+
+### Correction: `base='nb'` costs 0.0007, not the 0.0032 I reported
+I compared NB against G4. **Wrong comparator.** NB was built on 10-12 with `calls=12000`; G4 is the
+`calls=4000` entry. NB's true comparator is **G2 `ne2zEk6PMuXSwe5E27ho` 0.24294** -- same 12,000 calls, same
+carrier spread 0.3, same target 0.92, differing only in `base`.
+
+| NB - G2 | pds | mse | nmae | fid | reach | jac | overall |
+|---|---|---|---|---|---|---|---|
+| | 0.00000 | 0.00000 | +0.00301 | +0.00116 | **-0.00883** | +0.00059 | **-0.00068** |
+
+So the compliance-safe artifact is **nearly free**, and `reach` is the only member that really moves. H1 called
+this change neutral; the board says -0.0007, which is much closer to neutral than my -0.0032 claim. My "first jac
+above baseline all campaign" was wrong for the same reason -- jac was positive in several earlier entries
+(0.00232, 0.00264, 0.00280); only the `calls=4000` family drove it negative.
+
+**Rule:** before quoting a delta, check that the comparator differs in exactly ONE setting. Read
+`prediction.build.json`, do not trust the entry nickname.
+
+### 10-17 armed: the B/claim dose-response
+`20261017_delivery_CLAIM099_CLAIM100`, fires 00:00:30Z, policy PASS, both hashes verified.
+Built from the G4 inputs (`20261009/cell/mu075_se2_cpca_l1opt_k115`, `20261007/blend/s6_cpca02_weak080`),
+calls 4000, carrier-spread 0.3, base bootstrap -- identical to CLAIM097 except the target.
+
+- `CLAIM099` `b30c3751…c720e` target 0.99, achieved **0.9898 / 0.9899 / 0.9899**
+- `CLAIM100` `24ec4e41…a5c9` target 1.00, achieved **0.9998 / 1.0000 / 1.0000**
+
+The alpha predictions (`alpha * sqrt(target / measured)` from CLAIM097's converged values) were accurate enough
+that every context converged in **one round**, halving the build time.
+
+**Forecast.** Measured: 0.92 -> mse 0.33568, 0.97 -> 0.34500, i.e. +0.186 mse-scaled per unit B/claim. Linear
+extrapolation gives CLAIM099 overall ~0.2477 and CLAIM100 ~0.2480; both are **upper bounds**, because the refund
+saturates as B/claim -> 1. Realistic +0.0004..+0.0009 each.
+
+**Falsifier.** Every non-mse member must stay flat to +-0.0002 (CLAIM097 held to 4 dp); if pds or nmae moves, the
+lever is not what I think it is. mse must rise monotonically. **If mse(1.00) < mse(0.99) the optimum is interior
+and we have bracketed it** -- a useful positive result. If neither beats 0.97's 0.34500, the lever saturates at
+0.97 and the family closes there.
+
+The validation-board gain is small either way. The point is that four points on one clean lever fix the right
+B/claim for the **Nov 5 final**, which is where the configuration actually pays.
+
+### Ops
+`zstandard` is **not** in the project venv; `scripts/package_validated_h5ad.py` imports it and `vcc` itself, so it
+must run under the CLI interpreter `/home/billmdevs/.local/share/uv/tools/vcc-cli/bin/python`. My first build
+script used the project venv and died after a complete 16.4 GB build. The h5ad survived in /dev/shm and only the
+packaging had to be redone -- but bake the interpreter into any future build script.
+
+## 2026-10-16 (Claude, evening) — CLAIM097 is a new best with its falsifier satisfied exactly; PIE is REFUTED as a call head
+
+### CLAIM097: 0.24704, new best, mechanism confirmed
+`xicGFf3FYEhNiQfrXMxp`, B/claim 0.92 -> 0.97 on the G4 base. **+0.00154 vs G4.**
+
+| vs G4 | pds | mse | nmae | fid | reach | jac |
+|---|---|---|---|---|---|---|
+| G4 0.24550 | 0.69631 | 0.33568 | 0.19184 | 0.02283 | 0.23064 | -0.00426 |
+| CLAIM097 0.24704 | 0.69631 | **0.34500** | 0.19184 | 0.02283 | 0.23064 | -0.00424 |
+
+The stated falsifier was "pds and nmae should be ~flat; only amplitude moves. If mse doesn't rise, the claim curve
+doesn't hold on the board and this family is closed." **mse +0.00932 and every other member flat to four decimals.**
+The scorer's noise refund `rho * min(Chat, C)` scaling in our own across-target spread is now confirmed ON THE BOARD,
+not just in the simulator. B/claim is a live lever and **0.99-1.00 is untested** -- I chose 0.97 only because the
+simulated curve falls sharply above 1.00.
+
+### NB: compliance costs 0.0032
+`2VsTSsFVYRRPzeoYK51D` **0.24226**, -0.00324 vs G4. pds and mse are **byte-identical** to G4, confirming `base='nb'`
+touches only the emission. The whole delta is DE: fid -0.0143, reach -0.0133, **jac +0.0077 -- the first jac above
+the 0.03032 baseline all campaign** (raw 0.0316). H1 called this change neutral-to-better (0.1334 vs 0.1320); the
+board says -0.0032. **Another local fixture mis-ranking a change.** We now hold a compliance-safe artifact and know
+its price, which was the point.
+
+### PIE as a DE call head: REFUTED on two clean fixtures
+`scripts/pie_fixture_prep.py` + `scripts/pie_fixture_score.py`. kolf2026 and telohaec_schnitzler are both absent from
+PIE's training sets (Tahoe, Jiang, ARC VCC 25, Orion), so this is uncontaminated; anything H1 is not.
+
+Truth without shared noise: the reference DE set is the top 1,000 genes by |half A|, and every direction is scored
+against **half B**. On-target gene excluded (PIE is trained with it removed, and we always know it in production).
+Genes restricted to >5 CPM in that screen's own controls -- the same `tested` mask the emitter applies.
+
+| screen | arm | fid | reach | jac |
+|---|---|---|---|---|
+| kolf2026 (ceiling 0.6542) | flat fusion | 0.5153 | 0.0069 | **0.0518** |
+| | PIE p_de | 0.5179 | 0.0028 | 0.0265 |
+| telohaec (ceiling 0.5382) | flat fusion | 0.5016 | 0.0025 | **0.0585** |
+| | PIE p_de | 0.5089 | 0.0022 | 0.0174 |
+
+Paired per-target, PIE minus fusion: **jac -0.0253 (t = -37.4)** and **-0.0411 (t = -76.5)**; fid +0.0025 (t = 0.89,
+n.s.) and +0.0073 (t = 2.83). `reach` is worse in both. The hybrid "our ordering, PIE's signs" inherits the small fid
+gain but loses reach (0.0069 -> 0.0032, 0.0025 -> 0.0017), and the two heads agree on sign for only ~50% of reference
+genes, i.e. they are nearly independent on direction.
+
+**Where PIE's fid gain lives.** Splitting targets by how many of our sources cover them:
+
+| screen | subset | fid delta (PIE - fusion) | jac delta |
+|---|---|---|---|
+| kolf2026 | low coverage (<= median) | **+0.0052** | -0.0254 |
+| | high coverage | -0.0005 | -0.0251 |
+| telohaec | low coverage | **+0.0116** | -0.0404 |
+| | high coverage | +0.0004 | -0.0424 |
+
+The direction gain is **entirely** on targets our screens barely cover and vanishes where they do; the jac loss is a
+flat constant either way. That is exactly the structure you would expect -- PIE adds direction where we have no
+measurement and adds nothing where we do, while its detection ranking is simply worse than a fusion of 14 real
+screens measuring the same targets.
+
+**Verdict.** PIE does not go on the board as a call head. Even at its best the fid gain is +0.0116 raw = +0.039
+scaled = **+0.0066 overall on a subset**, against a jac loss that is large and certain. Keep it as a narrow fallback
+for D/E/F *if* the final panel turns out to hold targets our atlas does not cover -- a contingency, not a plan. The
+asset is built and warm (`/mnt/scidrive/pie/`, evidence cache included); a re-run on new contexts is ~2 minutes.
+
+Cost: zero board slots. This is what the fixture is for.
+
+## 2026-10-16 (Claude, later) — PIE runs end to end on A/B/C; 53-63% target-specific once unexpressed genes are masked
+
+Bill authorised building it and confirmed he competes as an individual (a "Non-Commercial Entity" under licence 1.3).
+Cite PIE in any method write-up: Verma, R. et al. (2026).
+
+### It works
+`/mnt/scidrive/pie/` holds the repo, a uv venv, `common.sh` and the checkpoint. 68 GB of sources + training
+preprocessed dirs pulled automatically. **900 rows (300 targets x 3 contexts) in ~2 min on the 3090** once the
+evidence cache (10,967 perts x 31,675 genes, 4 datasets) is built; the cache is now warm, so re-runs are minutes.
+
+Two fixes were needed:
+1. **271 of our 18,533 genes are missing from `gene_text`** (deprecated symbols: H2BFM, CXorf21, PIH1D3...). Pinned
+   the axis with `genes=`; **all 300 panel targets survive**, only non-panel genes drop. 18,262 genes.
+2. `obs.context_map={A: jurkat, B: hela, C: cal33}` — `jurkat` is a real `context_text` key, so context A gets the
+   genuine Cellosaurus embedding. HeLa (CVCL_0030) and CAL-33 (CVCL_1108) are absent from the published source and
+   fall back on control means + evidence (the model trains with `drop_src: 0.05`, so missing sources are in-domain).
+
+### The result, and a reading error of mine that I caught
+First pass over ALL 18,262 genes said the predictions were **99.5% generic** -- mean pairwise correlation of
+`lfc_pred` between different targets 0.995, target-specific share 0.6%. That would have killed the idea.
+
+**It was an artifact.** 28.9% of entries had |lfc_pred| > 5 (max +27.5, against a training `lfc_clip` of 1.45), and
+the affected set is **fixed**: 5,044 genes blown up in all 300 targets -- HGFAC, SOX17, NEUROD6, DEFA5, CSMD3, i.e.
+tissue-specific genes with ~zero expression in Jurkat/HeLa/CAL33. A ratio artifact on unexpressed genes.
+
+Masking to >5 CPM in the context's own controls -- **the exact `tested` mask `build_context` already applies to the
+call ranking** -- 9,918 of 18,262 genes survive and the picture inverts:
+
+| | all genes | expressed only |
+|---|---|---|
+| |lfc_pred|>5 | 28.9% | **0.02%** |
+| `p_de` target-specific share | 8.7% | **60.6%** |
+| `lfc_pred` target-specific share | 0.6% | **55.6%** |
+
+And it generalises: of our 300 panel targets, **155 are in PIE's training data** (148 via Orion) and 145 are not.
+Target-specific share is **60.6% seen vs 63.3% unseen** for `p_de` -- the unseen half is no worse. PIE is not
+replaying memorised perturbations.
+
+On-target sanity: `lfc_pred` for the knocked-down gene itself is median -0.33 (jurkat) to -0.56 (cal33) against an
+all-gene median of ~0.01, with 21% of on-target genes in the top-100 most-negative of 18,262 (~40x chance). `p_de`
+ranks the on-target gene at random, which is correct -- PIE's `pie process` has an explicit on-target-knockdown
+removal stage, so it models the downstream response only.
+
+### Integration point already exists
+`build_context` takes `call_lfc`: `rank_row = lfc[i] if call_lfc is None else call_lfc[i]`, and
+`build_from_effects` picks up a `call_lfc` key from the effects npz automatically (`consensus_calls.py` established
+the pattern). So `lfc`/`bulk_lfc` stay our fusion (pds, mse untouched) and `call_lfc` carries PIE's ordering and
+signs (jac, fid, reach, nmae). **That is exactly one DE change and zero pooled change.**
+
+Per `consensus_calls.py`: "`reach` walks the reference's significant genes in OUR confidence order and keeps the
+deepest prefix with >=90% sign purity, so a short, high-precision head at the top of the ordering is exactly what it
+rewards." `p_de` is a confidence ordering and `lfc_pred` gives the signs -- a direct fit.
+
+**Next, before any slot**: validate PIE's call ranking against our own on a screen with truth that PIE did NOT train
+on (kolf2026, telohaec, tcell_* and the Replogle/Nadig held-out set all qualify; ARC VCC 25 / H1 is contaminated).
+Score each screen on its own responsive targets, as the gate does.
+
+## 2026-10-16 (Claude) — Arc released PIE; the gap is the POOLED channel; source-energy measured then set aside
+
+### 10-16 armed (NB + CLAIM097), after I failed to arm it
+Bill caught that 10-16 had no queue. `20261016_delivery_NB_CLAIM097`, fires 06:05Z, policy PASS, both artifacts
+hash-verified. NB `32911a41…dd03` (base='nb' compliance probe, must clear before the final), then CLAIM097
+`d78b35b1…8f27` (B/claim 0.92 -> 0.97). One emission change, one pooled change; both compare to G4 0.24550.
+
+### 10-15 result
+E5 `wWsCqqQJS9NVRfDh8m5I` **0.24180** (below G4), so the protected restore fired: G4 re-uploaded as
+`hXyWZR8Cn0kBkMgu6EL6` **0.24550**, rank 125 at the time. The protected-restore pattern worked exactly as simulated.
+
+### Where the deficit actually is: the POOLED channel, not DE
+Board 10-16, 1547 scored entries. Ours rank **131**, 0.24550, team "Bill M".
+
+| | pds_cos | mse_raw | nmae | fid | reach | jac |
+|---|---|---|---|---|---|---|
+| Illumina (0.4670) | 0.8977 | 0.2345 | 0.7415 | 0.5563 | 0.4829 | 0.0626 |
+| cqawesome (0.3314) | 0.8747 | 0.5527 | 0.8263 | 0.5392 | 0.3416 | 0.0401 |
+| roxs (#10, 0.3124) | 0.8720 | 0.5227 | 0.8603 | 0.5258 | 0.3198 | 0.0343 |
+| **ours (0.2455)** | **0.8147** | **0.6689** | 0.8850 | 0.5193 | 0.2836 | 0.0288 |
+
+Scaled gap decomposition: pds+mse are **49.9%** of the gap to cqawesome, **59.5%** to Excell, **70.4%** to roxs,
+**48.5%** to Illumina. We are not DE-limited; we are pooled-limited. `pds_cosine` 0.8147 against a band of
+**0.8656-0.8816 spanning ranks 2-16** -- fifteen teams inside 0.016. That is a shared recipe we do not have.
+
+Arithmetic for the goal: 0.37 x 6 = 2.22 total; we hold 1.473. Holding DE fixed, 0.37 would need pds+mse = 1.779
+(now 1.032), i.e. pds scaled > 1.0 -- impossible. **0.37 is not reachable from the pooled channel alone** and would
+put us 2nd, far clear of the entire field except Illumina. The honest near-term target is the 0.30-0.33 cluster.
+
+`vcc datasets list` offers **controls only** -- no 2026 training perturbations. The whole field is zero-shot from
+public data. The cluster is not using private data.
+
+### Arc's 10-15 email: PIE, bans, dates
+- **Final tests "released next week"**; virtual awards ceremony **Nov 20 12:00am UTC**.
+- **Integrity**: Persona identity checks, active monitoring, "we have contacted multiple teams, which led to us
+  banning some", and final-review verification of winners. The multi-account question is closed for good.
+- **PIE (Perturbation is Everything)**, released by Arc 10-05: a Perceiver-IO model that predicts, per (context,
+  perturbation) and per gene, `p_de`, `lfc_pred`, `delta_p_pred` from curated knowledge (Cellosaurus, NCBI, GO,
+  DepMap, STRING, ESM2, PubChem) **plus the query context's control-cell means**. Zero-shot to unseen contexts.
+  Code `ArcInstitute/pie`, weights `arcinstitute/PIE_replogle_xdataset` (966 MB, trained on Tahoe/Jiang/**ARC VCC
+  25**/Orion, held out Replogle).
+
+This is the first idea in the campaign that is **outside the refuted family**: every one of the thirteen failures
+reweighted or reprojected OUR OWN source screens. PIE adds an orthogonal information source.
+
+Published zero-shot numbers (Replogle, `test_unseen`): sig_jaccard **0.1196**, direction_match **0.6466**,
+discrimination_score_l1 **0.531**. Our board rawts are jac 0.0288, fid 0.5193, pds_cos 0.8147. **These are different
+datasets and different metric definitions and do NOT transfer as numbers** -- but the shape says PIE is strong exactly
+where we are weakest (DE) and weak where we are strongest (discrimination). So it is a **DE-head** candidate, which
+suits us: our pooled and DE heads are already separate.
+
+Feasibility established: `pie prep dataset=arc_vcc_25 controls_only=true` fits our data exactly -- the released 2026
+control h5ads carry `context` / `target_gene` / `non-targeting`, the identical obs schema to Arc's 2025 release.
+`context_text` covers **`jurkat`** (context A) but not HeLa (CVCL_0030) or CAL-33 (CVCL_1108); A is a complete test
+with zero extra inputs. ~73 GB of sources + training preprocessed dirs to download (the checkpoint pulled in <20 s).
+**Blocked**: the sandbox refuses to execute the cloned third-party binary. Needs Bill.
+
+**Licence, flagged not resolved**: the weights are under Arc's *PIE Model Non-Commercial License*, and 1.4 excludes
+purposes "undertaken for direct or indirect monetary compensation". A $100k prize is arguably that. Against it: the
+AUP says "you are free to use any outputs you create for any purpose", licence 2.1 pointedly exempts `(c)(ii) any
+Output` from the non-commercial limitation, and **Arc advertised PIE to competitors in the competition's own
+newsletter**. Bill's VCC account org reads "Monad Labs", which is the one real flag. Get it in writing from
+help@virtualcellchallenge.org before the Nov 5 final; 20 days is ample.
+
+**Name collision**: `final_pipeline.py --pie` / `scripts/pie_generic.py` is OUR S7 generic-response feature from
+10-07 and has nothing to do with Arc's PIE. Do not confuse them.
+
+### Discord, read-only, 10-14 -> 10-16
+- **kialan (3 reactions)**: "every lab has their signature in the data. Sometimes, the same cell line from different
+  labs cannot beat different cell lines from the same lab in terms of pseudobulk similarity. For training you have to
+  remove that signature. For competition, the signature is something you can exploit and likely transferrable to the
+  final D/E/F sets." This is the same measurement we made (K562 Flex vs K562 10x 3' r=0.48 < K562 vs HCT116 at 0.66)
+  read as an *asset* rather than an obstacle. Worth noting our gate's destinations are all non-Arc while the board's
+  destination is always Arc; the gate cannot see an Arc-specific signature.
+- wk: everyone is overfitting validation to some degree; "Arc's lab signature + how the scorer behaves ... you can
+  only get from the leaderboard".
+- porus: another team "directly started at 0.29. Only 5 submissions" -- more evidence of a shared public recipe.
+- `#data`/`#metrics` forums: nothing new since 09-15; still no staff answers.
+
+### Measured, then deliberately NOT shipped: per-source energy on the 2026 panel
+Disattenuated split-half energy of each source restricted to the 300 panel targets, on a **common 7,389-gene set**,
+**centred** (the generic component is only 0.3-2.4 everywhere, so 89-95% of each source's panel energy is
+target-specific -- this is not the "dominant shared signature"):
+
+| screen | weight | panel cover | E_centred | weight share | energy-proportional share |
+|---|---|---|---|---|---|
+| kolf2026 | **0.5** | 281/300 | **24.99** | **5.5%** | 33.3% |
+| orion_hek293t | 2.0 | 287 | 6.45 | 22.3% | 8.8% |
+| orion_hct116 | 2.0 | 275 | 4.49 | 21.4% | 5.9% |
+
+The highest-signal panel source carries the lowest nonzero weight, and the two weakest carry 43.7% between them.
+**I am not proposing a reweight.** The gate already ran this exact comparison (journal 10-13): production weights
+0.9811/0.8226, all-screens-flat 0.9628/0.8597, **production-weights-plus-the-rest 0.9634/0.8566 -- within noise of
+flat**, from which "the gain is ADDING SOURCES, not flattening the weights". Per-source reweighting is measured and
+within noise, and it sits inside the thirteen-refutation family whose one mechanism is that source-confidence
+weighting concentrates on the non-transferable component. Recording the structural fact; not spending a slot on it.
+
+## 2026-10-14 (Claude, later) — D/E/F preparation: the identification panel could not propose either hTERT screen
+
+### Gap found and fixed
+Arc's "Behind the Data" post says the six lines span **hTERT-immortalised healthy-tissue lines, cancer lines, and
+lineage-diverse lines unlike H1**. Our DepMap identification makes A/B/C Jurkat / HeLa / CAL33 -- **all cancer** -- so
+D/E/F very likely contains at least one hTERT line and one lineage-diverse line.
+
+`identify_contexts.py`'s `ATLAS_SCREENS` listed only 11 screens and **omitted `telohaec_schnitzler`, `kolf2026`,
+`whitehead_h1` and `viperturb_k562_filtered` entirely**. Two of those omissions are the only hTERT-immortalised
+screens we hold (`replogle_rpe1` was present, `telohaec_schnitzler` was not). On 10-22 that panel is the only thing
+that can propose a matched source, so the pipeline could not have matched a TeloHAEC-like or iPSC-like context at all.
+Fixed: all 15 built screens are now in the panel.
+
+`final_pipeline.py --extra-sources` defaulted to `whitehead_h1:1,vcc2025_h1_full:2`, which is an A/B/C-era choice.
+Widened to add `telohaec_schnitzler`, `replogle_rpe1`, `replogle_k562_essential`, `nadig_jurkat`, `nadig_hepg2` at
+weight 1. **Mechanism:** on the held-out gate, every available screen at flat weight beat the production 8-screen set
+on mse in **15/15** contexts and pds in **14/15**; a screen contributes only where it covers a target, so adding one
+is never worse than leaving it out. For A/B/C four of these cover 0 panel targets and the change is a no-op, which is
+exactly why it was never worth a validation slot -- but the final panel is explicitly unknown (the claim that it is
+disjoint from the validation 300 was challenged publicly on 08-26 and never answered), and for lineages we cannot
+validate against, breadth is the right hedge. `HTERT_SOURCES` recorded alongside `STEM_SOURCES` for the same reason.
+123 tests pass.
+
+**Not done, deliberately:** no hTERT/healthy-line *detector*. Control profiles cluster by platform rather than by line
+(K562 on 10x 3' vs K562 on Flex r = 0.48, below K562 vs HCT116 on one platform at 0.66), so any classifier I wrote
+could not be validated before 10-22. Breadth plus the existing DepMap match is the honest substitute.
+
+### 10-16 candidate built: B/claim 0.92 -> 0.97 (CLAIM097)
+**Mechanism:** mse refunds sampling noise as `rho * min(Chat, C)` with `rho` scaling in our own across-target spread
+B; at B/claim 0.92 we forfeit about 8% of that refund. This family has produced the campaign's largest mse gains --
+S2's claim lever +0.052, E1's carrier spread +0.027 -- and **B/claim itself has never been board-tested**, pinned at
+0.92 since 10-06, with E1's carrier spread since changing the geometry underneath it (claim/cap 0.86 -> 1.00).
+**Falsifier:** pds and nmae should be flat, since only the pooled amplitude moves and the direction is untouched. If
+mse does not rise, the simulator's claim curve does not hold on the board and this family is closed.
+0.97 rather than the simulator's predicted optimum of 1.00 because it also reports a sharp fall above 1.00.
+Calibration behaving: context A round 0 B/claim 0.9217 at alpha 1.3633 -> corrected to 1.3986 -> round 1 **0.9695**.
+
+## 2026-10-14 (Claude) — the call sweep failed: 4,000 is the optimum, and H1 had been right all along
+
+### Board, 10-14 (both slots spent, both negative)
+- **C2000 `qklwZXPvTf2ySnmenEKt` = 0.24190** (-0.0036 vs G4): fid -0.0030, jac -0.0130, reach +0.0076, nmae +0.0064.
+- **C800 `MQmTuPey7owh3uiZIC0j` = 0.22966** (-0.0158 vs G4): **fid -0.0589, raw 0.49687 -- BELOW the 0.51259
+  baseline**, jac -0.0196. Displayed entry, rank 186/1500.
+
+The measured curve, all board values:
+
+| calls | fid_raw | jac_raw | overall |
+|---|---|---|---|
+| 12,000 | 0.51471 | 0.03135 | 0.24294 |
+| **4,000** | **0.51926** | 0.02881 | **0.24550** |
+| 2,000 | 0.51347 | 0.02663 | 0.24190 |
+| 800 | 0.49687 | 0.02422 | 0.22966 |
+
+**4,000 is the optimum and the curve is sharply concave. G4 stands as the best entry.**
+
+### My error, stated plainly
+I read E2's and G4's gains as a monotone trend and forecast fid 0.023 -> 0.08 and jac -0.004 -> 0.06 together, about
++0.02 overall. Both fell instead. Two mistakes:
+1. **jac fell at every reduction.** My arithmetic assumed our top-ranked calls were 4-5x richer in true positives than
+   random, inferred from X-team's field-max jac. They are not: cutting to 800 made jac WORSE, which means our top-800
+   contains proportionally fewer true positives than our top-4,000. **Our call ranking is essentially uninformative**,
+   exactly what D6 and D7 measured on H1 (sign accuracy 54.2% in the top 5% band, 49.7% in the bottom) and exactly
+   what I chose to discount.
+2. **I overrode the H1 budget curve on a rule that did not apply.** H1 put the fid peak at 5,000-8,000; the board
+   puts it at 4,000. **H1 had the shape right.** The journal rule is "do not tune the call budget against fid on the
+   H1 fixture" because H1 mispriced the 2,400 -> 6,214 change back on 09-13 -- that is a statement about MAGNITUDE
+   transfer, not about the location of an optimum. I used it to justify ignoring a fixture that was correct, and
+   spent both of a day's slots proving it.
+
+**Rule going forward: a local fixture being a poor predictor of a DELTA does not make it wrong about the SHAPE of a
+curve. Before overriding one, say which of the two is being claimed.**
+
+### From Discord, 10-12..10-14
+- **Arc is actively enforcing against multi-accounting.** Theo Botella posted the verbatim notice he received on
+  10-13: "you have multiple teams submitting in a manner that we believe violates our rules ... you must consolidate
+  your teams ... by October 16th ... **Inability to provide a consolidation will result in the ban of all associated
+  teams** ... we reserve the right to disqualify ... any team or team members." porus reports a group of four, one of
+  which deleted an entry quickly. So the duplicate-score clusters are being detected and acted on.
+- **Arg Arginine**: the Jaccard index "when evaluated with the ground truth, only achieves a value of 0.3" -- an
+  independent read of the replicate ceiling, consistent with our anchor r = 0.375-0.423. jac is near-unwinnable for
+  everyone; our -0.004 against cq's 0.025 is a small absolute prize.
+- **kialan**: "the definition of DE suffers a lot from the winner's curse. In low power contexts, it's quite noisy."
+  That is the same wall our fid/jac work keeps hitting.
+- **jesterZy**: pretrained models have not worked here; "statistical methods and neurosymbolic models with shallow
+  learning layers" are the likely route. Consistent with our own negative result on learned architectures.
+
+### Board, 10-14 (1,500 scored)
+Illumina 0.4679 | cqawesome 0.3309 | JJJ 0.3185 | X-team 0.3178 | xxw 0.3170 | TF-girls 0.3139 | jiyang 0.3135 |
+Testh 0.3121 | roxs 0.3109 | realcell 0.3108. Our best remains **G4 0.24550**; C800 is displayed at 0.22966.
+
+## 2026-10-13 (Claude) — G4 0.24550 new best from the CALL BUDGET; G3's operator refuted on the board; 10-14 is a call sweep
+
+### Board, 10-13
+- **G4 `1Ag0sPF1sIm5Bmt2lxsF` = 0.24550, NEW BEST** (+0.00337 vs E1, +0.00256 vs G2). Single change from G2: 4,000
+  significant calls instead of 12,000. Per member vs E1: **fid +0.0159** (raw 0.51471 -> 0.51926), nmae +0.0060,
+  reach +0.0046, jac -0.0069, pds +0.0007, mse +0.00005. Rank 120/1479.
+- **G3 `1KVI4dhiStaW3SUqVhPS` = 0.24007** (-0.00206 vs E1, -0.0029 vs G2): the operator-transferred DE direction cost
+  **reach -0.0221**, the exact member it was built to raise, while fid gained +0.0081. **The transfer operator is now
+  refuted on the board, not just locally.** The H1 pre-flight had forecast +0.004 scaled. Another local/board
+  divergence on a DE change; H1 remains disqualified as a DE predictor.
+
+### The call budget is the one lever with a confirmed upward trend, and it has never been pushed
+The board has now measured it twice and said "fewer" both times: E2 gave fid +0.0137 going 12,000 -> 4,000 (bundled,
+but the DE members separate cleanly), and G4 gives **fid +0.0159** for the same change on a clean base. We have never
+asked how far it goes. The arithmetic says there may be a lot there:
+
+| member | us (G4) | cqawesome | X-team |
+|---|---|---|---|
+| fid | 0.0228 | 0.0880 | 0.0523 |
+| jac | **-0.0043** | 0.0252 | **0.0870** (field max) |
+
+`jac = tp / (m + n_real - tp)`. X-team's 0.0870 scaled is raw 0.0629, which is what calling roughly `n_real` genes
+with a top-ranking 4-5x better than random produces. **At m = 4,000 against n_real ~ 300, jac is structurally capped
+near 0.03 however good the biology is.** If cutting the budget moves fid 0.023 -> 0.08 and jac -0.004 -> 0.06
+together that is about +0.12 scaled, **+0.02 overall** -- ten times a typical step, purely mechanical, and mechanical
+levers are the ones the board reads cleanly. Note H1's own budget curve says the opposite (fid peaks at 5,000-8,000
+there); the board has overruled H1 on this member twice, so H1 is ignored here by rule.
+
+**10-14 (Bill: "Both on the call sweep: 2,000 and 800"):** `campaign/20261014_delivery_calls`, expected_entry
+`1Ag0sPF1sIm5Bmt2lxsF`. Both are a single change off G4 with the pooled head and emission untouched.
+- `C2000` `submissions/20261013_claude_C2000` sha256 `2627eb8bdc78fba586845bcce5bdd612ea7ff8b780a69d059a3acf596419aa12`
+- `C800` `submissions/20261013_claude_C800` sha256 `b64239c2d839640e4acbdad2ae4a9aaf0f3c6e6903e0c2e0567fb3c2b6a298a8`
+Forecast: +0.005..+0.02 combined if the trend holds; the point is to find where it turns.
+E5 and NB keep for 10-15; their queue was armed and cancelled cleanly with no upload.
+
+**Build gotcha:** two full predictions do not fit in /dev/shm at once (16.6 GB each against 32 GB). The C800 build
+died with "Insufficient free space" partway through context C and had to be rebuilt after C2000 was packaged and
+removed. **Package and delete each prediction before starting the next.**
+
+## 2026-10-12 (Claude, night) — per-entry model v2: mse 11/12, pds 4/12, net +0.0018 overall. And a reporting error of mine.
+
+`scripts/xcontext_entry_model_v2.py`, GPU MLP, per-context feature standardisation, per-source expression
+compatibility, all genes. 12 held-out contexts.
+
+| arm | mse_raw | pds_raw | mse_sc | pds_sc | sum |
+|---|---|---|---|---|---|
+| flat fusion | 0.9552 | 0.8854 | 0.0345 | 0.8547 | 0.8892 |
+| entry model alone | 0.9405 | 0.7903 | 0.0501 | 0.6430 | 0.6931 |
+| 50/50 blend | 0.9333 | 0.8799 | 0.0576 | 0.8425 | **0.9001** |
+
+Blend vs flat: **mse +0.0231 scaled, pds -0.0122, net +0.0108 scaled = +0.0018 overall.** v1 was +0.0024. So the GPU
+port, the richer features and per-context standardisation bought **nothing overall** -- they moved mse up (v1 +0.0131
+-> v2 +0.0231) and gave the gain straight back in pds (v1 +0.0001 -> v2 -0.0122).
+
+**I reported +0.0073 overall from the first 5 folds while the run was still going. The true 12-fold figure is
++0.0018, four times smaller.** The folds are not exchangeable: the corpus iterates screens in a fixed order and the
+first five are the Replogle/Nadig essential-library screens, which are the favourable ones. Per fold:
+
+| context | d mse_sc | d pds_sc | net |
+|---|---|---|---|
+| replogle_rpe1 | +0.0428 | +0.0497 | **+0.0925** |
+| orion_hct116 | +0.0413 | +0.0205 | +0.0618 |
+| replogle_k562_essential | +0.0514 | -0.0109 | +0.0405 |
+| viperturb_k562 | +0.0090 | +0.0247 | +0.0338 |
+| nadig_hepg2 | +0.0287 | +0.0027 | +0.0314 |
+| replogle_k562_gwps | +0.0306 | -0.0089 | +0.0217 |
+| telohaec | +0.0312 | -0.0232 | +0.0081 |
+| whitehead_h1 | +0.0110 | -0.0236 | -0.0126 |
+| nadig_jurkat | +0.0292 | -0.0470 | -0.0178 |
+| kolf2026 | +0.0090 | -0.0370 | -0.0279 |
+| orion_hek293t | +0.0032 | -0.0481 | -0.0450 |
+| vcc2025_h1_full | -0.0108 | -0.0457 | **-0.0565** |
+
+**Never report a running mean over folds that are produced in a fixed, non-random order.** Shuffle the fold order or
+wait for the full set.
+
+**What the architecture actually does.** It reliably improves mse (**11/12 contexts**, mean +0.0231 scaled) and
+reliably costs a little pds (**only 4/12 better**, mean -0.0122). That is a much milder version of the same trade every
+low-rank design made, not an escape from it -- v1's pds neutrality was luck, not structure. Net +0.002 overall is not
+worth a slot. Before this goes any further it needs a loss that penalises between-target similarity directly (an
+InfoNCE or contrastive term over targets, which is what pds actually scores), not just squared error per entry.
+
+## 2026-10-12 (Claude) — the per-ENTRY learned fusion is the first design that does not break pds
+
+`scripts/xcontext_entry_model.py`. Leave-one-context-out over 12 contexts, same-family and same-lab excluded, scored
+with the gate's own split-half estimator so it compares directly to the flat fusion.
+
+**The reasoning.** Three Track B designs failed identically -- a shared transfer operator (pds down 15/15), projecting
+the prediction onto control PCs (12/12 worse), coefficient prediction in that basis (13/13 worse on both). All three
+impose a SHARED LOW-RANK structure, and pds scores discrimination, so anything that makes targets resemble each other
+buys mse and loses more pds. That is three refutations of one idea, not three ideas. This design has no shared
+bottleneck: a LightGBM predicts delta for each (target, gene) ENTRY from that entry's features -- each source's value
+there, cross-source mean / sd / sign-agreement, coverage, the gene's expression and dispersion in the destination.
+A learned nonlinear version of what the hand-built fusion does by hand. It cannot collapse targets onto a shared
+subspace because it never builds one. Fit on half A of the training contexts only; sources that leak into a training
+context are masked as uncovered, which is a pattern the model also meets at test time.
+
+| arm | mse_raw | pds_raw | mse_sc | pds_sc | sum |
+|---|---|---|---|---|---|
+| flat fusion | 0.9552 | 0.8854 | 0.0345 | 0.8547 | 0.8892 |
+| entry model alone | 0.9540 | 0.8223 | 0.0358 | 0.7143 | 0.7501 |
+| **50/50 blend with the flat fusion** | **0.9428** | **0.8854** | **0.0476** | **0.8548** | **0.9024** |
+
+**The blend is the first arm in the whole campaign that improves mse without paying for it in pds**: mse +0.0131
+scaled, pds +0.0001, net **+0.0142 scaled = +0.0024 overall**. Every low-rank design cost 0.15 to 0.38 scaled pds;
+this costs nothing. It wins BOTH members in 6 of 11 contexts (viperturb, rpe1, hepg2, hct116, hek293t, telohaec) and
+loses both in 3 (gwps, jurkat, vcc2025_h1). The model ALONE still costs pds (-0.14), so the blend is doing real work.
+
+**Caveats, stated plainly.** +0.0024 overall is small, and this is a v1: default LightGBM parameters, 1,200 sampled
+genes per training context, 400 rounds, and only ~14 features. There is obvious room -- per-source expression
+compatibility, on-target knockdown, target essentiality, per-context feature normalisation (the three losing folds are
+the contexts whose feature distributions differ most from training), more rows, and tuning the blend weight. But the
+gate sits at mse_raw ~0.95 where the board reads 0.669, so its dynamic range is compressed and the board delta is
+unknown. **This is a direction worth developing, not yet a board candidate.**
+
+### Two cheap items that are board-ready now
+- **E5 (`submissions/20261010_claude_E5`, built, validated, never submitted)** weights each source per target by its
+  own on-target knockdown. Arc's new blog says targets were kept only at **>= 80% median on-target reduction**, so the
+  reference responses are at full knockdown -- while Orion HEK293T achieves **-0.98 log2 median (51% of panel targets
+  weaker than 2-fold) and carries weight 2 of 9.5**. Its responses are attenuated to about half the challenge's effect
+  size with full noise. Zero build cost.
+- **`base='nb'`** to close the open compliance question on resampling the provided NTC cells.
+
+## 2026-10-12 (Claude) — Discord review 10-09..10-12, and Arc's new "Behind the Data" post
+
+Read-only, Bill's account, nothing posted. Channels swept: #project-discussion, #announcements, #changelog,
+#submission, #random. #random has nothing since 10-06; #changelog stops at 09-03.
+
+### cq (cqawesome, #2 at 0.3298), every message since 10-09
+- **10-10 21:28**, answering "What's the ceiling people have noticed with just purely public data?":
+  **"you can assume >0.3"**. Consistent with his own 0.3298 and with his 09-29 "you can get to 0.3 with exclusive
+  public data". He has now put a public-data ceiling just above where he sits, and he has been FLAT for three days.
+- **10-11 21:28**: "wow page 2 is full of multi-account cheaters now lol".
+- **10-11 23:44**, to wsq: asks whether "Ava Brown" and "HY H", which carry almost identical six-member profiles to
+  wsq's team, are a coincidence.
+No new technical content from him beyond the >0.3 ceiling.
+
+### The leaderboard above us is substantially inflated
+wsq (10-11): **亚玟 孙, 刘霞, Laputa and JunChen have identical PDS and MSE to seven decimal places.** Jay: "at least
+15 teams in the top 50 are highly consistent across the board". dewei disclaims Vivian Xu; wsq disclaims 刘霞.
+This matches what our own leaderboard pull showed on 10-11 without my drawing the conclusion: ranks 10-13 were
+HY H 0.2943, Ava Brown 0.2942, SQ W 0.2942, Anna Xie 0.2940 with near-identical members. **Treat "top-10 median" as
+contaminated; the honest comparators are Illumina, cqawesome, and the few teams with distinct profiles.**
+
+### The strategically important message (Jay, 10-12 03:10)
+"Having more submissions doesn't just mean you can overfit the leaderboard ... **public data right now is so scarce
+that certain underlying mechanisms can only be confirmed through submission feedback. And those confirmed mechanisms
+will clearly give an advantage in the next round.**"
+That is independently the conclusion this campaign reached on 10-12: no local fixture sits in the board's regime, so
+the board is the only instrument. It also explains the multi-account incentive. porus (10-11): last year's final had
+no live ranking, released on the final day -- so expect D/E/F to be blind, as assumed.
+
+### Arc's new blog, "Behind the Data" (linked from #announcements, NEW since the last review)
+https://arcinstitute.org/news/behind-the-data-virtual-cell-challenge-2026
+- **The six lines span three types: hTERT-immortalized healthy-tissue lines, cancer lines with tumour-characteristic
+  mutations, and lineage-diverse lines distinct from 2025's H1.** Selection was on tissue of origin, lineage and
+  disease status. Our DepMap identification makes A/B/C Jurkat / HeLa / CAL33 -- all cancer. **So D/E/F very likely
+  contains the hTERT-immortalized and lineage-diverse lines.** `replogle_rpe1` (hTERT RPE-1) and
+  `telohaec_schnitzler` (hTERT TeloHAEC) are both already built in our atlas and both are UNUSED in the production
+  fusion. That is a concrete D/E/F preparation item.
+- The same sgRNA sequences were used in **every** cell line; 100 NTCs per experiment; custom 10x Flex probes recapture
+  the sgRNA.
+- **Targets were kept only if they reached >= 80% median on-target knockdown**, and each line was pre-screened for
+  high CRISPRi activity. Over 10,000 perturbations profiled per line; the challenge exposes 300.
+- Median ~500 cells per perturbation, subsampled to 400; ~50,000 control cells per experiment (we are given 18,400);
+  median ~20,000 UMI per cell -- matching A/B/C's measured 20,109 / 19,946 / 20,034.
+- **Same protocol, same platform, same pipeline, same time point, narrow MOI, NTCs pooled within experiment**, all to
+  keep lines comparable. This independently supports the 10-12 finding that A/B/C differ by <5% on every control
+  statistic, and predicts D/E/F will too.
+
+### OPEN COMPLIANCE RISK: resampling the provided NTC cells
+#submission thread (Max, 10-09, "Constructing predicted cells: is resampling the provided NTC cells allowed?") quotes
+the About the Data page -- the provided control cells are model inputs only and should not be copied into predictions
+-- and asks whether bootstrapping them and applying predicted fold-changes is allowed **for the final entry**.
+**The only reply is from another competitor** (Mauro DiNuzzo, "Yes go ahead, that's what almost everybody's using").
+**No organizer has answered.** Our emitter's default `base='bootstrap'` resamples exactly those released control
+cells, and every E/G-series entry uses it. `Emitter(base='nb')` generates base cells from a fitted model instead and
+was score-neutral on H1 (0.1334 vs 0.1320) but has never been confirmed on the board. **Recommend spending one
+validation slot on `base='nb'` so a compliance-safe artifact exists before 10-22.**
+Also from that thread, a competitor data point: K562 fold-changes rendered this way scored **-0.02**, HCT116 worse.
+
+### Ops
+- **CLI: we run 0.2.0; 0.2.2 is current on PyPI.** Teams report a FAILED submission permanently holding the in-flight
+  slot and blocking all further submissions (Arg Arginine, >24h, survived the daily reset); Viet reports 0.2.2 fixes
+  it. Our own state is clean (`in_flight: 0`, spent 2/2 today). **Upgrade AFTER tonight's uploads, not before**, then
+  re-verify with `vcc prep --dry-run` ahead of the 10-14 slot.
+
+## 2026-10-12 (Claude, later) — per-context response depth: confounded, not usable. New drive, data moved, iPSC closed.
+
+### REFUTED (and nearly shipped as a false positive): predicting a context's response depth from its control cells
+`scripts/context_response_depth.py`. cqawesome's hint is "calibration and probing of the cell line perturbation response
+depth ... strong or weak responder", and our pipeline calibrates every context to the same B/claim 0.92, so this looked
+like the one untested reading. Measured disattenuated response depth over a common 6,004-gene set for 12 screens with
+control cells: **16.2 to 544.0, a 33.6x spread.**
+
+First pass said `genes_over_5cpm` predicted it at Spearman **0.935**, LOO r +0.644, with every other statistic negative.
+**That was an artifact of my own design.** I computed the statistic on the COMMON gene set, so it spanned only
+5,888-6,004 -- a 2% range -- and the log-log slope came out 130.5. Extrapolating to A/B/C's ~9,900 predicted depths of
+1e30, which is what exposed it.
+
+Recomputed on each screen's own axis (real range 7,679-11,346, 1.48x) the relationship **flips sign**: Pearson -0.554,
+Spearman -0.608, LOO r +0.371. The table says why:
+
+| screens | genes kept | measured depth |
+|---|---|---|
+| Replogle / Nadig (gwps, rpe1, k562-ess, jurkat, hepg2) | 7,679-9,024 | 124-544 |
+| Orion / KOLF / H1 / TeloHAEC | 16,823-17,525 | 16-91 |
+
+Screens filtered to ~8,000 well-expressed genes concentrate the response into fewer, better-measured dimensions;
+screens keeping ~17,000 dilute it. **"Response depth" as measurable from our corpus is dominated by each screen's gene
+filtering, not by cell-line responsiveness, and the two cannot be separated with this data** -- isolating the biology
+would need one library across many lines, which only Nadig provides (4 contexts, too few).
+
+**And there is probably little to fix anyway.** A/B/C are one platform, one pipeline, one gene axis, and their control
+statistics are nearly identical: genes>5 CPM 9,923 / 9,610 / 10,124 (within 5%) at median UMI 20,109 / 19,946 / 20,034
+(within 1%). A uniform B/claim 0.92 across the three is not obviously mis-set. Per-context amplitude calibration is
+closed unless the board says otherwise. Note this is the SEVENTH structural idea measured and refuted since 10-11.
+
+### Infrastructure
+- **4 TB WD Blue SATA SSD** installed and mounted at `/mnt/scidrive` (ext4, label `scidrive`, UUID
+  `ccb2cd8d-6963-4284-a4f2-5dc9e5dfd5c6`, fstab by UUID with `noatime,nofail`, `-m 0` so all 3.6 TiB is usable). A
+  separate mount, not merged into root: no LVM reshape across a disk full of campaign data, and it stays general
+  purpose. It is SATA (~550 MB/s) against the NVMe root (~3,500 MB/s), so cold/bulk data only; builds stay on NVMe.
+  This box has neither gdisk nor fdisk/sfdisk, only parted.
+- **`~/vcc-data/raw` moved to `/mnt/scidrive/vcc-data/raw`** with a symlink left behind; copy-verify-then-delete, src
+  and dst matched exactly at 357,418,176,906 bytes / 1,588 files. **NVMe free 785 GB -> 1.1 TB.** 123 tests pass and
+  the atlas reads through the symlink unchanged.
+- **IGVF iPSC-cardiomyocyte screen: investigated, not acquired.** Detail in the technical-decisions memory. The counts
+  h5 has no guide capture, the 113 GB h5ad has no guide/target column in obs (probed remotely, 113 GB not spent), and
+  the only file with the assignments is a 71 GB DENSE pandas DataFrame pickle needing ~71 GB RAM against this box's 62.
+  Value of one more source over 29% of the panel: +0.001..+0.003. Not worth it.
+  `scripts/remote_h5ad_obs.py` now probes with a ranged GET instead of HEAD (presigned S3 URLs 403 on HEAD).
+
 ## 2026-10-12 (Claude) — G2 0.24294 new best but +0.0008; E7 regressed; six structural ideas measured and all six are negative
 
 ### Board, 10-12

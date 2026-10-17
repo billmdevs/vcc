@@ -23,10 +23,18 @@ class RangeFile(io.RawIOBase):
     def __init__(self, url, block=4 << 20):
         self.url, self.block, self.pos, self.cache, self.fetched = url, block, 0, {}, 0
         self.session = requests.Session()
-        head = self.session.head(url, allow_redirects=True, timeout=60)
-        head.raise_for_status()
-        self.size = int(head.headers['Content-Length'])
-        self.headers = {k: head.headers.get(k) for k in ('Last-Modified', 'ETag', 'Content-Length')}
+        # A presigned S3 URL is signed for GET, so HEAD comes back 403 and the signature expires
+        # on a timer. Ask for one byte instead: Content-Range carries the total size, and every
+        # later block re-requests the ORIGINAL url so each one picks up a fresh redirect.
+        probe = self.session.get(url, headers={'Range': 'bytes=0-0'}, allow_redirects=True, timeout=60)
+        probe.raise_for_status()
+        if 'Content-Range' in probe.headers:
+            self.size = int(probe.headers['Content-Range'].split('/')[-1])
+        elif probe.status_code == 200:                      # server ignored Range
+            raise IOError('server does not support range requests')
+        else:
+            self.size = int(probe.headers['Content-Length'])
+        self.headers = {k: probe.headers.get(k) for k in ('Last-Modified', 'ETag', 'Content-Range')}
 
     def readable(self):
         return True
@@ -45,7 +53,8 @@ class RangeFile(io.RawIOBase):
         if index not in self.cache:
             start = index * self.block
             stop = min(start + self.block, self.size) - 1
-            response = self.session.get(self.url, headers={'Range': f'bytes={start}-{stop}'}, timeout=300)
+            response = self.session.get(self.url, headers={'Range': f'bytes={start}-{stop}'},
+                                        allow_redirects=True, timeout=300)
             if response.status_code != 206 or len(response.content) != stop - start + 1:
                 raise IOError(f'Range request failed for bytes {start}-{stop}: HTTP {response.status_code}')
             self.cache[index] = response.content
