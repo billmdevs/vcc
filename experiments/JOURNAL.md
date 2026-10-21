@@ -1,3 +1,1275 @@
+## 2026-10-21 (Claude, 20:47 UTC) — `final_nblib_dc2` rehearsal on the synthetic D/E/F bundle: PASSED end to end
+
+`campaign/20261021/final_synth_def_nblib_dc2` (20:05 -> 20:46, 41 min): identify -> effects -> cell blend ->
+percell_finish -> shared response -> DC2 sizes (`dc2/cell`) -> joint-z call priority on the DC2 head -> entry models
+v3 / v7 -> pooled bulk -> nb_lib emission -> two calibration rounds (alpha 1.28 -> 1.589 / 1.484 / 1.539; B/claim
+0.9995 / 0.9995 / 1.0021) -> `vcc prep` 0.3.0 -> `validate_vcc` OK. pipeline.json records recipe `final_nblib_dc2`,
+base nb_lib, dc2 1. Operational readiness only (synthetic bundle = A/B/C controls relabelled; never submit it).
+The final default is still `final` (NB) pending Bill's choice.
+
+## 2026-10-21 (Claude, 20:18 UTC) — call-membership probe (diagnostic, no decision): detectability dominates
+
+Before building a learned DE-membership model (the call-selection-only step in Codex's plan), the share of each
+fixture's reference DE genes that land inside the call set, by ranking (same live tested genes, same budget):
+| ranking | H1 (4,000 calls) | HepG2 (3,647) | Jurkat (3,349) |
+|---|---|---|---|
+| production |call| x CPM^0.35 | 0.591 | 0.623 | 0.713 |
+| |call| only | 0.513 | 0.534 | 0.619 |
+| control CPM only (same genes for every target) | 0.590 | 0.712 | 0.809 |
+| joint evidence |z| | 0.472 | 0.574 | 0.606 |
+| |call| x CPM^0.7 | 0.638 | 0.664 | 0.766 |
+| DC2 sign confidence | 0.408 | 0.551 | 0.586 |
+Reference membership is driven mostly by expression (detection power); our predicted size adds information on top.
+The 0.35 exponent was tuned end to end on H1 (10-19: 0.15/0.25/0.35/0.5 -> +0.0026/+0.0035/+0.0048/+0.0037), so
+higher recall is not higher score (fid and reach also count); HepG2/Jurkat have 100-cell references and are the least
+Arc-like for this question, so no exponent sweep on them. A learned membership model (DM1) must beat the production
+ranking's recall AND the emitted-cell score; proposed, not pre-registered yet.
+
+## 2026-10-21 (Claude, 20:04 UTC) — final options ready: nb_lib x DC2 combination, DC2 wired into the pipeline, release inspection
+
+- **Combination check (NOT pre-registered; one seed; board units vs production NB s0):**
+  | context | nb_lib alone | DC2 alone | nb_lib + DC2 |
+  |---|---|---|---|
+  | H1 | +0.00213 | +0.00024 | **+0.00343** |
+  | HepG2 | +0.02986 | +0.01476 | **+0.04638** |
+  | Jurkat | +0.05639 | +0.00850 | **+0.07134** |
+  Roughly additive; the combination is the best arm in every context. (Fixture-scaled overall, production NB ->
+  combination: H1 0.19043 -> 0.19469, HepG2 0.12452 -> 0.22563, Jurkat 0.10040 -> 0.26128.)
+- **DC2 in the pipeline (`final_pipeline.py --dc2 1`; recipes `final_dc2`, `final_nblib_dc2`; default unchanged):**
+  model `dc2/model_FINAL.pkl` trained on all six public destinations (no outer exclusion; inner calibration folds still
+  remove each held-out destination's family/lab; 20 tables, 4 unbuildable skipped). Step `final-sizes` resizes the
+  finished head after the shared response (signs, calls, order unchanged; refuses any sign change). On r21a's A/B/C
+  heads: mean |lfc| (live tested) 0.243 / 0.256 / 0.256 -> 0.250 / 0.266 / 0.266, size ratio median 1.04-1.05
+  (`campaign/20261021/dc2_abc`); on the synthetic D/E/F rehearsal +6%. A full `final_nblib_dc2` rehearsal on the
+  synthetic bundle is running (`campaign/20261021/final_synth_def_nblib_dc2`).
+- **`scripts/final_inspect.py`** (Codex's checklist): gene axis vs reference; per-context control depth (UMI quantiles,
+  CV) with an optional zero-effect NB / nb_lib / bootstrap DE test on two halves of the released controls; DepMap /
+  atlas identity with the runner-up margin and stability across two control halves; panel coverage (corpus screens,
+  incumbent corpora, per-cell head sources). On A/B/C: e.g. C median UMI 20,034, CV 0.44, top line CAL33 r 0.842;
+  1 panel target has no incumbent corpus (its per-cell head is zero); corpus coverage median 7 screens per target.
+- **Correction:** at ~19:22 I told Bill the production head's sign accuracy was near chance on HEK293T (0.530) and
+  H1 (0.526). Wrong: those row means counted genes where the head predicts exactly zero as wrong. On rows with a
+  nonzero sign, averaged per target, the production head beats W2's identity fusion on all six destinations (HCT116
+  0.754 vs 0.650, HEK293T 0.633 vs 0.604, GWPS 0.695 vs 0.637, K562-ess 0.691 vs 0.598, RPE1 0.683 vs 0.569, H1
+  0.571 vs 0.561). The "narrow per-cell sources" idea is dropped.
+
+## 2026-10-21 (Claude, 19:47 UTC) — DC2 PASSES its pre-registered bar (production-trained, leak-free, calibrated sign confidence)
+
+Run exactly as pre-registered at 18:55 (`dc2_production_confidence.py`, `de_cal/results_dc2.json`, models
+`dc2/model_*.pkl`, reliability `dc2/fit_*.json`). Invariance checks PASSED for real (normal rebuild max diff 0.0,
+perturbed-forbidden rebuild 0.0; HepG2/Orion-HCT116 and H1/RPE1). 31 production-head tables built; 8 inner-fold
+tables were unbuildable leak-free and skipped (a K562 destination in the fold that bans Orion -- or the reverse -- has
+no allowed incumbent corpus, so production's head is zero there); the Orion and K562 inner folds therefore train on
+1 table (H1 outer) or 2 (HepG2/Jurkat outer). Candidate: same signs, calls, order, bulk; only per-cell sizes (mean
+|lfc| on live tested entries +5% H1, +8% HepG2, +10% Jurkat).
+
+Change in BOARD units (raw delta / board span; six-member mean), cand2 - production:
+| context (targets) | generator, seed | pds | mse | nmae | fid | reach | jac | overall | fixture-scaled overall |
+|---|---|---|---|---|---|---|---|---|---|
+| H1 (97) | NB s0 | +0.0002 | -0.0050 | +0.0097 | +0.0153 | -0.0200 | +0.0011 | **+0.00024** | 0.19043 -> 0.19131 |
+| H1 | NB s1 | +0.0002 | -0.0050 | +0.0095 | +0.0152 | -0.0162 | +0.0011 | **+0.00082** | 0.18909 -> 0.19059 |
+| H1 | boot s0 | +0.0002 | -0.0050 | +0.0099 | +0.0097 | -0.0072 | -0.0004 | +0.00121 | 0.19150 -> 0.19350 |
+| HepG2 (42) | NB s0 | +0.0039 | +0.0014 | +0.0619 | -0.0012 | +0.0231 | -0.0006 | **+0.01476** | 0.12452 -> 0.14866 |
+| HepG2 | NB s1 | +0.0039 | +0.0014 | +0.0623 | -0.0005 | +0.0439 | -0.0008 | **+0.01836** | 0.12207 -> 0.15233 |
+| HepG2 | boot s0 | +0.0039 | -0.0023 | +0.0600 | +0.0290 | +0.0577 | +0.0013 | +0.02493 | 0.19783 -> 0.24757 |
+| Jurkat (20) | NB s0 | 0.0000 | +0.0160 | +0.0465 | +0.0041 | -0.0154 | -0.0001 | +0.00850 | 0.10040 -> 0.11243 |
+| Jurkat | NB s1 | 0.0000 | +0.0161 | +0.0466 | +0.0040 | +0.0063 | +0.0001 | +0.01219 | 0.08786 -> 0.10507 |
+| Jurkat | boot s0 | 0.0000 | +0.0076 | +0.0455 | -0.0023 | +0.0402 | -0.0028 | +0.01471 | 0.24589 -> 0.26417 |
+
+Raw nmae, production -> cand2 (NB s0): H1 0.8347 -> 0.8288, HepG2 0.8682 -> 0.8305, Jurkat 0.8687 -> 0.8404.
+**Bar:** (1) target-weighted H1+HepG2 mean (NB, s0-s1) **+0.00537 > 0 yes**; (2) H1 +0.00053, HepG2 +0.01656, neither
+< -0.003 **yes**; (3) raw nmae better in H1 and HepG2 on both seeds **yes** (and Jurkat). Jurkat (additional
+evidence) +0.01035, not contradicting. Bootstrap agrees in sign everywhere. **PASS -> a final candidate; Bill decides.**
+Regressions: H1 reach -0.016 to -0.020 (NB) / -0.007 (boot); H1 mse -0.005 (raw 2.9962 -> 3.0010: the carriers do not
+pin the group sums exactly when per-cell sizes change); HepG2 fid and jac -0.001; Jurkat reach -0.015 on s0 (+0.006 s1).
+Coverage limits: 159 targets in three contexts; HepG2/Jurkat references have 100 cells and shallow depth (median
+12k / 7-8k), unlike Arc's ~20k / 400 cells -- the large gains are on those two; on H1, the Arc-like context, the
+gain is small (+0.0005) and H1 is where production's table was fitted (in-sample for the baseline). Isotonic
+reliability is reported on the data it was fitted on. No board forecast is made (the proxy multiple is not a
+forecast); the effect on D/E/F is unmeasured.
+
+## 2026-10-21 (Claude, 19:20 UTC) — NB diagnosis CLOSED (47 of 120 min): validated repair `nb_lib`; final default NOT changed
+
+Result of the bounded NB investigation (design and stage table in the 18:55 entry below):
+- **Cause (measured, not assumed):** NB's base draw puts every cell at ~20,000 counts. Its own fit attributes part of
+  each gene's variance to the controls' depth variation, so where real depths vary (HepG2 median 12k, CV 0.59;
+  Nadig Jurkat median 7-8k, CV 0.6) its cells carry too few zeros and the rank test calls thousands of genes "up"
+  (zero effect: ~2,500 genes per group in BOTH the same-batch and held-out-batch splits; bootstrap 0-7). Not batch;
+  not mean matching, tilting or carriers (the excess is present in the raw draw). On A's released controls (depth
+  ~20k) the same test gives NB 2.5-7 genes: small, as r21b's -0.00115 on the board suggested.
+- **Repair `nb_lib` (v2):** NB drawn at per-cell depths from a log-normal fitted to the controls' totals (two
+  parameters; no count or total copied), then every cell put on the common depth exactly as bootstrap does with a
+  real cell. v1 (no rescale) moved the emitted fold changes (H1 raw nmae 0.8347 -> 0.8641) and is superseded.
+- **Validation (criteria written 18:59, before H1 / A/B/C were seen) -- all PASS:**
+
+| fixture (official six-member scorer, fixture anchors) | NB | bootstrap | nb_lib v2 |
+|---|---|---|---|
+| HepG2 seeds 0 / 1 / 2 | 0.12452 / 0.12207 / 0.12146 | 0.19783 / 0.20252 / 0.20060 | 0.19033 / 0.18168 / 0.18361 |
+| H1 seeds 0 / 1 | 0.19043 / 0.18909 | 0.19150 / 0.18983 | 0.19259 / 0.19308 |
+
+  HepG2 raw (seed 0, NB -> v2): fid 0.5621 -> 0.5926, jac 0.0571 -> 0.0684, mse 1.2607 -> 1.2281, reach 0.3964 ->
+  0.4072, nmae 0.8682 -> 0.8684 (bootstrap 0.8620), pds unchanged; about +0.03 overall in board units. H1 raw (seed
+  0): nmae 0.8347 = NB, fid 0.5440 -> 0.5471, reach 0.2770 -> 0.2752, jac 0.0578 -> 0.0593.
+  A/B/C rebuild of r21a with `nb_lib` (`campaign/20261021/r21a_nblib`): B/claim 1.0011 / 1.0014 / 1.0017 (= r21a),
+  emitted calls on A median 3,170 (q25 3,112, q75 3,229) vs r21a 3,232 (-1.9%).
+- **Status:** `--base nb_lib` and recipe `final_nblib` (= r21a + nb_lib) are available; tests cover it (the shipped
+  'nb' draw is byte-identical). **The final default stays `final` (NB) -- Bill decides.** Recommendation: make
+  `final_nblib` the default; it removes NB's depth-mismatch risk (large if D/E/F controls are not ~20k deep, small if
+  they are) at no measured cost. Not board-tested (no validation slot left). Check the released D/E/F control depth
+  either way.
+- Side finding: W2's `build_table` broke ties in target DE size by polars' (non-deterministic) group order, so the
+  last few targets at the 300 cut could differ between builds; fixed (ties by name). The DC2 invariance check caught
+  it: its first run "passed" with inf <= inf; it now fails unless a normal rebuild is reproducible.
+
+## 2026-10-21 (Claude, 18:55 UTC) — NB diagnosis (bounded, started 18:33); DC2 PRE-REGISTERED (before any DC2 table)
+
+Bill (10-21 evening): NB investigation first, two-hour limit; HepG2 same-batch AND held-out-batch splits, matched
+coverage and cell counts, disjoint fitting/scoring controls, fixed seeds, a zero-effect control, stage by stage; do not
+assume batch; keep the final default unchanged while diagnosing. Then DC2 = DC1 with repaired inner calibration folds
+and confidence trained on PRODUCTION predictions; Jurkat as additional evidence only. Also fixed: the two DC1 score
+processes overwrote one results.json (HEPG2 entries lost) -> results now per tag with a locked merge; DC1 rebuilt from
+its logs and frozen read-only in `de_cal/dc1_results.json`.
+
+### NB diagnosis (`scripts/nb_diagnosis.py`, `campaign/20261021/nb_diag/results.json`)
+HepG2: scoring pool = a random half of the evaluation-batch controls (1,213); fitting pool = the other half
+(same-batch) or 1,213 visible-batch controls (held-out-batch); 3 seeds; official-settings DE (`compute_de`); genes
+tested in every arm (9,018-9,020). Median significant genes per 400-cell group (seeds 0/1/2):
+| | stage | NB | bootstrap |
+|---|---|---|---|
+| same-batch | zero effect, raw draw | 3,014 / 2,873 / 2,686 (92% up) | 0 / 0 / 0 |
+| same-batch | zero effect, through `_base_cells` | 2,584 / 2,495 / 2,216 | 0 / 0 / 0 |
+| same-batch | full emission: inside / outside the 3,646 calls | 2,566 / 2,431 | 1,573 / 125 |
+| held-out-batch | zero effect, raw draw | 2,765 / 2,570 / 2,446 (91% up) | 4 / 0 / 7 |
+| held-out-batch | full emission: inside / outside calls | 2,506 / 2,291 | 1,514 / 128 |
+**The excess is in the base generator itself and is NOT batch** (same-batch is no better). Cause measured: NB draws
+every cell at ~20,000 counts (library-size CV 0.02) while HepG2's controls run 6k-30k (median 12k, CV 0.59); NB cells
+then have 6-14 points FEWER zeros per gene than real cells (by CPM quartile -0.058/-0.104/-0.145/-0.100; mean
+log-CPM +0.37) and the rank test reads that as "up". Bootstrap keeps each real cell's zeros (diff +0.001..+0.006).
+A, same zero-effect test on released controls (2,000 / 2,000, 3 seeds): NB 2.5-7 genes, bootstrap 0 -- A's depth is
+~20k, so the mismatch is small there (consistent with r21b's -0.00115).
+Repair under test: base `nb_lib` -- NB drawn at per-cell depths from a log-normal fitted to the controls' totals
+(two parameters, nothing copied). v1 (cells left at their drawn depths): zero-effect DE 11-63 genes; official
+six-metric HepG2 0.20491 / 0.21040 (seeds 0/1) vs NB 0.12452 / 0.12207 and bootstrap 0.19783 / 0.20252 -- BUT on H1
+0.18032 vs NB 0.19043 (raw nmae 0.8641 vs 0.8347): varying cell depths moved the emitted fold changes. v2 (each cell
+then put on the common depth, as bootstrap does with a real cell) is being validated now (HepG2 3 seeds, H1 2 seeds,
+A/B/C rebuild of r21a for B/claim and emitted calls). The final default stays `final` (NB) until Bill decides.
+**v2 pass criteria (written 18:59, after seeing v2's HepG2 numbers, BEFORE its H1 / A/B/C numbers):** HepG2 v2 > NB
+on all 3 seeds (seen: 0.19033 / 0.18168 / 0.18361 vs 0.12452 / 0.12207 / 0.12146 -- pass); H1 v2 >= NB - 0.002
+(fixture scale) on both seeds; A/B/C rebuild B/claim within 0.005 of r21a's 1.0011 / 1.0014 / 1.0017 and emitted
+calls on A within 3% of r21a's median 3,232. All pass -> recommend `final_nblib` as the final default (Bill decides).
+
+### DC2 (pre-registered; DC1 stays FAILED and frozen)
+- **Change vs DC1 (only how p is learned; used exactly where DC1 used it -- l1opt's per-cell sizes, for the FINAL
+  emitted sign; signs, calls, order, bulk, generator and seeds unchanged):** (1) training tables are built from the
+  EXACT finished production head of each public destination (incumbent minus its own family/lab corpora; cell blend
+  mu 0.75 / se 2.0 with production's line boosts minus banned screens; control-PCA on the destination's controls;
+  production's shared-response rule with the destination's own family hidden: HCT116 -> epithelial 0.4, others
+  none), labelled on the final sign; (2) inner calibration folds repaired: fold i's training tables also remove the
+  held-out destination's family/lab from every input; (3) isotonic map fitted separately on the pooled inner
+  out-of-fold predictions; (4) study-level evidence features (one vote per family: covering families, families
+  agreeing/disagreeing at |z| > 2, family Stouffer z) next to W2's; (5) a leakage-invariance check (perturb every
+  forbidden screen's arrays; the table must not change beyond run-to-run noise) must pass for one destination per
+  outer context before the tables are used. `scripts/dc2_production_confidence.py`.
+- **Contexts:** H1 (97 targets; production's table is in-sample here), HepG2 (42; independent), Jurkat official-test
+  view (20; independent; ADDITIONAL EVIDENCE ONLY). Emission seeds 0 and 1. Primary generator NB (DC1's setting,
+  the current final default); bootstrap reported as a consistency check.
+- **Bar (adopt as a final candidate for Bill's decision only if all hold):** (1) the target-weighted mean over H1 and
+  HepG2 of cand2 - base overall in BOARD units (raw deltas / board spans, six-member mean, averaged over the two seeds)
+  > 0; (2) neither H1 nor HepG2 below -0.003; (3) raw nmae better in both. Jurkat is reported; if it is below -0.003
+  the result is "mixed" and goes to Bill even when (1)-(3) pass. All six metrics raw and scaled per context, the
+  OOF reliability tables and the invariance results are reported either way.
+
+## 2026-10-21 (Claude, 17:40 UTC) — r21b (NB) 0.28291 = -0.00115 vs r21a; DC1 FAILS its bar; NB over-emits under a batch split
+
+### Board: the generator comparison on the current recipe (r21a's exact inputs, only the base cells differ)
+| entry | overall | pds | mse | nmae | fid | reach | jac |
+|---|---|---|---|---|---|---|---|
+| r21a bootstrap `VWVoqpgHNmNahBDMWVbb` | 0.28406 | 0.76731 | 0.44154 | 0.21168 | 0.04901 | 0.22975 | 0.00506 |
+| **r21b NB `QdGTdgk9IENAy5ynlxfq`** | **0.28291** | 0.76731 | 0.44058 | 0.21253 | 0.04767 | 0.22491 | 0.00444 |
+| NB - bootstrap | **-0.00115** | 0.00000 | -0.00096 | +0.00085 | -0.00134 | -0.00484 | -0.00062 |
+
+Raw: pds 0.84609 both; mse 0.56919 vs 0.56829; nmae 0.87198 vs 0.87245; fid 0.52692 vs 0.52732; reach 0.27858 vs
+0.28290; jac 0.03202 vs 0.03224. Forecast 0.2834 (0.2822-0.2846): inside, below centre. Displayed now: r21b, rank
+70/1633 (no restore, as Bill approved). **The NB price on A/B/C is ~0.001, mostly reach.** The 10-16 -0.00068 was the
+same order.
+
+### DC1 result (official tier-A scorer on emitted cells; each fixture's own anchors)
+| context | arm | overall | pds | mse | nmae | fid | reach | jac |
+|---|---|---|---|---|---|---|---|---|
+| H1 (97 t) | base_nb | 0.19043 | 0.79241 | 0.0 | 0.20763 | -0.01252 | 0.15325 | 0.00181 |
+| H1 | cand_nb | 0.18835 | 0.79427 | 0.0 | 0.19211 | -0.00530 | 0.14794 | 0.00107 |
+| H1 | **cand - base** | **-0.00208** | +0.00186 | 0 | **-0.01552** | +0.00722 | -0.00531 | -0.00074 |
+| HepG2 (42 t) | base_nb | 0.12452 | 0.99428 | 0.0 | 0.02519 | -0.31577 | 0.01063 | 0.03280 |
+| HepG2 | cand_nb | 0.14090 | 0.99880 | 0.0 | 0.12116 | -0.32529 | 0.02062 | 0.03011 |
+| HepG2 | **cand - base** | **+0.01638** | +0.00451 | 0 | **+0.09597** | -0.00952 | +0.00999 | -0.00270 |
+
+Raw nmae: H1 0.8347 -> 0.8437 (worse), HepG2 0.8682 -> 0.8344 (better). In BOARD units (raw deltas / board spans):
+H1 -0.0027 overall, HepG2 +0.0104. **Bar: HepG2 > 0 yes; H1 >= -0.001 NO; nmae better on both NO -> NOT adopted;
+production's H1-fitted table stays.** The two contexts disagree in sign, and the one that favours production is
+the one where production's table was fitted. A third context (Jurkat official-test fixture, 20 targets) could
+adjudicate; not run -- Bill's call.
+Coverage: 97 + 42 targets; HepG2 references are 100 cells (median 92.5 real DE genes; nmae over ~30/42 targets);
+mse is floored at 0 on both fixtures (the old incumbent bulk channel, raw mse 3.0 / 1.26, identical across arms);
+pds/mse moved slightly between arms (carriers do not pin the group sums exactly). The production-matched heads are
+better than the 10-06 H1 head on every DE member (H1 raw nmae 0.835 vs 0.879, fid 0.544 vs 0.535, reach 0.277 vs
+0.240, jac 0.058 vs 0.057).
+
+### Generator on the fixtures (base_boot - base_nb, same head and seeds)
+- H1: overall +0.00107 (fid +0.0111, reach -0.0098, jac +0.0051, nmae 0) -- the same small price as the board.
+- **HepG2: overall +0.07331** (fid +0.3727, jac +0.0481, nmae +0.0177); in board units **~0.03**. Cause measured:
+  NB emits a median **5,094** significant genes per target vs bootstrap's **1,686** (calls 3,647; real 92.5). On H1
+  NB emits FEWER than bootstrap (3,604 vs 3,828 of 4,000 calls), as on A/B/C (3,168 vs 3,232).
+- HepG2's fixture is a held-out-BATCH split (visible and scoring controls from different GEM batches); H1's and the
+  board's are not (as far as A/B/C shows). **So NB is cheap when the scoring controls match the released ones and
+  expensive when they differ by batch: a tail risk for the final that Arc's written answer would remove.** Our
+  pre-upload check (`emitted_calls.py`) tests against the released controls and cannot see it.
+
+## 2026-10-21 (Claude, 17:20 UTC) — repairs done; DC1 DE calibration test PRE-REGISTERED (before any run)
+
+Bill: "First repair the missing-gene error in the silence analysis, the W2 outer-fold feature leakage, and the
+oracle-scaled MSE evaluation. Then run one production-matched DE calibration experiment with independent-context
+confirmation and actual emitted-cell scoring."
+
+### Repairs (all three done)
+1. **Silence analysis, missing genes** (`unexpressed_target_check.py`, now `..._repaired.csv`). The first version read
+   a gene the screen never MEASURED as CPM 0 = "unexpressed", and an unmeasured/unannotated neighbour as "not
+   expressed". The Replogle screens keep only ~8k expressed genes (GWPS 7,679, K562-ess 7,938, RPE1 8,259 of 18,533),
+   so their entire "CPM < 0.1" group was unmeasured targets: **the GWPS 0.52 / K562-ess 0.54 / RPE1 0.23 empty shares
+   in the 17:05 entry are void** -- those screens have ZERO measured unexpressed targets. Only the whole-transcriptome
+   screens inform the question: measured, CPM < 1, no expressed (measured) neighbour within 10 kb: HCT116 5,112
+   targets empty 0.415 (expressed targets 0.296), HEK293T 4,406 empty 0.635 (0.441); pooled CPM < 0.1 0.518, CPM
+   0.1-1 0.515. Conclusion unchanged -- at the ~47% break-even, one screen above and one below, so no silence rule --
+   but it now rests on two screens, not five.
+2. **W2 outer-fold leakage** (`w2_sign_confidence.py fold_tables`, `cv --leak-free`, `w2/cv_leakfree.json`). The
+   first CV trained each fold on destination tables whose evidence features and identity prediction were built with
+   the TEST screen (and its lab/family siblings) among the sources (e.g. the HCT116 fold trained on K562 rows whose
+   evidence included HCT116 and HEK293T; the H1 fold on rows using Whitehead H1). 18 training tables rebuilt per outer
+   fold without them. Replayed reach, GBM vs joint evidence, leaky -> leak-free: HCT116 0.471 -> 0.495 (jz 0.299),
+   HEK293T 0.277 -> 0.273 (0.174), GWPS 0.391 -> 0.386 (0.284), K562-ess 0.335 -> 0.336 (0.168), RPE1 0.442 -> 0.439
+   (0.100), H1 0.061 -> 0.062 (0.045); better than jz 6/6, mean +0.1535 (leaky +0.151). **The leak did not inflate
+   W2's CV.** (Replayed reach is still not emitted reach -- the 10-20 H1 end-to-end tests are why W2 was not shipped.)
+3. **Oracle-scaled MSE** (`xcontext_gate.mse_at`, `best_scale`; `panel_screen_endw.py` reports both). `mse_raw` refits
+   the scale to the TRUTH for every arm. Re-screened v7 (S select + C confirm) with one scale shared by all arms (the
+   reference arm's fitted scale) and at the emitted scale (s = 1): for every norm-preserving end mix the shared-scale
+   differences equal the oracle's to ~1% (v7 end 0.3: ALL-7 -0.00128 vs -0.00129, C -0.00063 vs -0.00063, same pass
+   counts); the oracle only hid harm from arms that change direction a lot (v7 alone ALL-7 +0.0269 oracle vs +0.0378
+   shared). s = 1 compresses every difference ~6x because these screens' truths are 1.7-15x larger than our pooled
+   rows (fitted reference scales 1.73-14.96) -- a screen-to-destination magnitude mismatch, not a better proxy.
+   **The v7 decision does not change; the board's ~9x mse multiple over the screen is not a scale artifact.**
+
+### DC1 (pre-registered): where l1opt's sign confidence comes from
+Production sizes each per-cell DE entry by l1opt with p = P(sign right | DE) from a table FITTED ON H1 (|c| decile x
+joint-evidence bin). The final contexts are new lines, so that table runs out of sample there.
+- **Candidate:** p = isotonic-calibrated W2 GBM (leak-free: the evaluated context's family/lab out of training
+  destinations and sources; isotonic map from leave-one-destination-out predictions). Same tau map, quantile table,
+  kappa 1.15, signs, generic, call set and order, bulk channel, generator, seeds: ONLY the per-cell sizes differ.
+- **Contexts (real held-out cells, official six-member tier-A scorer):** H1 fixture (150 targets; the baseline table
+  is IN-SAMPLE here) and HepG2 fixture (42 targets, 100 cells each, 9,024 genes; independent for both arms -- Nadig
+  HepG2 and Jurkat removed from every source, the joint evidence and W2's training).
+- **Production-matched head:** rebuilt per context with production's construction (incumbent export, cell blend mu
+  0.75 / se 2.0 with production's line boosts minus the evaluated screens, control-PCA 100/0.5/0.2, joint-z l1opt,
+  the production shared-response rule, calls by |call| x CPM^0.35 ordered by joint evidence, grade 0.9, push 0.6,
+  16 carriers, spread 0.3, 400 cells, NB generator = final default). Arms: base_nb, cand_nb, base_boot.
+- **Bar (adopt for the final only if ALL hold):** cand_nb - base_nb overall > 0 on HepG2 AND >= -0.001 on H1 (where
+  the baseline is in-sample), AND nmae (the mechanism) better on both. All six members, regressions and coverage are
+  reported either way. base_boot vs base_nb is the generator comparison on these two contexts (reported, no bar).
+- **Known limitations, stated before running:** the bulk channel is the old incumbent (identical across arms, so pds
+  and mse are not production-matched in level); no B/claim calibration on fixtures; HepG2's 100-cell references
+  leave some targets without DE (nmae over ~30 of 42); the epithelial-generic strength was once selected on HepG2
+  (10-17) -- not used here (HepG2 gets no generic under the rule); isotonic OOF folds have minor inner leakage (the
+  leaky-vs-leak-free CV above says it is negligible).
+
+## 2026-10-21 (Claude, 17:13 UTC) — final generator = NB by default; r21a-NB armed as the NB-vs-bootstrap board test
+
+Bill: "build the final with the compliance-safe generator (nb) by default unless Arc confirms in writing that
+resampling the released control cells is allowed. Draft the email to Arc for me to send." Then: compare NB against
+bootstrap on current r21a with everything else fixed, all six metrics from emitted-cell evaluation; "This does not
+authorize a final submission. Keep the submission approval step."
+- `final_pipeline.py`: every recipe now names its generator (`r20b`/`r21a` = bootstrap, as they were scored) and the
+  new default recipe `final` = r21a with `base='nb'`. 123 tests pass. NB is the more defensible reading of the rules,
+  not an organizer-confirmed one; draft email to Arc in `docs/arc_clarification_email.md` (Bill sends it).
+- **r21a-NB build** (`campaign/20261021/r21a_nb`): r21a's exact inputs (cell `shr_jz/cell`, bulk `r21_v7/bulk`, sha256
+  identical per context), alphas 1.4029 / 1.4491 / 1.4960, one round; the build records differ ONLY in
+  `emitter.base` (bootstrap -> nb). B/claim 1.0011 / 1.0014 / 1.0017 = r21a's to 4 decimals. 360,000 x 18,533.
+  `vcc prep` 0.3.0 `--contexts A,B,C` OK (targets verified, counts preserved), `validate_vcc` OK, sha `7e55a513...`.
+  Emitted calls on A: median 3,168 (q25 3,092, q75 3,240) vs r21a's 3,232 (3,151 / 3,350): NB emits ~2% fewer
+  significant genes. Gate pass.
+- **Queue** `campaign/20261021_delivery_R21B`: ONE upload, model name `r21b`, no description, expected entry r21a
+  (`VWVoqpgHNmNahBDMWVbb`, anchor r4), NO restore (Bill accepted that the display may drop ~0.001). Quota 1/2 today.
+  First armed at 17:13 in `20261021_delivery_R21NB` -- the CANCELLED 10-20 r21nb folder, whose CANCEL file stopped the
+  deliverer at once (nothing submitted; its old queue.json was overwritten, NOTE.txt there). Re-armed in the fresh
+  folder; submitting since 17:17:39 UTC. Lesson: a new queue always gets a new folder.
+- **Forecast: 0.2834 (0.2822-0.2846)** = r21a 0.28406 minus a small NB cost. pds and mse should match r21a within
+  ~0.002 (the carriers pin each group's pooled sums whatever the base cells are); the cost, if any, is in the DE
+  members via the 2% fewer emitted calls. The 10-16 measurement (-0.00068) is history on an older recipe, not the
+  expected cost here. Whatever the board says is the number we plan the final with.
+
+## 2026-10-21 (Claude, 17:05 UTC) — final-phase hardening: gene-axis guard added; the unexpressed-target silence rule is NOT safe
+
+Bill: "what are YOU doing to win?" -- the final is decided on D/E/F with no visible scores, so the work is making
+that one entry as strong and as safe as possible.
+- **Gene-axis guard (`final_pipeline.py`):** the atlas, corpus and every source are stored on the A/B/C gene axis and
+  `load_source` checked only the gene COUNT, so a final bundle with the same genes in another order would have passed
+  and silently misaligned every gene. The pipeline now stops loudly unless the bundle's gene_names.csv equals the
+  reference axis name for name. Tested: a shuffled copy of the axis is refused ("18533 shared; same order: False");
+  the synthetic D/E/F bundle (same axis) passes. If the real final axis differs, a remap is needed before running.
+- **Unexpressed-target silence: measured, rejected (`scripts/unexpressed_target_check.py`,
+  `campaign/20261021/unexpressed_target_check.csv`).** Targets with control CPM < 1 and no expressed gene within 10 kb
+  have an EMPTY reference set only 0.42 (Orion HCT116, 5,114 targets) / 0.64 (HEK293T, 4,407) / 0.52 (GWPS, 1,796) /
+  0.54 (K562 essential) / 0.23 (RPE1) of the time, vs 0.34 / 0.51 / 0.36 / 0.15 / 0.05 overall. Across all screens:
+  CPM < 0.1 without an expressed neighbour 0.51; CPM >= 5 0.34. Silencing them would be right about half the time
+  -- at the break-even (~47%) -- so no rule. Even unexpressed targets usually show some DE genes (guide/batch effects,
+  low-level expression the pseudobulk misses).
+
+## 2026-10-21 (Claude, 16:40 UTC) — last validation slot: searched for a big jump; the empty-union jaccard lever is small on A/B/C
+
+Bill: one slot left today, scores hidden from tomorrow; "Look for a way to have a big jump ... Anything and everything."
+The one mechanic with a large theoretical upside: `de_sig_jaccard` scores 1.0 when the union is EMPTY (we call nothing
+and the reference calls nothing besides the own gene); we call ~3,200 genes for every target, so every true
+non-responder scores 0 for us. Arithmetic: each correctly silenced non-responder ~+0.0015 overall, each wrongly
+silenced responder ~-0.0013 (fid k/max -> 0, reach 0, nmae to no-skill) -> worth it only at > ~47% precision.
+Evidence on how many A/B/C targets are empty:
+- The scorer's own docstring (`de_sig_jaccard`, measured on val A): the own gene is reference-significant in 299/300
+  targets and an empty reference set after exclusion "needs |R| == 1 before exclusion -- but it is ... rare".
+- Proxy, Orion HCT116 / HEK293T official DE tables on the 2026 panel genes (~400 cells): empty after own-gene exclusion
+  for 56/290 (19.3%) and 91/294 (31.0%), median 4 / 2 DE genes -- but these screens respond far more weakly than
+  A/B/C (screen mse ~0.98 raw vs the board's ~0.57), so they over-state emptiness.
+-> On A/B/C the empty-union lever is small (Arc's direct measurement wins). It could matter on D/E/F only if those
+lines respond weakly, which nothing can measure in the final phase. Not used. H1 on 09-10 had no empty sets either
+(min real n_sig 1). Prior H1 sizing ceiling for calling ~n_real: jac raw 0.056 -> 0.065 only.
+
+## 2026-10-21 (Claude, 16:20 UTC) — final phase prepared: CLI 0.3.0 installed and packages D/E/F; release watcher armed
+
+Bill: "Yes: download the final D/E/F bundle and the new CLI as soon as Arc releases them on 10-22, run the gene-axis
+check and recipe r21a, verify the package, and ask me before any final submission."
+- **CLI 0.3.0** (PyPI 2026-10-20 16:47) installed (`uv tool upgrade vcc-cli`): `vcc whoami` -> phase validation,
+  contexts A/B/C, panel vcc2026-val-1, ready. Its README sets the final-phase rules: labels D/E/F; controls via the
+  `controls-final` dataset (now listed, unavailable: "final_week_not_active"); **0.3.0+ required; NO scores or ranks
+  shown until winners are announced; two final submissions per UTC day, only the last counts**; deadline in `whoami`
+  (limits: 2026-11-06T00:00:00Z); never submit a `vcc sample` in the final phase. (Memory: vcc-final-phase-rules.)
+- **0.3.0 packages the synthetic D/E/F rehearsal** (`final_synth_def_r21a/submission_test_def.vcc`): contexts D/E/F,
+  targets verified, validate OK; the package records contexts, panel_id and a perts fingerprint. With this the whole
+  final pipeline runs end to end, packaging included.
+- `final_pipeline.py` now passes `--contexts` to `vcc prep` explicitly (the phase's contexts) instead of relying on
+  manifest.json placement. 123 tests pass.
+- Release watcher: polls `vcc --json datasets list` every 10 min for `controls-final` becoming available (and
+  `whoami` for phase final), and wakes this session when it does; then: download, gene-axis check, recipe r21a,
+  verify the package, and ask Bill before any final submission.
+
+## 2026-10-21 (Claude, 15:55 UTC) — final pipeline: recipe r21a (v7 end model) added and made the default; reproduces r21a byte for byte
+
+Bill: "Yes: add v7 as the end model in final_pipeline.py (recipe r21a), verify it reproduces r21a's pooled rows, and
+rehearse on the synthetic D/E/F bundle."
+- `entry_model_abc.py --v7` trains v7 (`xcontext_entry_model_v6.abc_predictions`: codep, no production rows,
+  unweighted; same seeds/steps as r21a). `final_pipeline.py --entry-model-end-v7`; `RECIPES['r21a']` = r20b with the
+  end model v7 instead of v5; **default recipe is now r21a** (board 0.28406). The entry-model helper takes a kind
+  ('v3' / 'v5' / 'v7'); the record notes `end_kind`. 123 tests pass.
+- **Reproduction (A/B/C, `campaign/20261021/final_r21a_repro`, `--recipe r21a --skip-build`, everything recomputed):
+  effects, the v3 u-mix model, the v7 end model AND the pooled rows are array-IDENTICAL to r21a's inputs in A, B and C
+  (max abs diff 0).** The build stage after the pooled rows is r20b's, rehearsed end to end on 10-19.
+- **Synthetic D/E/F rehearsal PASSED (16:06 UTC, `campaign/20261021/final_synth_def_r21a`, ~42 min, VCC_CHALLENGE_DIR =
+  `challenge_synth_def`, a 300-target panel with ZERO overlap with A/B/C):** identification D = CAL33 (r 0.842), E =
+  JURKAT (0.893), F = HELA (0.852) -- right (the bundle relabels C->D, A->E, B->F); v3 (u mix) and v7 (end) cover
+  300/300 targets in each context; calibration round 0 at alpha 1.28 read B/claim 0.65 / 0.74 / 0.69, round 1 at
+  1.589 / 1.484 / 1.539 -> **0.9995 / 0.9995 / 1.0020** (r20b's 10-19 rehearsal: 0.9995 / 0.9994 / 1.0024); prediction
+  360,000 x 18,533, D/E/F 120,000 cells each, every (context, target) exactly 400 cells, genes on the bundle axis.
+  The only failure is the known one: `vcc prep` 0.2.2 -- "Unknown context label(s) in 'context': D, E, F. Valid labels
+  are A, B, C" -- packaging waits for Arc's 10-22 CLI.
+
+## 2026-10-21 (Claude, 14:20 UTC) — r21a (v7) 0.28406: NEW BEST by +0.00066, rank 65/1619; pds DOWN, mse UP
+
+| entry | overall | pds | mse | nmae | fid | reach | jac |
+|---|---|---|---|---|---|---|---|
+| r20b `uNJootZs71wha9OxWBHs` | 0.28340 | 0.77337 | 0.43186 | 0.21170 | 0.04899 | 0.22942 | 0.00506 |
+| **r21a `VWVoqpgHNmNahBDMWVbb`** | **0.28406** | 0.76731 | 0.44154 | 0.21168 | 0.04901 | 0.22975 | 0.00506 |
+| change | **+0.00066** | **-0.00606** | **+0.00968** | -0.00002 | +0.00002 | +0.00033 | 0.00000 |
+
+Protected pair worked as designed: r21a published 14:18:52, not below 0.28340048, so the r20b restore was skipped.
+Raw: pds 0.84609 (r20b's era ~0.849), mse 0.56829 (r20b 0.5775). Forecast ~0.2859 (0.284-0.290): came in at the
+bottom of the range; the pds SIGN was wrong.
+**What it teaches:** (1) the pre-registered S bar flagged exactly this -- pds rose on only 2/4 clean destinations and
+the board's pds fell; C's responder regimes said pds 6/6 and were the misleading half. For pds, the clean panel set
+(the two H1 destinations especially) predicted A/B/C; strong-responder regimes did not. (2) mse paid ~9x the screen
+(all-13 screen mean -0.00099 raw -> board -0.0092 raw), inside the 5-16x seen before. (3) v7 is a pds-for-mse trade
+worth +0.0007 overall here -- small; whether it belongs in the final pipeline is Bill's call (it adds the DepMap
+dependency for +0.0007). Board: Illumina 0.4716; X-team 0.3524 (new #2); Vitaura Team 0.3405; cqawesome 0.3321;
+FlowState 0.3315. Displayed best is now r21a; any future protected queue restores r21a's file (sha 2fd50dcb...).
+
+## 2026-10-21 (Claude, 05:35 UTC) — v7 A/B/C build: an explicit OVERRIDE of two failed bars (Bill's decision)
+
+Bill, having seen both failed tests and the 13-test table: "Override the failed bar: build v7 for A/B/C (end mix 0.3
+in place of v5, everything else r20b), run the build checks, and show me the forecast and queue (slot 1 = v7, slot 2 =
+r20b restore if below 0.28340) before arming." Recorded as an override, not a pass: v7 failed S (pds 2/4) and C (mse
+4/6). Nothing is armed until Bill sees the checks, the forecast (~0.2859, ~0.284-0.290) and the queue.
+
+**Build (05:50 UTC), `campaign/20261021/r21_v7`, `submissions/20261021_claude_r21v7` sha `2fd50dcb...a9fd`:**
+- v7 for A/B/C (`abc_predictions`, codep, no production rows, unweighted; every host; 300/300 targets per context);
+  vs v5's A/B/C predictions: per-target cosine median 0.952 / 0.955 / 0.953 (min 0.86).
+- r20b's exact pooled command REPRODUCED r20b's pooled rows byte for byte (A/B/C identical) before the swap; the v7
+  build differs only in `--model-end-dir`. v7 pooled rows vs r20b's in the scored (log1p) space: cosine median
+  0.9936 / 0.9940 / 0.9938 (v5's end mix had moved them to 0.949 on 10-20). (Raw-lfc cosines are not comparable --
+  even r20b vs the 10-19 best reads 0.09 there.)
+- DE head, call priority, emitter settings identical to r20b (`shr_jz/cell`, `joint_z_shrjz`, calls 4000, CPM^0.35,
+  carrier spread 0.3, bootstrap); alphas r20b's (1.4029 / 1.4491 / 1.4960), one round: B/claim 1.0011 / 1.0014 /
+  1.0017 (r20b 1.0039 / 1.0043 / 1.0046). 360,000 x 18,533, 2,070,731,346 entries. `vcc prep` 0.2.2 OK,
+  `validate_vcc` OK. Emitted calls on A: median 3,232 (q25 3,151, q75 3,350) vs the r20b twin's 3,234.5 / 3,150 / 3,350.
+- r20b's restore file re-verified (sha `907d8a9a...`) and validated by CLI 0.2.2 (`validate_vcc` OK; packaged by 0.2.0).
+**Queue drafted, NOT armed:** `campaign/20261021_delivery_R21V7` -- slot 1 `r21a` = v7; slot 2 `r20b` only if slot 1
+< 0.28340048372539495 (known score, anchor r4), `protect_score_at_least` the same; policy check OK; quota 0/2 today,
+none in flight; displayed r20b under anchor r4.
+**Forecast: ~0.2859 (0.284-0.290).** Members: pds and mse up (~+0.009 / ~+0.006 scaled); DE members within ~0.001.
+**ARMED 13:59 UTC (Bill: "Yes, arm the protected v7 queue: slot 1 = v7 (r21a), slot 2 = r20b restore if below
+0.28340.").** Re-verified at arming: both shas, policy, quota 0/2, displayed r20b. `deliver_sequence.py` began
+submitting r21a at 13:59:49; `report_after_delivery.py --expect 2 --against r20b` writes `report.log`.
+
+## 2026-10-21 (Claude, 04:55 UTC) — v7 confirmation on C: a NEW test, PRE-REGISTERED (before any C run)
+
+Bill: "Pre-register a new test for v7 at 0.3 on the confirmation set C (5 responder regimes + VIPerturb, data it was
+not judged on), same C criteria, and run it with max 4 jobs. If C passes, show me the full case before any board use."
+This is a separate test, not a re-reading of the failed one: v7 FAILED its pre-registered bar on S (pds up 2/4) and
+that verdict stands; nothing here can reverse it. A pass only puts the full case in front of Bill.
+**Arm:** v7 (exactly as screened on S) mixed at the END at 0.3 in place of v5, r20b's pooled config otherwise
+(v3 ensemble into u at 0.3, no incumbent -- the confirm regime of `panel_screen_endw.py`); reference r20b (v5 end
+0.3). **Data C:** own top-300 responders of Orion HCT116, Orion HEK293T, K562 GWPS, TeloHAEC, KOLF + VIPerturb K562
+panel targets; v7 trained held out per destination (family and lab excluded), 400 steps x 3 seeds.
+**Criteria (unchanged from the C part of the bar):** pds up >= 4/6, mse_own not raised >= 4/6, mean scaled pds+mse
+(board mse definition) > 0. Reported, not gating: v7 at 0.5, v7 alone, v7 + v5, and mse_off.
+**AMENDED 05:00 UTC, before any C run -- Bill set a STRICTER bar:** primary arm v7 end 0.3; reported alongside: v7 +
+v5 end 0.3 and v7 end 0.4. **Bar on C: pds up >= 4/6, AND mse_off not raised >= 5/6, AND mse_own not raised >= 5/6,
+AND mean scaled pds+mse gain > +0.003.** If it clears C: the full 13-test table (4 clean + 3 leaky selection
+destinations + 6 confirmation tests) goes to Bill, who decides on a protected upload (slot 1 = v7, slot 2 = r20b restore
+if below 0.28340). Bill's note on S, recorded as context, not as a re-reading: both pds misses are the H1 line
+(Whitehead H1, VCC2025 H1 with 25 targets), and DepMap has no hESC lines; v7 won both non-H1 destinations.
+
+**Result (05:25 UTC): C FAILS the amended bar on mse (4/6 < 5/6).** v7 end 0.3 vs r20b on C: pds up **6/6** (+0.0039;
+HCT116 +0.0082, HEK293T +0.0050, GWPS +0.0005, TeloHAEC +0.0017, KOLF +0.0048, VIPerturb +0.0034), mse_off and
+mse_own not raised **4/6** (raised: TeloHAEC +0.00019, VIPerturb +0.00010), mean scaled **+0.0094** (> +0.003).
+Full 13-test table (`scripts/v7_case_table.py`; `panel_screen_v7_select_all.json`, `panel_screen_v7_confirm.json`),
+v7 end 0.3: pds up 10/13 (+0.0028), mse_off and mse_own ok 11/13 (-0.00099), scaled +0.0073; leaky selection
+destinations HCT116 +0.0010 / -0.0021, HEK293T +0.0027 / -0.0002, GWPS -0.0002 / -0.0022. v7 end 0.4 is NOT safe on
+strong responders (leaky HCT116 pds -0.0142, mse +0.0139; GWPS mse +0.0104): all 13 only +0.0026. v7 + v5 end 0.3:
+pds 10/13, mse 11/13, +0.0056.
+**Both pre-registered tests failed, each by one destination; no upload under the protected rule.** Forecast IF Bill
+overrides (r20a's screen-to-board ratios, raw pds 1.5x, raw mse 5.4x, on the all-13 means): pds +0.0094 scaled, mse
++0.0056 scaled -> overall ~+0.0025, i.e. ~0.2859 (range ~0.284-0.290; the mse ratio has ranged 5-16x).
+
+## 2026-10-21 (Claude, 04:20 UTC) — v7 = v5 + DepMap co-dependency only, PRE-REGISTERED (before any run)
+
+Bill: "Run v7 = v5 + the DepMap co-dependency feature only (no production rows, no reliability weighting),
+pre-registered with the same bar, max 4 parallel jobs." Why: v6's failure reads as lost error independence from
+production; the co-dependency feature was the one ingredient that helped (v6b over v6a at every weight).
+**v7** = v5 exactly (features, network, unweighted MSE + InfoNCE, training targets, 400 steps x 3 seeds, lambda 2,
+tau 0.1) plus two per-entry columns: the across-source mean unit response of the target's 10 most co-dependent DepMap
+genes that each source screened, and log(1 + how many there were) -- the v6b feature, unchanged.
+**Screen and bar: identical to v6's** (end mix at 0.3 in place of v5 on r20b's pooled config; S = 4 clean panel
+destinations: pds up >= 3/4, mse_own not raised >= 3/4, mean pds up, mean mse_off <= 0; C = 5 responder regimes +
+VIPerturb panel: pds up >= 4/6, mse_own not raised >= 4/6, mean scaled > 0; scaled gain on S >= +0.004). Reported,
+not gating: v7 at 0.5, v7 alone, v7 + v5. Four parallel jobs; destinations split so none is computed twice.
+**AMENDED 04:28 UTC, before any v7 run (Bill forwarded three fixes to the co-dependency feature):** (1) each
+co-dependent neighbour's OWN gene is zeroed in its response before normalising (as v5 zeroes the target's own gene),
+so the neighbour's knockdown spike cannot leak into the target's profile; (2) neighbours weighted by r^2 with
+r = max(Pearson, 0) (the `pooled.py` gamma-2 kernel) instead of equally, still the top 10; (3) a second pooled vector
+from the SE-shrunk (c 1.5) + destination-re-expressed responses (v5's 'R'), alongside the raw one. So v7 adds three
+columns: raw pooled, production-style pooled, log(1 + neighbours used). (v6b ran with the earlier definition; its
+result stands as recorded.) Run order: the 4 clean destinations (S) first, one job each; C only if S passes.
+
+**Result (04:45 UTC): FAILS part 1 by one destination; C not run (per the run order).** Held-out v7 on S took
+236-284 s per destination (`*_v7_lam2_s012.npz`; `panel_screen_v7_select_clean.json`). ABCD1's neighbours, as a
+sanity check: ACOX1, PEX6, HSD17B4, PEX26, PEX10 (r^2 0.14-0.25, peroxisome). S, vs r20b (v5 end 0.3):
+
+| arm | pds up / mean | mse_off ok / mean | mse_own ok / mean | scaled |
+|---|---|---|---|---|
+| **v7 end 0.3 (gated)** | **2/4** +0.0023 | 4/4 -0.00114 | 4/4 -0.00117 | +0.0064 |
+| v7 end 0.5 | 2/4 +0.0044 | 4/4 -0.00384 | 4/4 -0.00292 | +0.0138 |
+| v7 alone | 1/4 +0.0040 | 3/4 -0.00119 | 3/4 +0.00244 | +0.0102 |
+| v7 + v5 end 0.3 | 2/4 +0.0022 | 4/4 -0.00064 | 4/4 -0.00065 | +0.0056 |
+
+Per destination (end 0.3): KOLF pds +0.0038 / mse -0.0003, TeloHAEC +0.0105 / -0.0016, Whitehead H1 -0.0017 /
+-0.0014, VCC2025 H1 (25 targets) -0.0033 / -0.0013. Parts 2-of-1 (mean pds up, mean mse_off <= 0), mse 4/4 and the
+size (+0.0064 >= +0.004) all hold; pds up 2/4 < 3/4 fails it. First arm of the day positive on both members' means;
+the two H1 destinations are where pds slips. Not shipped.
+
+## 2026-10-20 (Claude, 23:55 UTC) — v6 pooled entry model, PRE-REGISTERED (before any data is built)
+
+Bill (forwarded plan): after the W3 check, "go straight to v6 pooled model": production's own finished pooled rows as
+inputs, DepMap co-dependency target-pooled sources, losses weighted by split-half reliability.
+Prior measurements checked first: v3 +0.0063 and v5-end +0.0100 on the board (the only learned levers that paid);
+per-entry fusion v1/v2 net +0.002 (10-12); co-dependency pooling AS A REPLACEMENT for effects -0.0334 (09-29: it
+collapses between-target cosine) -- here it is one input among ~100 under a contrastive loss, untested.
+**v6 = v5 (same network, losses, training targets, 400 steps x 3 seeds, lambda 2, tau 0.1) plus:**
+1. per entry, production's own pooled row for that context as unit vectors BEFORE and AFTER the weak-row transform
+   (BREADTH fusion -> amplitude -> control-PCA smoothing -> cis x8 -> lever k30 -> weak transform; no incumbent, no
+   entry model -- the u0 pipeline of the screens), plus both row norms (log);
+2. each training row's MSE and InfoNCE terms weighted by its split-half reliability clip(cos(A_i, B_i), 0, 1);
+3. **v6b only:** the DepMap co-dependency feature -- per target, the mean unit response, across sources, of its 10 most
+   co-dependent genes (Pearson of CRISPRGeneEffect profiles) that the source screened, and how many there were.
+**Screen:** `panel_screen_endw.py`'s regimes, the v6 ensemble mixed at the END at 0.3 in place of v5 (everything else
+r20b's pooled config); reference = r20b (v5 end 0.3). Reported, not gating: v6 alone, v6 at 0.5.
+**Bar (the same as the 10-20 end-weight bar):** on S (4 clean panel destinations): pds up >= 3/4, mse_own not raised
+>= 3/4, mean pds up and mean mse_off <= 0; on C (5 responder regimes + VIPerturb panel): pds up >= 4/6, mse_own not
+raised >= 4/6, mean scaled pds+mse > 0; scaled gain on S >= +0.004. v6a and v6b judged separately; if both pass, the
+larger S gain. A pass -> A/B/C build (u0-pipeline rows for A/B/C as the v6 input), build checks, forecast > 0.28340,
+protected upload.
+
+**Results (00:45 UTC 10-21): v6a and v6b both FAIL on S; the confirmation set was not needed (bar part 1 fails).**
+(`scripts/xcontext_entry_model_v6.py`, `scripts/v6_heldout.py`; held-out caches `*_v6a_/_v6b_lam2_s012.npz`; screens
+`panel_screen_v6a/v6b_select_clean.json`.) S = 4 clean destinations, vs r20b (v5 end 0.3):
+
+| arm | pds up / mean | mse_off ok / mean | mse_own ok / mean | scaled |
+|---|---|---|---|---|
+| **v6a end 0.3 (gated)** | 0/4 -0.0061 | 1/4 +0.00044 | 1/4 +0.00054 | **-0.0140** |
+| v6a end 0.5 | 1/4 -0.0082 | 4/4 -0.00160 | 2/4 -0.00057 | -0.0165 |
+| v6a alone | 1/4 -0.0151 | 2/4 -0.00008 | 2/4 +0.00353 | -0.0335 |
+| **v6b end 0.3 (gated)** | 1/4 -0.0033 | 2/4 -0.00012 | 2/4 -0.00004 | **-0.0073** |
+| v6b end 0.5 | 2/4 -0.0004 | 4/4 -0.00261 | 4/4 -0.00158 | +0.0018 |
+| v6b alone | 1/4 -0.0009 | 3/4 -0.00201 | 3/4 +0.00172 | +0.0001 |
+
+Reading: (1) the end mix pays because v5's errors are partly INDEPENDENT of production's; a model that sees
+production's rows learns to track them and brings less new direction -- stacking cost the diversity the mix lives on.
+(2) Reliability weighting puts weak hosts near zero (TeloHAEC rows 0.045, KOLF 0.18, VIPerturb 0.17 mean weight) and
+the panel targets the screen scores ARE weak responders. (3) The DepMap co-dependency feature helps relative to v6a at
+every weight (+0.0067 scaled at 0.3, +0.018 at 0.5) -- the one ingredient worth carrying into a v5-based model
+without the production rows. Ops note: seven parallel jobs exhausted the 24 GB GPU once (one v6b worker OOM; no
+result lost); four is the safe limit for this footprint.
+
+## 2026-10-20 (Claude, 23:25 UTC) — W2-call: the call SET by confidence x detectability, PRE-REGISTERED (before any run)
+
+Bill: "Next: use the W2 model to choose which genes we call (call set by confidence x detectability), with a
+pre-registered bar on H1 end to end." Rationale: the scorer's DE members are carried by our significant calls, and only
+52.5% of H1's reference DE genes are in our 4,000 calls; W2's confidence never touched that set.
+**Arms** (H1 production-rule head `h1_head_shr.npz`, the H1-fold model -- never trained on H1, P from
+`h1_shr_priority.npz`; budget kept at 4,000 calls so n_pred and fid's denominator stay comparable):
+- flips as W2-flip (sign of lfc and call_lfc reversed where P < 0.2); P' = model confidence in the EMITTED sign
+  (1 - P where flipped);
+- calls = top 4,000 tested genes by |call_lfc| x CPM^0.35 x P'^2 (production's score times squared confidence);
+- **A**: priority = joint evidence re-aligned to the emitted sign (as shipped), shipped emission;
+- **B**: priority = P', `z_order` emission.
+**Baseline:** the same head with production's calls and emission (measured 23:12: fid 0.52883, reach 0.23558,
+jac 0.05522, nmae 0.93998).
+**Bar (each arm, official compute_de + cell_eval2 members vs the real H1 DE table):** sum of the four DE members' gains
+on the board scale >= +0.03 (= +0.005 overall on H1's scale), AND no member worse by more than 0.002 raw, AND median
+significant genes per target within +-10% of the baseline. If both pass, the larger scaled sum goes forward. A pass
+goes to A/B/C (full six-destination model on r20b's head) with W2-c's build checks and a forecast above 0.28340.
+
+**AMENDED 23:30 UTC, still before any run (Bill forwarded a colleague's review asking for ONE unified arm).** Checked
+in code first: production's DE head is l1opt-sized (`percell_finish.py`: |lfc| = the tau = (p - 0.5)/p quantile of
+|lfc_real| given DE, p from |c| decile x joint-evidence bin, kappa 1.15) and only THEN given the shared generic, which
+flips signs but keeps those sizes. My H1 heads so far were the PRE-l1opt head (the one l1opt is calibrated on), so they
+were not production-faithful on magnitudes. Arms A/B are replaced by:
+- **Baseline (production rule on H1):** 10-06 H1 head -> l1opt (joint evidence, kappa 1.15, eps 0.01, tested genes) ->
+  Whitehead-H1 generic at 0.5 (`add_generic`; sizes kept); calls by |call_lfc| x CPM^0.35; joint-evidence priority
+  re-aligned to the emitted sign; shipped emission.
+- **W3 (unified):** from the same SHR head: (1) flip where the H1-fold W2 model's P < 0.25; p_new = 1 - P there, P
+  elsewhere; (2) sizes re-set by l1opt's own rule with p = p_new (tau = clip((p_new - 0.5)/p_new, 0, 1), same quantile
+  table, kappa 1.15, floor 0.01); (3) calls = top 4,000 tested genes by P_de x max(2 p_new - 1, 0), P_de = a companion
+  LightGBM P(gene is reference-DE | same features) trained on ALL tested genes of the same destinations (non-DE rows
+  subsampled 15%, reweighted), H1 family excluded; (4) priority = p_new with `z_order` emission.
+- Reported, not gating: the share of H1's reference DE genes inside the 4,000 calls (production 52.5%).
+Same bar as above, W3 vs this baseline.
+
+**W3 result (23:41 UTC): FAILS.** Production-faithful H1 baseline (`h1_w3_base.npz`, shipped emission): fid 0.53471,
+reach 0.24048, jac 0.05675, nmae 0.87864, median significant 3,666. W3 (`h1_w3_unified.npz`, z_order): fid 0.54036
+(**+0.0057**), reach 0.23143 (**-0.0091**), jac 0.05509 (-0.0017), nmae 0.88162 (**+0.0030, worse**), significant 3,815
+(+4%). Board-scale sum -0.0004 (bar +0.03); reach and nmae each worse by more than 0.002.
+Reported: reference DE genes inside the 4,000 calls 0.467 (production rule on this head) vs 0.458 (W3) -- the companion
+P_de x max(2 p_new - 1, 0) trades likely-DE genes for confident-sign ones, so recall does not rise. 6.8% of live tested
+entries flipped at P < 0.25. P_de data: 4.7M rows, weighted DE share 0.08 (HCT116) to 0.33 (K562 essential).
+Reading: flips + a confident call set help fid (the member closest to what W2 measures); sizes from p_new hurt nmae
+because W2 is over-confident at the top (its 0.8-1.0 bin is right 78% on H1), and ordering by p_new cost reach. The
+colleague's l1opt-floor explanation does not apply to the earlier H1 tests (their head was pre-l1opt); it does
+describe production, where l1opt sizes come before the generic's sign flips. Not tested (would need its own bar): the
+fid-only variant (flips + confident call set, production sizes and order). Per Bill's forwarded plan, moving to v6.
+
+## 2026-10-20 (Claude, 22:55 UTC) — W2 per-gene sign-confidence model, PRE-REGISTERED (before any data is built)
+
+Bill: "Yes, start W2: the per-gene sign-confidence model, validated on held-out screens with a pre-registered bar."
+Why: on H1 our signs are right on 57.3% of the reference DE genes; a perfect confidence order of those same signs gives
+reach 0.611 against 0.229 shipped (journal 10-20 22:45). Reach is set by how well we know WHICH calls are right.
+
+**Data.** The six corpus screens with an official Wilcoxon DE table (`~/vcc-data/signatures/*.de.parquet`): Orion
+HCT116, Orion HEK293T, Replogle K562 GWPS, Replogle K562 essential, Replogle RPE1, VCC2025 H1. Per destination: up to
+300 targets with >= 10 reference DE genes (own gene excluded), panel targets first, then by responsiveness. Rows = the
+reference DE genes of those targets. Our zero-shot prediction there = the Track B identity fusion (mean of unit,
+centred source responses from `allowed_sources`, i.e. no screen of the same family or lab). Label = our sign equals
+the reference sign.
+**Features (all computable for A/B/C at build time):** |prediction| percentile within the target and its sign;
+joint public evidence aligned with our sign (Stouffer of clipped split-half z, as `abc_call_consensus --joint-z`);
+covering sources; sources with z > 2 agreeing / disagreeing; max |z|; agreement with the sources' generic (uncentred,
+target-averaged) response at that gene and its size; destination control log-CPM and non-zero fraction; cis
+neighbour of the target (< 1 kb, < 10 kb); target response size percentile and coverage.
+**Model.** LightGBM binary, fixed before training: 300 trees, learning rate 0.05, 31 leaves, min 200 rows per leaf,
+feature fraction 0.8, rows weighted 1/N_conf per target (each target counts once, as reach averages targets). A
+logistic regression on the same features is reported alongside; the GBM is the candidate.
+**Validation.** Leave-one-destination-out; training also drops destinations sharing the test's family or lab
+(HCT116 <-> HEK293T; K562 GWPS <-> K562 essential). Replayed raw reach (official formula: walk the reference DE genes
+in our order, deepest prefix with purity >= 0.9, / N_conf, mean over targets), ordering by the model vs by joint
+evidence (production's priority) vs by |prediction|; plus purity of the top decile.
+**Bar.**
+- W2-a, held-out screens: model order beats joint-evidence order on replayed reach in >= 5 of 6 destinations, mean
+  gain >= +0.03 raw.
+- W2-b, H1 end to end (production-type head; the H1 fold's model, never trained on H1): priority = model confidence,
+  `z_order` emission, official compute_de + cell_eval2 members: reach raw >= shipped + 0.02; fid, jac, nmae raw each
+  not worse by more than 0.002.
+- W2-c, A/B/C: the same build checks as the reach fix (sums identical, significant set within +-5%) and a stated
+  forecast above 0.28340 -> protected upload (candidate, then r20b restore if below).
+Replay caveat (known from 10-19/10-20): a replay assumes our significance follows our order; W2-b is the check that
+does not assume it.
+
+**Results (23:00 UTC).** Data: 6 destinations, 2.87M labelled reference-DE entries, zero-shot sign accuracy 0.571-0.648.
+- **W2-a PASSES:** model order beats joint evidence on replayed reach 6/6, mean **+0.151** raw (HCT116 0.299 -> 0.471,
+  HEK293T 0.174 -> 0.277, GWPS 0.284 -> 0.391, K562 ess 0.168 -> 0.335, RPE1 0.100 -> 0.442, H1-2025 0.045 -> 0.061);
+  top-decile purity 0.74-0.97 vs 0.67-0.84. Logistic regression ties the GBM (+0.150). Gain share: generic-response
+  agreement 0.33, generic size 0.17, joint evidence 0.15.
+- **W2-b FAILS:** H1 end to end (official scorer, H1-fold model, production-type head): shipped 0.22866 -> model order +
+  z_order 0.23475 (**+0.0061**, bar +0.02); fid +0.0011, jac -0.0006, nmae -0.0006 (better); model order with the
+  shipped emission: reach -0.0100. A replay on the same head agrees (model 0.2463 vs joint evidence 0.2449 inside our
+  4,000 calls), so the loss is not the emission: the model separates right from wrong better on the H1 head (AUC 0.727
+  vs 0.656) but on a weak line (55% of signs right) a better RANKING still cannot build a >= 90%-pure head. Only 52.5% of
+  H1's reference DE genes are inside our 4,000 calls. **W2 as an ORDER does not ship.**
+
+**New arm, PRE-REGISTERED 23:05 UTC (before its end-to-end run): W2-flip.** The same model as a SIGN corrector. On H1's
+production-rule head (10-06 head + Whitehead-H1 generic at 0.5, i.e. A's rule; `add_generic`), sign accuracy on the
+reference DE genes is 0.5746; the H1-fold model puts 10.4% of them below P = 0.2 and our sign is right on only 7.2% of
+those. Flip the per-cell sign (lfc and call_lfc; magnitudes kept, call set unchanged, joint-evidence priority re-aligned
+to the new sign) where P < 0.2 (the most conservative of the three cuts looked at: 0.2 / 0.25 / 0.3 gave 0.664 / 0.667
+/ 0.670). **Bar (H1 end to end, shipped emission, flip arm vs the same head unflipped):** nmae raw down by >= 0.005,
+fid raw up by >= 0.005, reach raw not down by more than 0.002, jac raw not down by more than 0.002. If it passes: the
+full model (all six destinations) on r20b's A/B/C head, same cut, with the build checks of W2-c (B/claim and group sums
+unchanged -- the pooled moment is carried by the carriers) and a forecast above 0.28340.
+
+**W2-flip result (23:12 UTC): FAILS.** H1 end to end, shipped emission, the production-rule head (`h1_head_shr.npz`)
+vs the same head with 12.1% of its live entries flipped: fid 0.52883 -> 0.52958 (+0.0008), reach 0.23558 -> 0.23590
+(+0.0003), jac +0.0001, nmae 0.93998 -> 0.94047 (+0.0005, slightly worse). Bar needed nmae -0.005 and fid +0.005.
+**Why the offline +0.089 sign accuracy vanished:** it counted every reference DE gene equally; the scorer's DE members
+are carried by our ~3,000 SIGNIFICANT calls (large |call_lfc| x CPM^0.35), and the model's corrections land mostly on
+small, uncalled entries (fid's k and reach's head never see them; nmae weights them by their small magnitude). Only
+52.5% of H1's reference DE genes are inside our 4,000 calls at all.
+**Both W2 arms fail their pre-registered bars; nothing ships.** What W2 established: (1) a public-data confidence model
+that separates right from wrong signs far better than joint evidence (held-out AUC 0.86 HCT116, 0.63 H1-2025; 0.727 vs
+0.656 on the H1 production head); (2) on H1 the scorer only rewards it where it touches the CALL SET. The untested
+remaining use is choosing WHICH genes we call (composition by confidence x detectability), which moves fid / jac /
+reach together -- a new arm needing its own bar. Caveat on every H1 bar this campaign: H1 has mis-priced DE changes
+against the board in both directions (G2 x700 over, joint-z order +0.026 vs board -0.0024).
+
+## 2026-10-20 (Claude, 21:45 UTC) — r21nb CANCELLED; protected delivery rule; reach fix PRE-REGISTERED (before any run)
+
+Bill, after seeing r21nb's forecast (~0.2825) below his displayed 0.28340: "Yes, cancel r21nb so 0.28340 stays
+displayed. Go ahead with the plan: protected delivery rule, and start the reach fix now." CANCEL placed 21:24:54 UTC;
+the watcher logged `cancelled` 21:25:42 and exited; the reporter confirms r20b still displayed (rank 63/1607).
+**Protected delivery rule (Bill, 10-20):** upload only a candidate that passed its bar AND is forecast above the
+displayed best; slot 2 = automatic byte-identical restore of r20b if slot 1 scores below it.
+A colleague's review (via Bill) independently found the reach mechanism below ("bug B") and a second issue ("bug A":
+`np.lexsort((-|chosen|, -pr))` with continuous joint z as primary key never consults |call_lfc| x CPM^0.35, so the
+call order is joint z alone; cis-down neighbours with joint z ~0 rank late). Their advice to keep r21nb as slot 1
+predates Bill's cancel and would break the new rule.
+
+**Scorer facts (read from installed cell_eval2 + gpudge, not assumed).** Raw reach, per target: the reference's
+significant genes (own gene excluded) sorted by OUR (p_adj < 0.05 first, p_adj, p_value, |lfc_pred| desc); k* = deepest
+prefix with sign purity >= 0.9; reach = k*/N_conf. Our p-values come from gpudge's Mann-Whitney (normal approximation,
+tie + continuity corrected) on CPM, p = erfc(z/sqrt 2) in float64 -- no saturation at z a 400-cell group can reach. So
+**reach's order is descending |z| of our cells vs the held-out controls.**
+**Hypothesis.** `bulk_tilt` multiplies counts (0 stays 0); `grade` maps confidence rank to beta 0.60..0.06. A gene's
+emitted |z| is then set mostly by its density (control CPM, non-zero fraction), not by our confidence, so reach reads
+our calls on dense genes first. Consistent with: reach 0.20-0.24 on every entry since 09-29, and r20b's confidence
+reordering moving board reach -0.0024 where an order REPLAY on H1 (which skips emission) said +0.026.
+
+**Diagnosis (a measurement, not a selection):** `scripts/reach_order_check.py`, r20b rehearsal twin (DE head and
+priority array-identical to r20b), context A, 40 targets (seed 0), the scorer's `compute_de` (gpudge) against the
+released controls. Per target: Spearman(confidence rank, |z|) over called genes, Spearman(control CPM, |z|), and where
+the 50 most significant genes sit in our confidence order. **Decision:** the hypothesis holds if median
+Spearman(confidence, |z|) < 0.5 AND |z| tracks CPM more than confidence -> build the fix. Otherwise stop and report.
+
+**Fix (new emitter option, default off = byte-identical):** per called gene, choose the tilt so emitted |z| follows
+the confidence rank (target |z| decreasing with rank, floored so every call stays significant, capped by what the gene
+can reach), every gene's mean unchanged (pds/mse inputs and lfc_pred unchanged), same call set.
+**Bar for a 10-21 upload (all must hold):**
+1. Our own A/B/C cells (exact): median Spearman(confidence, |z|) >= 0.8; group sums identical to r20b's build
+   (pds/mse); per-gene means unchanged up to count rounding (nmae); significant-set size within +-5% per context.
+2. H1 fixture, official scorer and real H1 DE table, same effects and calls, only emission changed: reach raw up;
+   fid, jac, nmae raw each not down by more than 0.002.
+3. Stated forecast above 0.28340. Queue = [fix, r20b restore only if below 0.28340].
+
+**Diagnosis result (22:00 UTC, `campaign/20261020/reach_order_r20b_A.json`): the hypothesis HOLDS.** Medians over 40
+targets: Spearman(confidence, |z|) **0.36**; Spearman(control CPM, |z|) **0.41**; Spearman(non-zero fraction, |z|)
+**0.43**. The 50 most significant genes per target: median **390 CPM**, all called, only 31% among our 200 most confident
+calls (59% in the top 500; median confidence position 400). Our 50 most confident calls: median **84 CPM**, median |z|
+**4.3**; our last 1,000 calls: |z| 2.3. 3,235 significant genes per target, 335 of them uncalled. Build the fix.
+
+**Design amendment, written BEFORE any fix result:** the fix keeps the SAME genes significant (the set fid and jac read)
+and reassigns |z| only among them -- the multiset of their achieved |z| at the grade tilt is handed out by confidence
+(most confident gets the largest, as far as each gene can reach it). Genes not significant keep their tilt. So bar 1's
+correlation is measured among the called genes significant in our cells (where reach reads): median Spearman
+(confidence, |z|) >= 0.8 there; the other parts of bar 1 and bars 2-3 unchanged.
+
+**Result (22:40 UTC): the fix works as a mechanism, FAILS bar 1, and is worth ~nothing on H1 -> does NOT ship.**
+`Emitter(z_order=True)` (src/vcc26/emit.py, default off, 18 emitter tests pass): per called gene, a 14-point tilt grid
+(exact per-cell totals; rising branch only -- z is NOT monotone in an up tilt, past its peak the top cells empty and z
+falls; the first version dropped 184 such calls below significance), greedy hand-out of the significant calls'
+achieved |z| by confidence, floor 3.2, two secant corrections. One-target checks on A (r20b inputs, same seeds):
+group sums, base-cell sums and carriers identical; significant set +1.6..+2.5% (ABCD1 2750 -> 2820, TMED3 2508 -> 2547,
+E2F1 2885 -> 2952, ZNF280C 2596 -> 2650); 50 most significant genes' median confidence rank 324/509/277/370 ->
+78/142/40/129; Spearman(CPM, |z|) 0.28..0.43 -> ~0. **Bar 1 fails: Spearman(confidence, |z|) among significant
+0.40 / 0.57 / 0.64 / 0.53 (bar 0.8)** -- a sparse gene's significance is pinned by its mean, which must not move.
+**Bar 2 (H1, official compute_de + cell_eval2 members vs the real H1 DE table, emission the only difference;
+`scripts/h1_reach_emission_check.py`, rebuilt fixture H1-fb06efce8856f773 = same evaluation cells):** reach raw
+0.22866 -> 0.23134 (**+0.0027**; +0.0030 board scale), fid -0.0001, jac -0.0005, nmae 0.9543 -> 0.9539 (better).
+That is ~+0.0005 overall on H1's scale, and H1 has over-priced reach ~4x (09-29).
+**Why so small:** reach needs a head that is >= 90% sign-correct; our best confidence tier is ~82% correct on H1
+(joint z > 3, 10-19). Re-ordering by a confidence that never reaches 90% cannot build a 90%-pure prefix. With an
+ORACLE order our current signs would allow a far deeper prefix, so the binding constraint is the quality of the
+CONFIDENCE (P(correct sign) per gene), not the emission. The emission fix is ready for when the confidence is.
+Next for reach = W2: a learned per-gene sign-confidence model (the colleague's bug A -- calibrated table instead of
+joint z alone -- is one input), validated on held-out screens with official DE tables before any board use.
+No 10-21 candidate has passed a bar; under the protected rule nothing uploads on 10-21 unless one does.
+**Oracle ceiling (H1, measured 22:45 UTC):** our head's signs are right on 57.3% of H1's reference DE genes (97
+targets, median N_conf 120). Ordered PERFECTLY by correctness, those same signs give reach **0.611** raw; the shipped
+emission gives **0.229** end to end. So ~0.38 raw reach (H1) sits in the per-gene confidence alone -- the target for
+W2. Even +0.07 raw on the board (the top-12 cluster's level) would be ~+0.08 scaled, ~+0.013 overall.
+
+## 2026-10-20 (Claude, 14:25 UTC) — 10-21 slot 1: v5 end-mix weight x ensemble size, PRE-REGISTERED (before any run)
+
+Bill: "screen 10-21 candidates (entry-model lever first, pre-registered bar), and upgrade the vcc CLI".
+Board 14:20 UTC: r20b 0.28340 is rank 59/1591 (others moved); Illumina 0.4734, FlowState 0.3317, realcell 0.3295.
+CLI: `uv tool upgrade vcc-cli` 0.2.0 -> **0.2.2** (adds `vcc cancel`); `whoami` ready. 0.2.2's prep still hard-codes
+`REQUIRED_CONTEXTS = ("A", "B", "C")`, so D/E/F packaging still waits on Arc's 10-22 release.
+
+**Question.** r20a's v5 end mix (+0.01003, pds +0.0321 / mse +0.0293 scaled) shipped at the only weight ever tried
+(0.3) with the 400-step x 3-seed ensemble. The v3 weight INTO u was swept (0.15/0.3/0.5, 0.3 best); the END weight
+never was, and the 1000-step x 5-seed v5 predictions are cached for every destination but never tried at the end.
+One pooled thing changes; everything else is r20b's pooled config (incumbent lam 0.5 + v3 ensemble into u at 0.3).
+
+**Arms:** end weight w in {0.3, 0.4, 0.5, 0.6} x ensemble in {400x3, 1000x5, all 8}; reference = w0.3 / 400x3 (r20b).
+**Selection set S** (pick made here): 4 CLEAN panel destinations (KOLF, TeloHAEC, Whitehead H1, VCC2025 H1) with the
+incumbent proxy, as `panel_screen_lam2.py`; the 3 leaky destinations reported only. Pick = highest scaled pds+mse
+(board mse definition).
+**Confirmation set C** (the pick is not made on it): own top-300 responders on HCT116 / HEK293T / GWPS / TeloHAEC /
+KOLF + VIPerturb K562 panel targets = 6 tests, production pooled without the incumbent (as the 10-19 confirmation).
+**The pick ships as 10-21 slot 1 only if ALL hold:**
+1. on S: pds up >= 3/4, mse_own not raised >= 3/4, mean pds up and mean mse_off <= 0;
+2. on C: pds up >= 4/6, mse_own not raised >= 4/6, mean scaled pds+mse (board mse) > 0;
+3. scaled pds+mse gain on S >= +0.004 (smaller is not worth a slot).
+If the pick fails, no end-mix change ships and slot 1 goes to the next idea (no second pick from the same grid).
+Forecast rule: r20a's screen-to-board ratios (raw pds 1.5x, raw mse 5.4x on the clean set).
+
+**Result (14:31 UTC), S = 4 clean destinations, vs w0.3 400x3 (`panel_screen_endw.py`; reference reproduces the
+10-19 pooled2 screen's r20a arm to every digit):**
+
+| arm | scaled | pds up / mean | mse_off ok / mean | mse_own ok / mean |
+|---|---|---|---|---|
+| **w0.6 1000x5 (the pick)** | +0.0059 | **1/4** +0.0003 | 4/4 -0.00503 | 4/4 -0.00350 |
+| w0.4 1000x5 | +0.0048 | 1/4 +0.0007 | 4/4 -0.00319 | 4/4 -0.00277 |
+| w0.4 all8 | +0.0045 | 1/4 +0.0008 | 4/4 -0.00253 | 4/4 -0.00210 |
+| w0.5 400x3 | +0.0042 | 2/4 +0.0010 | 4/4 -0.00182 | 3/4 -0.00087 |
+| w0.3 1000x5 | -0.0006 | 1/4 -0.0010 | 4/4 -0.00147 | 4/4 -0.00149 |
+| no end mix (10-19 best) | -0.0266 | 1/4 -0.0095 | 0/4 +0.00524 | 0/4 +0.00447 |
+
+**The pick FAILS (1): pds up 1/4.** No arm in the grid reaches pds up >= 3/4. Per destination the pds response
+splits by lineage: TeloHAEC (hTERT endothelial) gains with weight and with 1000x5 (w0.6 1000x5 pds +0.0283, mse_off
+-0.0058); KOLF loses (-0.0180) and both H1s lose slightly (-0.0075 / -0.0017). mse improves everywhere. Reading: at
+w0.3 the end mix sits at its pds optimum on average; more weight trades pds for mse. By the rule, no end-mix change
+ships. (Not acted on, noted for Bill: the board has paid raw mse 5-16x the screen; this is a pure-mse lever.)
+The 3 leaky destinations (strong responders; incumbent fitted on them, so it flatters the reference) agree with the
+rejection on BOTH members: over all 7, w0.6 1000x5 pds -0.0216 / mse_off +0.0098 (scaled -0.0585); every w >= 0.4
+arm is negative; only w0.3 all8 is positive (+0.0024). The mse gain at higher weight is a weak-responder effect;
+strong responders pay it back. The end weight stays at 0.3.
+
+**Next idea, PRE-REGISTERED 14:32 UTC (before its run): the model mixed INTO u.** End mix fixed at r20b's (v5 400x3,
+w0.3). Arms for the u mix (r20b: v3 400x3 at 0.3): v5 400x3 / v5 1000x5 in place of v3; v3+v5 ensembles (6 models
+400x3; 8 models with v5 1000x5) at 0.3 and 0.45. The 10-19 stacking screen saw v5u + v5end +0.0056 scaled above
+v3u + v5end (panel, board mse) but a tie on responders. Same S, same C, same three conditions as above; pick =
+highest scaled on S; if it fails, nothing from this grid ships.
+
+**Result (14:36 UTC), S, vs u v3 w0.3:** pick **u v3+v5 w0.45** scaled +0.0058, pds up 3/4 (+0.0032) but mse_off
+not raised 1/4 (+0.00120), mse_own 1/4 (+0.00206) -> **FAILS (1)**. Others: v3+v5-1000x5 w0.3 +0.0038 (pds 3/4,
+mse_own 1/4); v5 replacing v3 -0.0001 (mse_own 0/4, +0.0046: v3's own-gene component again); v3+v5 w0.3 -0.0005.
+Nothing from this grid ships. All 7 (leaky included) agree: every u-side arm is negative (pick -0.0207; best
+v3+v5-1000x5 w0.3 -0.0017), mse worse in 5-6/7. **Both entry-model grids fail: r20b's mix (v3 into u 0.3, v5 at the end 0.3,
+400x3) is a local optimum of the cheap knobs.** The next entry-model step is a new model, not a new weight.
+A/B/C v5 1000x5 predictions were trained speculatively (`campaign/20261020/entry_model_end_v5_1000x5`, seed cos
+0.90-0.93); unused.
+
+**Where the gap is now (board 14:20 UTC, `campaign/20261020/leaderboard_1440.json`).** After 10-18..10-20 the gap to
+each top-12 team is 38-80% DE (median ~53%), no longer 50-70% pooled (10-16). **reach is the most consistent deficit:
+all 12 beat us on it, by +0.039..+0.085 scaled** (#2 FlowState: pds +0.039, mse +0.081, nmae +0.051, fid +0.042,
+reach +0.078, jac -0.001). Reach needs a top tier of calls >= 90% sign-correct among the reference's DE genes; our
+best tier on H1 (joint z > 3) is 0.82. The next big levers: a reach study (DE ordering / abstention), and v6 -- an
+entry model that sees production's own final rows as input (the cheap mix knobs are exhausted).
+
+**10-21 candidate built (no bar needed -- a compliance measurement): `r21nb` = r20b with `base='nb'`** (base cells
+from a fitted gamma-Poisson instead of resampled released controls; the open compliance question for the final).
+`build_streaming.py` on r20b's exact inputs (`shr_jz/cell`, `final_BRLV3V5E/bulk`, alphas 1.4029/1.4491/1.4960,
+`joint_z_shrjz` priority -- array-identical to the rehearsal's), calls 4000, CPM^0.35, carrier spread 0.3.
+B/claim 1.0039 / 1.0043 / 1.0048 (r20b 1.0039 / 1.0043 / 1.0046): pooled moment unchanged. Emitted calls on A
+(40 targets): median 3,170 vs 3,234 for the r20b rehearsal (-2%), no silent targets. `vcc prep` 0.2.2 OK.
+`submissions/20261020_claude_r21nb` sha `24c7cfb0ca59...`. Prior: NB vs G2 (10-12, same everything else) -0.00068
+(reach -0.0088, nmae +0.0030, fid +0.0012, jac +0.0006, pds/mse identical).
+**Forecast vs r20b 0.28340: ~0.2825 (0.279-0.285); pds/mse within 0.0005; reach the member that moves.**
+Queue drafted, NOT armed: `campaign/20261021_delivery_R21NB` (one upload; slot 2 has no passing candidate).
+
+**15:15 UTC — 10-21 ARMED (Bill: "Yes, arm r21nb for 10-21 (one upload).").** `deliver_sequence.py` (pid 1265719)
+waits on `campaign/20261021_delivery_R21NB` from 00:00:30 UTC; `report_after_delivery.py --expect 1 --against r20b`
+(pid 1265721) writes `report.log` (r20b baseline added to the reporter). Checked under CLI 0.2.2 before arming: quota
+probe and board probe work (2/2 spent today, none in flight; displayed = r20b `uNJootZs71wha9OxWBHs` = expected
+entry), `vcc submit` flags unchanged, queue policy OK, sha re-verified. Model name `r21a`, no description.
+Attribution: r21a - r20b = base cells only (pooled and DE inputs identical).
+
+## 2026-10-20 (Claude, 00:45 UTC) — r20a 0.28042 and r20b 0.28340, two new bests; rank 54/1580; recipe confirmed
+
+| entry | overall | d | pds | mse | nmae | fid | reach | jac |
+|---|---|---|---|---|---|---|---|---|
+| BRLV3SHR (10-19 best) | 0.27039 | -- | 0.74101 | 0.40337 | 0.20161 | 0.04735 | 0.23135 | -0.00238 |
+| r20a `BFA4jdHCxp7aKyJ33x3m` | 0.28042 | +0.01003 | 0.77308 | 0.43264 | 0.20157 | 0.04616 | 0.23178 | -0.00275 |
+| **r20b `uNJootZs71wha9OxWBHs`** | **0.28340** | **+0.00299** | 0.77337 | 0.43186 | **0.21170** | 0.04899 | 0.22942 | **0.00506** |
+
+- r20a = v5 end mix (pooled only): pds +0.0321 (raw 0.8346 -> 0.8488), mse +0.0293 (raw 0.6046 -> 0.5767). Forecast
+  ~0.278 (0.272-0.285): at the top. Screens (clean, incumbent-aware) had pds +0.0095, mse -0.0052 board def.
+- r20b - r20a = DE upgrade: nmae +0.0101, jac +0.0078, fid +0.0028, reach -0.0024 -> +0.0030; pooled within 0.0008.
+  H1 had said ~+0.011 for the bundle; the board paid ~0.27x, with nmae and jac carrying it (H1's nmae transfer held up).
+- Board (1,580): us rank 54 at 0.28340. Illumina 0.4734; Excell 0.3375; realcell 0.3365; FlowState 0.3317; cqawesome
+  0.3309. To 0.35: +0.067.
+`final_pipeline.py` now defaults to `--recipe r20b` (both halves confirmed); pass `--recipe ''` to set options singly.
+
+### 06:50 UTC 10-19 — synthetic D/E/F run: the pipeline works blind; only the official CLI's prep refuses D/E/F
+`final_synth_def` (`--recipe r20b`, VCC_CHALLENGE_DIR=challenge_synth_def, 37 minutes end to end): both entry models
+trained and predicted the disjoint panel (300/300 covered), pooled effects for all 300 new targets, calibration
+B/claim 0.9995 / 0.9994 / 1.0024, prediction 360,000 x 18,533 with D/E/F x 300 new targets x 400 cells (checked
+directly). The last step failed by design of the CLI: `vcc prep` 0.2.0 -> "Unknown context label(s) in 'context': D, E,
+F. Valid labels are A, B, C". Final-phase packaging needs Arc's 10-22 CLI/bundle; upgrade the CLI only after the 10-20
+uploads. Checklist for 10-22: (1) download the bundle (Bill's OK); (2) check gene_names.csv against the A/B/C axis
+(atlas/corpus are pinned to it); (3) CLI version accepts the final labels; (4) `final_pipeline.py --recipe <confirmed>`;
+(5) verify (B/claim, structure, prep) and ask Bill before any final submission.
+
+### 06:20 UTC 10-19 — dress rehearsal PASSED: `final_pipeline.py --recipe r20b` reproduces r20b end to end
+`campaign/20261019/final_rehearsal_r20b` (everything recomputed, both entry models retrained): DE head (lfc, call_lfc),
+call priority, panel_zsum AND pooled effects array-identical to the hand-built r20b inputs (training is
+deterministic); calibrated alphas A/B/C 1.4025 / 1.449 / 1.496 (r20b 1.4029 / 1.4491 / 1.4960), B/claim 1.0033 /
+1.0042 / 1.0046; `vcc prep` accepted the package (3.32 GB). Fixed on the way: the shared-response builder read the gene
+axis from a hard-coded `A.npz`.
+Synthetic final bundle (`~/vcc-data/challenge_synth_def`: A/B/C controls renamed D<-C, E<-A, F<-B; a 300-target
+panel with ZERO overlap with A/B/C, drawn from targets HCT116/HEK293T/GWPS cover): identification CAL33 / JURKAT /
+HELA (r 0.84-0.89); shared response epithelial 0.4 / Nadig-Jurkat 0.5 / epithelial 0.4; incumbent effects for all 300
+new targets; joint z > 2 on 5.4% of D's emitted entries. Pooled stages and builds running
+(`campaign/20261019/final_synth_def`).
+
+### 05:45 UTC 10-19 — review #7 pooled ideas refuted; rehearsal DE head = r20b's exactly
+On top of r20a's pooled config (lam 0.5 + v3u + v5end), 4 clean destinations (KOLF, TeloHAEC, both H1), board mse:
+amplitude x s(target)^0.5 pds -0.0035 (0/4), mse +0.0013; x s(target) pds -0.0010, mse +0.0028; joint-z gating in the
+weak transform pds -0.0018 (1/4), mse +0.0005 (0/4); soft threshold pds +0.0019 (3/4), mse -0.0003 (2/4) but over all
+7 pds -0.0041, mse +0.0021; both pds +0.0022, mse +0.0002. None passes; the weak transform stays as is.
+Rehearsal so far: its DE head (lfc, call_lfc), call priority and panel_zsum are array-identical to r20b's hand-built
+ones. Pooled part (fresh v3/v5 training) and calibration builds still running.
+
+### 05:35 UTC 10-19 — final pipeline: the r20b recipe runs end to end; dress rehearsal started
+Bill: "go ahead with the final pipeline" (final ranking = the 10-22 panel; the banner is not a concern).
+`final_pipeline.py --recipe r20b` now does in one pass what r20a/r20b assembled by hand:
+- pooled: BREADTH sources + lever k30, v3 entry model into u at 0.3 AND v5 at the end at 0.3 (trained in the run;
+  `--entry-model-end-v5` gives the end mix its own model); `--entry-model-dir/--entry-model-end-dir` reuse predictions;
+- DE head: `abc_call_consensus.py --joint-z` (no cell dir: panel_zsum only) -> `percell_finish.py --jz-file`; shared
+  response by `shared_response_plan`: the identified line's own screens' mean response (Jurkat = the validated Nadig
+  generic) at 0.5, the epithelial mean at 0.4 for an unmatched carcinoma (DepMap OncotreePrimaryDisease), NONE for an
+  unmatched non-carcinoma; joint-z call priority on the final head's signs;
+- build: `build_from_effects.py --call-cpm-alpha --call-priority-dir` (both in the cache identity); calibration rounds
+  now build with the final DE head.
+Checks: `build_shared_response_head.py --plan` reproduces r20b's head array-for-array; the plan rule gives A/B/C exactly
+r20b's choices and K562 -> own family, neuroblastoma / unidentified -> none. 123 tests pass.
+Rehearsal: `campaign/20261019/final_rehearsal_r20b` (fresh entry models; compare its DE head, priority and pooled
+effects with r20b's).
+Review #7 (pooled ideas): target-gene expression in A/B/C's own controls -- median 44-59 CPM, only 1-7 of 300 below
+5 CPM: "unexpressed targets" has nothing to act on (Arc's panel is expressed). Screening amplitude x s(target)^eta,
+joint-z gating and a soft threshold in the weak transform on top of r20a's pooled config (`panel_screen_lam2.py
+--arms pooled2`; `weak_pds_transform(gate=, soft=)`, default off).
+
+### 05:26 UTC 10-19 — 10-20 ARMED (Bill: "yes arm both for 10-20")
+`deliver_sequence.py` waiting on `campaign/20261020_delivery_BRLV3V5E_BRLV5UE` from 00:00:30 UTC: r20a `eb49c872...`
+(10-19 best + v5 end mix), then r20b `907d8a9a...` (r20a's pooled + joint-z l1opt + CPM^0.35 calls + joint-z order).
+Opaque names, no descriptions; hashes re-verified at arming. Reporter reads both against BRLV3SHR (0.27039).
+Forecast: r20a ~0.278 (0.272-0.285); r20b ~0.281 (0.272-0.290). Attribution: r20a - 0.27039 = v5 end mix (pooled
+members); r20b - r20a = the DE upgrade (DE members; pooled within B/claim 0.0005).
+
+### 05:15 UTC 10-19 — platform check; a leaked competitor description tested on H1; slot 2 upgraded (still unarmed)
+Platform (read-only): the site banner says live rankings are frozen and winners come from the final test set (new
+panel, three new cell lines, released 10-22; final submissions until Nov 5). The API still scores validation entries
+(223 since 00:00 UTC, 17 in the last hour; partition `val`, `is_final` false); only the A/B/C controls are
+downloadable; the final leaderboard endpoint returns 400. A 10-20 upload is safe and still measured, but validation
+rank no longer decides anything: from here every slot is an instrument for the final pipeline.
+
+Bill's screenshot shows a public description on #8 (0.3177): "...GWPS/VIP stable same-direction response calibration.
+Joint external evidence sets within-perturbation priority; calibrated reference responses have actual abs(log2FC) <=
+1...". Tested on H1 (official tables, held-out target folds):
+- Continuous joint evidence (Stouffer z of sign-aligned, clipped split-half z over covering screens) predicts our sign
+  accuracy on DE genes far better than the |z| > 2 vote: 0.43 / 0.50 / 0.56 / 0.63 / 0.71 / **0.82** across joint-z
+  bins (< -1 ... > 3). Joint-z-first call order: reach +0.026 scaled (votes +0.016); with CPM^0.35 selection
+  **+0.0094** overall (votes +0.0076); joint z in the SELECTION adds nothing (+0.0092).
+- l1opt on |c| decile x joint-z bin: nmae 0.9115 -> **0.9042** (49/69 held-out targets; votes 0.9061).
+- |lfc| <= 1 cap: no effect (our l1opt sizes never reach 1). GWPS & VIP both agreeing: 0.644 sign accuracy, nothing
+  beyond joint z.
+Built (all default-off): `abc_call_consensus.py --joint-z` (panel_zsum.npz + priority), `percell_finish.py --jz-file`
+(guard: without it the shipped per-cell head is reproduced array-for-array). Slot-2 candidate `BRLV3V5EDE2SHR` sha
+`907d8a9a...`: slot 1's pooled effects and alphas + per-cell head with joint-z l1opt + the same shared response
+(identical flips) + calls by |call_lfc| x CPM^0.35 ordered joint-z first. B/claim within 0.0005 of slot 1.
+On A/B/C 8.9% of emitted entries have joint z > 2 (votes: 4.5% with net >= 2).
+
+### 04:30 UTC 10-19 — review #6 checked; slot 2 for 10-20 is now a DE change; submissions anonymised
+Bill: no method text in submissions (the public board shows model_name and description). 10-20 queue now `r20a` /
+`r20b`, no description; standing rule saved. The CLI cannot edit uploaded entries' text.
+
+Review #6, measured (H1 official DE table, official member formulas; pooled on held-out screens):
+- (B) RIGHT: the 10-17 replay re-ranked our post-l1opt emitted fold changes, not the pre-l1opt `call_lfc` that picks
+  the calls. Selecting and ordering calls by |call_lfc| x CPM^alpha: alpha 0.15 / 0.25 / 0.35 / 0.5 -> +0.0026 /
+  +0.0035 / **+0.0048** / +0.0037 overall on H1 (fid +0.0075, jac +0.0233, reach -0.0019 scaled at 0.35).
+- (A) mostly WRONG: SHR does not poison reach on H1 -- the same-line generic RAISES reach (+0.048 scaled) and putting
+  generic-flipped calls last LOWERS it; cis-down first: 0.0000. But cross-source CONSENSUS first works: sign accuracy
+  on H1 DE entries by net consensus (<= -1 / 0 / 1 / >= 2) 0.466 / 0.553 / 0.640 / 0.764; consensus-first ordering
+  within calls reach +0.0163 scaled; with CPM^0.35 **+0.0076** overall. Flipping our sign where net <= -2: nothing.
+- (C) RIGHT, modest: l1opt calibrated on |c| decile x consensus: nmae 0.9115 -> 0.9061 (47/69 held-out targets).
+  Not in 10-20 (needs a per-cell head rebuild); candidate for 10-21.
+- (D) the 10-17 lam screen WAS biased (old 8 sources, incumbent own-gene spike kept, own-gene mse). Corrected
+  (`panel_screen_lam2.py`, BREADTH + lever, both mse definitions), 4 clean destinations: lam 0.65 / 0.8 / 1.0 alone
+  pds +0.0007 / +0.0017 / +0.0020, mse -0.0006 / -0.0008 / -0.0004 -- the incumbent's share barely matters; v3u alone
+  pds +0.0113 at the same effective share, so the 10-19 board gain is the model's. Slot 1 (v3u + v5end) there: pds
+  +0.0208, mse -0.0042 (board def.) / -0.0077 (own kept), 4/4 on mse -- the strongest support it has had. Raising lam
+  on top adds nothing. (Leaky destinations punish dropping the incumbent, as expected: it was fitted on them.)
+
+10-20 slot 2 replaced: `BRLV3V5EC35PSHR` sha `d680ac13...` = slot 1's exact pooled effects and alphas + DE calls chosen
+by |call_lfc| x CPM^0.35 and ordered consensus-first (`build_streaming.py --call-cpm-alpha --call-priority-dir`,
+`abc_call_consensus.py`). B/claim identical to slot 1 to 4 dp: slot 2 - slot 1 is the DE change alone. On A/B/C only
+~4.5% of emitted entries have net consensus >= 2 (the panel is weak in public screens), so the reach part may be
+smaller than on H1. Also built: `BRLV3V5EC35SHR` sha `b7f1dcdb...` (CPM calls only).
+
+### 03:00 UTC 10-19 — 10-20 candidates built and verified; queue drafted UNARMED (awaiting Bill)
+- `BRLV3V5ESHR` sha `eb49c872...`: the 10-19 best + v5 end mix (u mix byte-for-byte the best's v3 predictions);
+  pooled cos with the best 0.948 (scored space). B/claim 1.003-1.005 (above 1.00 the scorer is non-binding: full
+  correction, ~0.2% extra amplitude only). Round-trip OK.
+- `BRLV5UESHR` sha `07bae10b...`: v5 into u + v5 end; cos with the best 0.896. B/claim 1.002-1.003. Round-trip OK.
+- Queue `campaign/20261020_delivery_BRLV3V5E_BRLV5UE` (expected entry `i9UowyKGAQHLF33pXT8i`), NOT armed.
+Forecast vs 0.27039: slot 1 ~0.275 (0.272-0.279); slot 2 ~0.273 (0.267-0.279).
+
+### 01:50 UTC 10-19 — slot 2: BRLV3SHR 0.27039 NEW BEST (rank 87/1583); stacking screen; 10-20 builds started
+
+**BRLV3SHR `i9UowyKGAQHLF33pXT8i` = 0.27039** (+0.00630 vs BRLVSHR, +0.01087 vs BREADTH): pds 0.74101 (+0.0170),
+mse 0.40337 (+0.0214), DE members within 0.0005 (identical head). The v3 model paid on BOTH pooled members: raw pds
+0.8271 -> 0.8346 (0.67x the screen), raw mse 0.6249 -> 0.6046. My revised (board-definition) forecast said mse
+flat-to-worse; the own-gene-KEPT screen said -0.0033 and its sign was right. Three board observations now
+(BREADTH -0.0020 -> -0.0324 raw; lever +0.0001 -> +0.0015; v3 -0.0033 -> -0.0203): own-kept screen mse matches the
+board's sign 3/3 at 6-16x; the board-definition screen missed v3. Report both from here on.
+
+Stacking screen (cached predictions; arms vs BREADTH+lever; scaled pds+mse):
+
+| arm | panel+H1, board mse | panel+H1, own kept | responders, board mse | responders, own kept |
+|---|---|---|---|---|
+| v3 into u (10-19 best) | +0.0194 | +0.0238 | +0.0120 | +0.0131 |
+| **v3 into u + v5 end mix** | **+0.0401** | **+0.0437** | **+0.0306** | **+0.0314** |
+| v5 into u | +0.0328 | +0.0328 | +0.0156 | +0.0156 |
+| v5 into u + v5 end mix | +0.0457 | +0.0456 | +0.0307 | +0.0307 |
+| v5 end mix alone | +0.0325 | +0.0323 | +0.0301 | +0.0301 |
+
+v3u + v5end over the best: panel pds +0.0075 / mse -0.0039 (board def.) / -0.0031 (own kept); responders pds +0.0052
+/ mse -0.0067. Gains in every regime and both definitions, and it keeps the one model mix the board has paid. v5u
+loses v3u's own-gene mse component (v5 zeroes the own gene in its inputs, as production's sources do).
+Building for 10-20 (sequential, then the shared-response render): `final_BRLV3V5E` (v3 into u from
+`20261018/final_BRLV3/entry_model`, byte-identical to the best's; v5 end mix from `20261019/final_BRLV5E/entry_model`)
+and `final_BRLV5UE` (v5 into u + v5 end). New flags: `blend_bulk_abc.py --model-end-dir`, `final_pipeline.py
+--entry-model-dir / --entry-model-end-dir`.
+
+### 00:31 UTC 10-19 — 10-19 slot 1: BRLVSHR 0.26408 NEW BEST (+0.00456); v5 END MIX CONFIRMED 6/6 + 6/6
+
+**BRLVSHR `N6fXIX5iHbTKlTT63GkM` = 0.26408** (forecast ~0.265, 0.250-0.270): pds 0.72406 (+0.0113), mse 0.38200
+(-0.0016), nmae 0.20159 (+0.0020), fid 0.04737 (+0.0216), reach 0.23186 (-0.0074), jac -0.00239 (+0.0014). Lever on
+pds paid 0.57x its screen (raw 0.8220 -> 0.8271), mse cost small (raw 0.6234 -> 0.6249); shared response reproduced
+SHR050's profile on BREADTH (fid +0.022, reach a little worse). BRLV3SHR uploading.
+
+**v5 end-mix confirmation (00:12 bar), board mse, vs BREADTH+lever, on tests the arm was not picked from:**
+
+| test | ensemble end-mix w0.3 (pds / mse) | ensemble into u w0.3 | model alone |
+|---|---|---|---|
+| VIPerturb K562, fresh destination, 79 panel targets | **+0.0169 / -0.0014** | +0.0062 / +0.0011 | +0.0258 / +0.0079 |
+| HCT116, top-300 responders | **+0.0081 / -0.0141** | +0.0017 / +0.0014 | +0.0025 / +0.0153 |
+| HEK293T, top-300 responders | **+0.0206 / -0.0012** | +0.0081 / +0.0024 | -0.0060 / +0.0132 |
+| GWPS, top-300 responders | **+0.0003 / -0.0184** | +0.0034 / +0.0018 | -0.0380 / +0.0064 |
+| TeloHAEC, top-300 responders | **+0.0158 / -0.0025** | +0.0062 / +0.0004 | +0.0049 / +0.0069 |
+| KOLF, top-300 responders | **+0.0048 / -0.0021** | +0.0187 / +0.0006 | -0.0066 / -0.0011 |
+
+**Passes: pds 6/6 (+0.0111), mse 6/6 (-0.0066).** Discovery set, same arm: 7/7 pds, 7/7 mse (HCT116 +0.0070/-0.0040,
+HEK293T +0.0121/-0.0009, GWPS +0.0051/-0.0039, TeloHAEC +0.0370/-0.0045, ...). The model alone is worse than
+production on strong responders; mixed 30% into production's FINISHED rows (norms kept) it cuts their error --
+partly independent errors averaging out. Wired: `blend_bulk_abc.py --model-end-w`, `final_pipeline.py
+--entry-model-v5 --entry-model-end-w`, `entry_model_abc.py --v5`. Building `final_BRLV5E` + `BRLV5ESHR` for 10-20
+(DE identical to BRLVSHR, so the pair isolates v5).
+
+### 00:12 UTC 10-19 — v5 result vs its bar; confirmation of the END mix pre-registered (before its run)
+v5, board mse, 7 destinations vs BREADTH+lever: **pre-registered arm (ensemble w0.3 into u) pds 7/7 +0.0152, mse 3/7
++0.00108, scaled +0.0328 -> passes (a) and (c), FAILS (b)** (mean mse <= 0). It doubles v3's pds gain (+0.0092) at the
+same mse cost; by the rule it does not replace v3 on its own. Found, not pre-registered: v5 mixed at the END (after
+production's weak transform, row norms kept), seed-0 model w0.3: pds 7/7 +0.0140, mse 7/7 -0.00467, scaled +0.0360;
+and v5 ALONE beats production on board-definition mse in 6/7 (-0.0022 mean). With v3 the end mix lost pds (2/5); v5's
+direction is now good enough to survive after the weak transform.
+
+**Confirmation bar, fixed now:** v5 ENSEMBLE mixed at the end, w0.3, vs BREADTH+lever, board mse, on data the arm
+was not picked from -- viperturb_k562_filtered as a fresh destination (panel targets; never screened) and the
+strong-responder regime (own top-300 responders) on the five non-H1 destinations (6 tests): passes if pds up >= 4/6
+AND mse not raised >= 5/6 AND both means improve. If it passes, it is the 10-20 pooled candidate; if not, no v5 variant
+goes to the board before tonight's v3 result is read.
+
+### 23:50 UTC 10-18 — v4 FAILED its bar; v5 built and pre-registered (before its run). Bill: "keep both armed and go build v5"
+v4 (17:08 bar): panel 5 dests, screen mse: pds 5/5 +0.0094, mse not raised 3/5 (+0.00019) -> fails (b), and its
+scaled sum +0.0207 < v3's +0.0284 -> fails. On the board's mse definition v4 and v3 tie over 7 destinations (pds
++0.0091 / +0.0092, mse +0.0010 / +0.0011). The review's fixes were real but bought nothing; v3 stays.
+
+**v5** (`scripts/xcontext_entry_model_v5.py`, separate module, v3 untouched): per source -- raw unit response,
+production's SE-shrunk (c 1.5) + destination-re-expressed response, split-half z, coverage, row norm, the source's
+on-target knockdown in that row, |e_dst - e_src|, source-destination control-profile correlation (kept unscaled: it is
+constant within a context); across sources -- mean/sd/sign agreement of the production-style responses, mean raw,
+shares with z > 2 / z < -2, count; destination -- expression, gene loading on its top-30 control PCs, the mean
+response projected onto them. Own gene zeroed in every source (as `load_source`). Source expression from each screen's
+own non-targeting pseudobulk (T cells no longer blank). Losses: both-half truth; MSE drops each row's own gene (board
+mse); InfoNCE drops panel genes and the trained targets' genes (board pds). Training targets: top-200 responders + the
+context's own panel targets with <A, B> > 0. Whole-gene features at prediction.
+
+**Bar, fixed now (board mse definition):** v5 ensemble w0.3 (400 steps x 3 seeds) replaces v3 in the 10-20 candidate
+only if, vs BREADTH+lever on the 7 destinations (5 panel + Whitehead H1 + VCC2025 H1): (a) pds up >= 6/7, (b) mean mse
+change <= 0 (v3: +0.00108), (c) scaled pds+mse sum > v3's +0.0194. Reported, not gating: 1000 steps x 5 seeds,
+w 0.15 / 0.5, and the strong-responder regime (v3 there: pds +0.0064, mse +0.00212).
+
+### 17:50 UTC 10-18 — CORRECTION: the screens' mse kept each target's own gene; the board's does not
+cell-eval2 #172: `expr_mse_unbiased_capped_norm` drops each perturbation's OWN gene from its gene sum (pds drops every
+panel gene, which the screens already did). `mse_raw` in every panel screen kept the own gene, so the on-target
+knockdown counted. `panel_screen_v3.py --official-mse` now drops it. Rescored from cached predictions (no retraining),
+v3 ensemble w0.3 vs BREADTH+lever:
+
+| regime | pds | mse, own gene kept (as reported today) | mse, board definition |
+|---|---|---|---|
+| 5 panel destinations | +0.0112, 5/5 | -0.0033, 5/5 | ~0.0000 (+0.0001 / +0.0005 / -0.0004 / -0.0003 / -0.0000) |
+| 2 H1 destinations | +0.0042, 2/2 | -0.0028, 2/2 | **+0.0039, 0/2** |
+| own top-300 responders | +0.0064, 5/5 | +0.0011, 1/5 | **+0.0021, 0/5** |
+
+**v3 is a pds lever only.** Its "mse gain" was the on-target gene; on scored genes its direction is no better than
+production's (model alone: board-definition mse +0.0043 vs production over 7 destinations, not -0.022). The lever is
+unaffected (flat on panel/H1; still +0.0052 mse on strong responders). Slot 2 (BRLV3SHR) forecast revised: pds
++0.002 overall, mse 0 to -0.01 overall depending on how the board pays it -- central ~0, downside skewed. Reported
+to Bill before the 00:00:30 upload.
+Also checked (review #5 follow-up): l1opt with per-row deciles on H1, official nmae arithmetic, target-split
+calibration: global (production) 0.9115, within-row 0.9124, unit-rows 0.9111 -- no effect; row norm barely predicts
+sign accuracy (Spearman +0.08). `scripts/l1opt_rowdecile_check.py`.
+
+### 17:08 UTC 10-18 — 10-19 ARMED; colleague review #5 checked; v4 pre-registered (before its run)
+Bill: "yes arm both for 10-19". `deliver_sequence.py` waiting on `campaign/20261019_delivery_BRLVSHR_BRLV3SHR`
+(BRLVSHR then BRLV3SHR from 00:00:30 UTC), reporter reading both against BREADTH.
+
+Review #5, checked against code and data:
+- RIGHT, and worse than he said: the held-out/A-B-C prediction path built features per 3,000-gene block, so each
+  source row was unit-normalised and its norm taken WITHIN the block, and the z-scoring was fitted on the first block
+  (most features shift <= 0.001 sd, a few up to 0.27 sd). Fixed in `predict_full` (whole gene set at once).
+- RIGHT: training used half A only, top-200 responders only, and kept the perturbed genes in the loss. RIGHT: the
+  model is near context-blind (A/B/C cos 0.97-0.98, vs 0.75-0.82 for production's pooled directions).
+- WRONG: "~169 panel targets with < 2 non-stem sources" -- every panel target has >= 3 BREADTH sources, median 7
+  non-stem; zero have < 2. Feng covers 100 panel targets, none new.
+- WRONG: "strong perturbations have 3-5x larger |lfc| on DE genes" -- H1 official table: median |lfc| of DE genes is
+  0.56 for targets with ~5 DE genes and 0.27 for ~2,200 (Spearman -0.50). Target-strength-scaled l1opt would hurt nmae.
+- WRONG number: cqawesome nmae is 0.247-0.289 on the board, not 0.3827; no top-5 team except Illumina exceeds 0.30.
+- ALREADY REFUTED twice: per-target call budgets (10-04: predicted caps lose 0.04-0.17; 10-07: every top-n rule loses,
+  oracle n_real only +0.023 on H1). PIE gated to low coverage: the fid gain there (+0.005 / +0.012) came with jac
+  -0.025 / -0.040 on the same targets.
+
+**v4 bar, fixed now:** v4 = v3 + whole-gene prediction features + both-half truth + each training context's own panel
+targets (<A, B> > 0, up to 200) + perturbed genes masked from both loss terms + panel genes zeroed in the prediction;
+same lambda 2 / 400 steps / 3 seeds / w 0.3 as v3 so the fixes are what is measured. v4 replaces v3 in the 10-20
+candidate only if, vs BREADTH+lever in production's pipeline: pds up >= 4/5 AND mse not raised >= 4/5 on the five
+panel destinations, its scaled pds+mse sum exceeds v3's +0.0284 there, AND on the two H1 destinations its scaled sum
+is not below v3's +0.0123.
+
+### 07:59 UTC 10-18 — pre-registered: model mixed into the WEAK 80% of rows only (before its run)
+Motivation: in the strong-response regime the all-rows mix raised mse in 3/3 (HCT116 / HEK293T / GWPS, ~+0.002 each)
+while adding pds. Strong rows carry the mse energy; pds is decided per target across all rows. Arm: ensemble mixed at
+w 0.3 (and 0.5) into the bottom 80% of rows by production's amplitude only; strong rows exactly as production builds
+them. **Bar:** the weak-only arm replaces the all-rows arm in slot 2 only if (a) on the panel screen it passes the 07:05
+bar (pds up >= 4/5, mse not raised >= 4/5, both means improve), (b) in the responsive regime its mean mse change is
+<= 0, and (c) it keeps >= 2/3 of the all-rows arm's panel scaled pds+mse gain. Otherwise the all-rows arm stays.
+
+### 08:45 UTC 10-18 — follow-ups on the v3 mix (cached predictions; none changes the slot-2 build)
+
+| arm vs BREADTH+lever | panel: pds up / mean | mse ok / mean | scaled | responsive: pds up / mean | mse ok / mean | scaled |
+|---|---|---|---|---|---|---|
+| **ensemble w0.3, all rows (built)** | 5/5 +0.0112 | 5/5 -0.00325 | **+0.0284** | 5/5 +0.0064 | 1/5 +0.00112 | **+0.0131** |
+| ensemble w0.3, weak 80% only | 5/5 +0.0092 | 5/5 -0.00196 | +0.0225 | 4/5 +0.0049 | 3/5 +0.00003 | +0.0108 |
+| ensemble w0.5, weak 80% only | 5/5 +0.0089 | 5/5 -0.00329 | +0.0233 | 4/5 +0.0056 | 1/5 +0.00083 | +0.0117 |
+| ensemble w0.3, amplitude = geo(prod, model) | 5/5 +0.0133 | 5/5 -0.00501 | +0.0350 | 5/5 +0.0066 | 1/5 +0.00194 | +0.0128 |
+| ensemble w0.3, amplitude = model | 5/5 +0.0122 | 3/5 -0.00413 | +0.0315 | 4/5 +0.0076 | 0/5 +0.01332 | +0.0029 |
+| production without the lever | 0/5 -0.0082 | 3/5 -0.00004 | -0.0183 | 1/5 -0.0088 | 5/5 -0.00514 | -0.0142 |
+
+- **H1 destinations** (09:10; the only held-out contexts where the 2026 panel targets RESPOND, as on the board: weak
+  sources, strong destination): ensemble w0.3 vs BREADTH+lever -- Whitehead H1 (65 targets) pds +0.0067 / mse -0.0021,
+  VCC2025 H1 (25) +0.0017 / -0.0035: both members, both destinations. The strong-responder mse risk above does not
+  appear where the panel itself responds. Lever there: pds +0.0188 / +0.0050, mse 0.0000 / -0.0001. (KOLF is a
+  stem-like source for H1, which may flatter both.) Model alone on Whitehead H1 beats production on both members.
+- 1000 steps x 5 seeds (first three destinations): ensemble w0.3 pds +0.0091 / +0.0114 / +0.0139 vs +0.0070 / +0.0114
+  / +0.0108 at 400 x 3, mse unchanged -- a small, real gain from training longer; candidate default for the final.
+- Weak-80% only: fails the 07:59 bar's (b) by +0.00003 and is below all-rows on the scaled sum in both regimes, so
+  all-rows stays, as pre-registered.
+- Model amplitudes: exploratory (not pre-registered). Geo helps weak targets, adds mse risk on strong responders;
+  the model's own norms are bad amplitudes for strong responders (+0.013 mse). Not adopted.
+- The LEVER trades mse for pds in the strong-response regime (mse +0.0051 mean, 5/5); slot 1 tests it on the board.
+- DE head (H1 fixture, official table, model trained without any H1 context): mixing the model into the 10-06 head
+  lifts sign accuracy 0.539 -> 0.603 and reach 0.087 -> 0.118 (safe, no S7 collapse) -- but on top of TODAY's head
+  (incumbent + 0.75 fusion, G2) it adds sign +0.0004 and reach +0.009 only, and this fixture over-forecast G2 x700.
+  The model does not go into the DE head. The shared-response dose curve is flat (HepG2: +0.0102 / +0.0115 / +0.0126
+  at 0.1 / 0.25 / 0.4), so slot 2's DE head stays identical to slot 1's: slot 2 - slot 1 isolates the model.
+
+## 2026-10-18 (Claude, 07:58 UTC) — the trained v3 entry model PASSES inside production's pooled pipeline, 5/5 and 5/5
+
+Bill asked why I was not training the model if that is the bigger step. There was no good reason. Built and screened:
+
+**v3** (`xcontext_entry_model_v3.py`): v2's per-entry features (each source's unit response at the entry, coverage,
+norms, cross-source mean/sd/sign agreement, per-source expression compatibility with the destination, destination
+expression), z-scored per context; MLP trained on whole (targets x genes) panels of OTHER contexts with
+MSE + 2 x InfoNCE over the batch's targets (tau 0.1, 400 steps). The contrastive term is what v2 lacked: pointwise
+squared error pulls targets toward the conditional mean (v2: mse 11/12, pds 4/12); InfoNCE rewards discrimination.
+
+Plain-fusion screen (5 held-out on-panel destinations; destination family and lab never train): BREADTH + 0.3 x model
+pds up 4/5 mean +0.0065, mse not raised 5/5 mean -0.0072 (KOLF the pds loser, -0.0033).
+
+**Deciding screen, pre-registered at 07:05** (`panel_screen_v3.py`: production's pooled pipeline with BREADTH's 13-14
+sources, lever on, model mixed into the unit direction before the amplitude), vs BREADTH+lever:
+
+| arm | pds up | mean d_pds | mse not raised | mean d_mse | scaled pds+mse |
+|---|---|---|---|---|---|
+| model w0.15 | 5/5 | +0.0053 | 5/5 | -0.00151 | +0.0135 |
+| model w0.3 | 5/5 | +0.0091 | 5/5 | -0.00317 | +0.0235 |
+| model w0.5 | 5/5 | +0.0058 | 5/5 | -0.00509 | +0.0184 |
+| **3-seed ensemble w0.3** | **5/5** | **+0.0112** | **5/5** | **-0.00325** | **+0.0284** |
+| model mixed at the end (norms kept) | 2/5 | -0.0119 | 5/5 | -0.00773 | -0.0183 |
+| model alone | 0/5 | -0.0594 | 5/5 | -0.02210 | -0.1092 |
+
+Per destination (ensemble w0.3): HCT116 +0.0070/-0.0040, HEK293T +0.0114/-0.0003, GWPS +0.0108/-0.0082,
+TeloHAEC +0.0185/-0.0029, KOLF +0.0085/-0.0009. **Passes; carried forward: ensemble w0.3.** It is larger inside
+production than on the plain fusion (HEK293T +0.0010 -> +0.0114): the model's directions survive the weak transform
+when mixed BEFORE it, and are destroyed by it when mixed after (the end arm).
+
+Cautions measured the same morning:
+- Strong-response regime (each destination's own top-300 responders, `--targets responsive`, HCT116 first): the mix
+  still adds pds (+0.0056) but RAISES mse (+0.0022); production's lever costs mse there too (+0.0155). The board's
+  A/B/C targets respond strongly, so the mse half of the forecast carries this risk. Remaining destinations running.
+- Per-gene sign accuracy on reproducible entries (`v3_de_proxy.py`, DE proxy): fusion 0.593 -> model ensemble 0.628
+  mean, better in 3/4 (GWPS worse). Seeds vary a lot (HEK293T 0.604 / 0.558 / 0.567): 400 steps is undertrained.
+- On A/B/C the model's directions are nearly context-agnostic (cos between contexts 0.97-0.98) and far from what we
+  ship (median cos 0.31 with the shipped pooled direction), so w 0.3 is a substantive change, not a nudge.
+
+Wired, default off: `entry_model_abc.py` (trains on every control-bearing context, predicts each challenge context),
+`blend_bulk_abc.py --model-dir/--model-w`, `final_pipeline.py --entry-model-w/--entry-model-seeds`. 123 tests pass.
+Building `final_BRLV3` (BREADTH + lever + model w0.3) and `BRLV3SHR` (same pooled, shared-response DE head).
+
+### 07:05 UTC 10-18 — pre-registered bar for the v3 entry model inside production's pooled pipeline (before its run)
+v3 (`xcontext_entry_model_v3.py`: per-entry MLP, MSE + 2 x InfoNCE over whole target panels) beat BREADTH's PLAIN
+weighted fusion on held-out on-panel destinations: BREADTH + 0.3 x model raised pds and lowered mse on HCT116 / HEK293T /
+GWPS / TeloHAEC (4/4; GWPS pds +0.019, mse -0.018; KOLF pending). Production does far more than a plain fusion, so the
+deciding screen is `panel_screen_v3.py`: production's pooled pipeline, BREADTH sources, lever on, model mixed into the
+unit direction before the amplitude. **Bar, fixed now:** an arm passes vs BREADTH+lever if pds rises in >= 4/5 AND mse
+is not raised in >= 4/5 AND both mean deltas improve. Arms: model at w 0.15 / 0.3 / 0.5, a 3-seed ensemble at 0.3, the
+model mixed at the end (norms kept) at 0.3. Carry forward the passing arm with the largest scaled pds+mse gain; if none
+passes, the model does not take a slot.
+
+### 06:40 UTC 10-18 — pre-registered bar for Feng as a BREADTH source (before its screen)
+Feng rebuilt (`import_feng_counts.py` -> 106,114 cells, 18,400 unassigned-cell controls) and registered in
+`pseudobulk_atlas.py` (`atlas/feng_nonfitness`, 2,877 targets, split halves). Raw panel agreement 0.20 vs HCT116 and
+GWPS, 0.07 vs HEK293T, 0.13 vs raw KOLF; no dominant study axes (top PC 3.7%), cleaning does not help -> used raw.
+**Bar:** BREADTH + Feng (weight 1 or 2) vs BREADTH, production pooled pipeline, destinations HCT116, HEK293T, GWPS,
+TeloHAEC (KOLF is Feng's family and is excluded automatically): pds up >= 3/4 AND mse not raised >= 3/4 AND both means
+improve. Carry forward the passing weight with the larger mean pds gain; if neither passes, Feng stays out.
+Also screened today: family-grouped voting on top of BREADTH -- pds up 2/5, mean +0.0002: null, stays off.
+
+## 2026-10-18 (Claude) — BREADTH 0.25952 NEW BEST (+0.0117, every member up); SHR050 0.25157 (+0.0038, fid nearly doubled)
+
+| entry | overall | d vs CLAIM100 | pds | mse | nmae | fid | reach | jac |
+|---|---|---|---|---|---|---|---|---|
+| CLAIM100 `YIyzMity37E8hK81bVpN` | 0.24780 | -- | 0.69644 | 0.34944 | 0.19183 | 0.02280 | 0.23054 | -0.00424 |
+| **BREADTH** `up3x6qSAnkK7LayH4c9N` | **0.25952** | **+0.01172** | **0.71280** | **0.38357** | 0.19957 | 0.02573 | 0.23928 | -0.00381 |
+| SHR050 `jNixacAPLfIGrvyQfjx1` | 0.25157 | +0.00377 | 0.69653 | 0.34972 | 0.19363 | **0.04454** | 0.22811 | -0.00309 |
+
+- **BREADTH** (the final pipeline's extra sources: Whitehead H1 1, VCC2025 H1 2, TeloHAEC 1, both heads): every member up;
+  raw pds 0.8148 -> 0.8220, raw mse 0.6558 -> 0.6234. Forecast -0.006..+0.008 -- beaten. The on-panel screen ranked it
+  the best pooled change (pds +0.0123, mse -0.0020) and it was; the board paid mse ~16x the screen, as the screen's
+  mse sits in a near-1.0 regime. **A colleague advised cancelling it; the screen and the board both say keep.**
+- **SHR050** (shared response in the per-cell head only): falsifier held -- pds/mse pinned to within 0.0003, fid
+  +0.0217 scaled (raw 0.5192 -> 0.5259, the largest fid gain of the campaign), nmae +0.0018; reach -0.0024. Forecast
+  ~+0.005 (0..+0.015): inside the range. Mechanism confirmed on the board for the first time (S7 and S12 did not
+  isolate it).
+- Board 10-18 (1,564): displayed entry SHR050 rank 126; BREADTH would rank ~110. #2 X-team 0.3381, cqawesome 0.3313.
+
+The two act on different channels. Built for 10-19, both measured against BREADTH:
+- `final_breadth_lever` sha `f6da78ba...`: BREADTH + lever (pooled only; DE head byte-identical, verified).
+- `submissions/20261018_claude_BRSHR`: BREADTH's DE head + shared response, rendered with BREADTH's exact unscaled
+  pooled effects and alphas; B/claim 0.9979/0.9976/0.9970 = BREADTH's, so pooled is pinned (DE only).
+
+### 09:05 UTC — screening day verdict: NO swap; BREADTH (already armed) is the best pooled change screened
+
+All arms on held-out, control-bearing, on-panel destinations in production's own pooled pipeline (siblings excluded):
+
+| change vs production | dests | pds up | mean d_pds | mse not raised | mean d_mse | bar |
+|---|---|---|---|---|---|---|
+| **BREADTH** (+Whitehead H1 1, VCC2025 H1 2, TeloHAEC 1) | 4 | **4/4** | **+0.0123** | **4/4** | **-0.00200** | pass |
+| cleaned KOLF at 0.5 | 4 (+DLD-1) | 4/4 (+DLD-1) | +0.0076 (DLD-1 +0.0022) | 3/4 (+DLD-1) | -0.00058 | pass |
+| William lever k30 (before weak transform) | 5 | 5/5 | +0.0092 | 3/5 | -0.00006 | mse count |
+| lever + cleaned KOLF | 4 | 3/4 | +0.0066 | 3/4 | -0.00054 | worse than either |
+| cleaned KOLF on top of BREADTH | 3 | 2/3 | +0.0004 | 2/3 | -0.00067 | does not stack |
+| **lever on top of BREADTH** | 4 | **4/4** | **+0.0089** | 1/4 | +0.00012 | stacks on pds |
+| retire incumbent (lam 1.0), clean dests | 2 | 1/2 | KOLF -0.019 / Telo +0.028 | 0/2 | +0.0003 / +0.0047 | refuted |
+| PIE pooled, best arm (0.1, weak half) | 3 | 3/3 | +0.0014 | 3/3 | -0.00004 | negligible |
+
+Production's own weak transform is worth +0.047 pds on-panel (validates S7). The colleague's two headline claims, as
+measured: William's lever is real but mostly already captured by S7 (+0.007..0.009 increment); retiring the
+Sept-29 incumbent is not supported. His third -- cancel BREADTH -- is wrong on this evidence: it is the strongest
+pooled change screened. PC-cleaning KOLF is right as a diagnosis (agreement 0.05 -> 0.25) but adds little once
+BREADTH's H1 screens are in. Caveat: these screens see the pooled channel only; BREADTH also changes the DE head.
+
+Built and ready (all via final_pipeline, B/claim ~0.998): `final_lever` (production + lever), `final_cleankolf`
+(production + cleaned KOLF) as fallbacks; `final_breadth_lever` (BREADTH + lever) building as the 10-19 candidate if
+BREADTH holds on the board. New code, all default-off: `blend_bulk_abc.py --weak-ctrl-deflate-k`, `--clean-source`;
+`final_pipeline.py --weak-ctrl-deflate-k`, `--clean-kolf-axes`. Screens: `scripts/panel_screen*.py`.
+
+cell-eval2 0.19.0 (PyPI 10-16) adds three UNSCORED opt-in cell-covariance metrics ("emission realism"); rule_version
+and every avg_score unchanged. rule_version 4 still unreleased. Direction of travel noted: our 16 extreme carriers
+would score badly on cell-level realism metrics if Arc ever enrols them.
+
+### 08:40 UTC — results so far, and a pre-registered bar for PC-cleaned KOLF (written before its screen)
+- William lever on top of production (`panel_screen_combo.py`, 5 destinations): lever-before-weak-transform pds up 5/5
+  mean +0.0092, mse not raised 3/5 (mean -0.00006); after: pds 4/5 mean +0.0152, mse not raised 1/5. Production's
+  own weak transform is worth +0.047 pds on-panel. Fails the pre-registered mse-count criterion by noise; reported to
+  Bill as such. Wired behind `--weak-ctrl-deflate-k` (default 0); candidate build running.
+- Retiring the incumbent (`panel_screen_lam.py`): clean destinations only -- KOLF lam 1.0 pds -0.019; TeloHAEC pds
+  +0.028 but mse +0.0047. NOT supported; lam stays 0.5.
+- **KOLF PC-cleaning premise holds strongly**: removing the top 3 PCs of KOLF's NON-panel responses (15% + 7.7% of
+  variance in the first two) lifts its disattenuated agreement on panel targets from 0.03-0.08 to 0.17-0.28 against
+  HCT116 / HEK293T / GWPS / T cells. My 10-16 "KOLF is stem-specific" verdict measured two study-level axes.
+
+**Bar for cleaned KOLF (k = 3), fixed now:** in the production pooled pipeline on the 4 control-bearing destinations
+other than KOLF (HCT116, HEK293T, GWPS, TeloHAEC), against production (raw KOLF at 0.5), an arm passes if pds rises
+in >= 3/4 AND mse is not raised in >= 3/4 AND both mean deltas improve. Weights screened: 0.5, 1, 2, 4. The arm to
+carry forward is the passing arm with the largest mean pds gain; if none passes, nothing is built from it.
+
+### 09:05 UTC — William lever: discovery on 3 destinations, candidate FIXED before confirmation
+Discovery (HCT116 / HEK293T / K562 GWPS, panel targets with <A,B> > 0): control-PC deflation of the weak 80% raises pds
+in every PC arm on all three (k30 r0: +0.034 / +0.060 / +0.045; k10 r0: +0.026 / +0.052 / +0.041), mse within +-0.001.
+The generic-tilt half does not help (our fusion already centres each source). **Candidate fixed now: k = 30, r = 0, no
+tilt, weak share 0.8.** Confirmation destinations, not yet run: telohaec_schnitzler, kolf2026. Deviation from the
+pre-registered set: tcell_rest has 0 control cells on disk (all three T-cell screens do), so it cannot be a
+destination; the bar is applied as >= 4 of the 5 evaluable destinations.
+
+## 2026-10-17 (Claude, 08:20 UTC) — PRE-REGISTERED screen bar for the 10-18 slot-1 swap (written before any run)
+
+Bill approved local work on structural pooled candidates; a colleague's correction adopted: screen on several
+control-bearing on-panel screens, not iPSC alone. **Nothing touches the armed 10-18 queue without Bill approving a
+specific artifact.**
+
+Validators (effect space, scorer space, same-family and same-lab siblings excluded, panel targets with <A,B> > 0):
+`orion_hct116`, `orion_hek293t`, `replogle_k562_gwps`, `tcell_rest`, `telohaec_schnitzler`, `kolf2026` (all have
+controls). PIE-pooled only on destinations PIE never trained on: `replogle_k562_gwps`, `telohaec_schnitzler`,
+`kolf2026` (Orion and H1 are in PIE's training set). DLD-1 (67 panel targets, LFC replicates, no controls) only for
+changes that need no destination controls, and approximately (LFC vs scorer space).
+
+**Bar:** a pooled candidate may replace BREADTH in 10-18 slot 1 only if, against the same-pipeline baseline arm, it
+(1) raises pds in >= 4 of the 6 control-bearing destinations, (2) does not raise disattenuated mse_raw in >= 4 of 6,
+(3) has a positive mean delta on BOTH members, and (4) builds through `final_pipeline.py` with a B/claim within 0.01
+of 1.00. Otherwise BREADTH stays. Validators are screens, not forecasts: no board number will be quoted from them.
+
 ## 2026-10-17 (Claude, later still) — the final pipeline's extra sources were never board-tested; dress rehearsal = clean breadth test
 
 The dress rehearsal (`final_pipeline.py`, corrected defaults) does **not** reproduce CLAIM100: ~132 targets per

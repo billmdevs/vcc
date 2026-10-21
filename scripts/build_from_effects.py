@@ -45,7 +45,7 @@ def load_effects(path, targets, genes, key='lfc'):
 
 def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6, grade=0.0,
                   bulk_lfc=None, carriers=0, carrier_depth=1_000_000, base='bootstrap', carrier_exempt=0,
-                  call_lfc=None, carrier_spread=0.0):
+                  call_lfc=None, carrier_spread=0.0, call_cpm_alpha=0.0, call_priority=None):
     started = time.time()
     counts = challenge.controls(context)
     if engine == 'emit':
@@ -54,8 +54,12 @@ def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6,
         # calls 121. The emitter sets them separately -- profile exact to 0.05%, call set
         # chosen -- which is worth about +0.02 raw on discrimination on the H1 fixture.
         generator = Emitter.from_counts(counts, push=push, grade=grade, base=base, carrier_spread=carrier_spread)
-        tested = np.asarray(counts.multiply(
-            1e6 / np.maximum(np.asarray(counts.sum(axis=1)).ravel(), 1)[:, None]).mean(axis=0)).ravel() > 5.0
+        cpm = np.asarray(counts.multiply(
+            1e6 / np.maximum(np.asarray(counts.sum(axis=1)).ravel(), 1)[:, None]).mean(axis=0)).ravel()
+        tested = cpm > 5.0
+        # Wilcoxon power rises with expression: with call_cpm_alpha > 0 the call set and its p-value order follow
+        # |call_lfc| x CPM^alpha instead of |call_lfc| (H1 fixture, 10-19: alpha 0.35 fid/jac up, +0.0048 overall)
+        power = cpm ** call_cpm_alpha if call_cpm_alpha > 0 else None
     else:
         generator = GPUGenerator(counts) if engine == 'gpu' else CalibratedGenerator(counts)
     blocks = []
@@ -66,13 +70,24 @@ def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6,
             rank_row = lfc[i] if call_lfc is None else call_lfc[i]
             if calls:
                 ranked = np.where(tested, np.abs(rank_row), 0.0)
+                if power is not None:
+                    ranked = ranked * power
                 top = np.argpartition(-ranked, min(calls, ranked.size - 1))[:calls]
                 top = top[ranked[top] > 0]
                 chosen = np.zeros(len(genes))
                 # Carry the MAGNITUDE, not just the sign: `grade` ranks the call set by it to
                 # spread the emitted p-values. At grade 0 the emitter takes sign(chosen), so
                 # this is byte-identical to the previous behaviour.
-                chosen[top] = rank_row[top]
+                chosen[top] = rank_row[top] if power is None else np.sign(rank_row[top]) * ranked[top]
+                if call_priority is not None:
+                    # same call set and signs; the emitter grades p-values by the RANK of |chosen|, so ordering the
+                    # set by (priority, then the selection score) changes only the p-value order (H1 10-19:
+                    # cross-source consensus first, reach +0.016 scaled)
+                    pr = call_priority[i][top]
+                    key = np.lexsort((-np.abs(chosen[top]), -pr))
+                    rank = np.empty(len(top))
+                    rank[key] = np.arange(len(top), 0, -1, dtype=np.float64)
+                    chosen[top] = np.sign(chosen[top]) * rank
             kwargs = {}
             if bulk_lfc is not None:
                 kwargs = {'bulk_lfc': bulk_lfc[i], 'carriers': int(carriers),
@@ -97,7 +112,7 @@ def build_context(context, lfc, targets, genes, engine, seed, calls=0, push=0.6,
 def write_context_part(context, effects_dir, targets, genes, engine, seed, part_path, part_identity,
                        calls=0, push=0.6, grade=0.0, bulk_effects_dir=None, bulk_alpha=1.0,
                        carriers=0, carrier_depth=1_000_000, base='bootstrap', carrier_exempt=0,
-                       carrier_spread=0.0):
+                       carrier_spread=0.0, call_cpm_alpha=0.0, call_priority_dir=None):
     lfc = load_effects(Path(effects_dir) / f'{context}.npz', targets, genes)
     call_lfc = None
     with np.load(Path(effects_dir) / f'{context}.npz') as f:
@@ -108,11 +123,14 @@ def write_context_part(context, effects_dir, targets, genes, engine, seed, part_
     if carriers:
         source = Path(bulk_effects_dir or effects_dir) / f'{context}.npz'
         bulk_lfc = load_effects(source, targets, genes) * float(bulk_alpha)
+    priority = None
+    if call_priority_dir:
+        priority = load_effects(Path(call_priority_dir) / f'{context}.npz', targets, genes, key='priority')
     build_context(context, lfc, targets, genes, engine, seed,
                   calls=calls, push=push, grade=grade, bulk_lfc=bulk_lfc,
                   carriers=carriers, carrier_depth=carrier_depth, base=base,
                   carrier_exempt=carrier_exempt, carrier_spread=carrier_spread,
-                  call_lfc=call_lfc).write_h5ad(part_path)
+                  call_lfc=call_lfc, call_cpm_alpha=call_cpm_alpha, call_priority=priority).write_h5ad(part_path)
     gc.collect()
     complete(Path(part_path).with_suffix('.complete.json'), part_identity, [part_path])
 
@@ -125,7 +143,7 @@ def resolve_contexts(contexts=None):
 def build(effects_dir, out, *, engine='gpu', seed=0, contexts=None, workers=1,
           calls=0, push=0.6, grade=0.0, bulk_effects_dir=None, bulk_alpha=1.0,
           carriers=0, carrier_depth=1_000_000, base='bootstrap', carrier_exempt=0,
-          carrier_spread=0.0):
+          carrier_spread=0.0, call_cpm_alpha=0.0, call_priority_dir=None):
     effects_dir, out = Path(effects_dir), Path(out)
     contexts = resolve_contexts(contexts)
     bulk_effects_dir = Path(bulk_effects_dir) if bulk_effects_dir else None
@@ -160,6 +178,10 @@ def build(effects_dir, out, *, engine='gpu', seed=0, contexts=None, workers=1,
         identity['carrier_exempt'] = int(carrier_exempt)
     if carrier_spread:
         identity['carrier_spread'] = float(carrier_spread)
+    if call_cpm_alpha:
+        identity['call_cpm_alpha'] = float(call_cpm_alpha)
+    if call_priority_dir:
+        identity['call_priority'] = [file_identity(Path(call_priority_dir) / f'{c}.npz') for c in contexts]
     marker = out.with_suffix('.complete.json')
     if cache_valid(marker, identity):
         print(f'PRESENT {out}', flush=True)
@@ -175,7 +197,7 @@ def build(effects_dir, out, *, engine='gpu', seed=0, contexts=None, workers=1,
         if not cache_valid(part_path.with_suffix('.complete.json'), part_identity):
             pending.append((context, effects_dir, targets, genes, engine, seed, part_path, part_identity,
                             calls, push, grade, bulk_effects_dir, bulk_alpha, carriers, carrier_depth, base,
-                            carrier_exempt, carrier_spread))
+                            carrier_exempt, carrier_spread, call_cpm_alpha, call_priority_dir))
         parts.append(str(part_path))
     if workers > 1:
         with ProcessPoolExecutor(max_workers=min(workers,3), mp_context=multiprocessing.get_context('spawn')) as pool:
@@ -228,7 +250,7 @@ if __name__ == '__main__':
                    help='emit only: number of high-depth cells used to set the pooled moment')
     p.add_argument('--carrier-depth', type=int, default=1_000_000,
                    help='emit only: maximum counts per carrier cell (upload cap is 1,000,000)')
-    p.add_argument('--base', choices=['bootstrap', 'nb'], default='bootstrap',
+    p.add_argument('--base', choices=['bootstrap', 'nb', 'nb_lib'], default='bootstrap',
                    help="emit only: 'nb' draws non-carrier cells from a fitted per-gene model instead of "
                         "bootstrapping released control cells")
     p.add_argument('--carrier-exempt', type=int, default=0,
@@ -237,8 +259,13 @@ if __name__ == '__main__':
     p.add_argument('--carrier-spread', type=float, default=0.0,
                    help='emit only: make the carriers unequal (group sums and every carrier depth unchanged) so our '
                         'jackknife reaches the reference cap. Board E1: claim/cap 0.86 -> 1.00, mse +0.0270 scaled')
+    p.add_argument('--call-cpm-alpha', type=float, default=0.0,
+                   help='emit only: choose and order calls by |call_lfc| x CPM^alpha (H1 10-19: 0.35)')
+    p.add_argument('--call-priority-dir', type=Path, default=None,
+                   help="emit only: <ctx>.npz with `priority`; order each call set by it first (joint public evidence)")
     a = p.parse_args()
     build(a.effects_dir, a.out, engine=a.engine, seed=a.seed, workers=a.workers, contexts=challenge.contexts(),
           calls=a.calls, push=a.push, grade=a.grade, bulk_effects_dir=a.bulk_effects_dir,
           bulk_alpha=a.bulk_alpha, carriers=a.carriers, carrier_depth=a.carrier_depth, base=a.base,
-          carrier_exempt=a.carrier_exempt, carrier_spread=a.carrier_spread)
+          carrier_exempt=a.carrier_exempt, carrier_spread=a.carrier_spread,
+          call_cpm_alpha=a.call_cpm_alpha, call_priority_dir=a.call_priority_dir)

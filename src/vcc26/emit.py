@@ -260,6 +260,24 @@ class Emitter:
     carrier_spread: float = 0.0
     nb_mean: np.ndarray | None = None
     nb_phi: np.ndarray | None = None
+    # base 'nb_lib' (10-21): the 'nb' model drawn at a per-cell library size from a log-normal fitted to the controls'
+    # totals (two parameters; no cell's count or total is reused), then each cell put on the common depth as bootstrap
+    # does. 'nb' draws every cell at one depth, but its own fit attributes part of Var(CPM) to the controls' depth
+    # variation; at one depth its cells have too few zeros wherever real depths vary. HepG2 fixture (depth CV 0.59,
+    # median 12k): ~2,500 spurious significant genes per zero-effect group with 'nb', 0-7 with bootstrap
+    # (`scripts/nb_diagnosis.py`).
+    nb_logdepth: tuple[float, float] | None = None
+    # `z_order` makes the emitted SIGNIFICANCE of the called genes follow our confidence (10-20). Raw reach walks the
+    # reference's DE genes in ascending p-value of OUR cells (gpudge Mann-Whitney on per-cell CPM), but `bulk_tilt`
+    # multiplies counts and zeros stay zero, so a gene's |z| is set mostly by its density: on context A (r20b twin)
+    # Spearman(|z|, control CPM) 0.41 vs Spearman(|z|, confidence) 0.36, and the 50 most significant genes sit at
+    # 390 CPM against 84 for our 50 most confident calls. With `z_order` the called genes that are significant at the
+    # grade tilt (oriented |z| >= `z_order_sig`) STAY significant -- the set fid and jac read does not change -- but
+    # their achieved |z| values are handed out again by confidence, the most confident gene getting the largest, as
+    # far as each gene can reach it with the same mean-preserving tilt. No mean moves (pds, mse, nmae inputs
+    # unchanged) and no random number is drawn, so everything else is byte-identical. False is the shipped behaviour.
+    z_order: bool = False
+    z_order_sig: float = 2.6
 
     @classmethod
     def from_counts(cls, counts, **kwargs):
@@ -270,7 +288,12 @@ class Emitter:
         cpm = np.asarray(counts.multiply(CPM / totals[:, None]).todense(), dtype=np.float32)
         pooled = np.asarray(counts.sum(axis=0)).ravel().astype(np.float64)
         out = cls(cpm, pooled / pooled.sum(), totals=totals, **kwargs)
-        if out.base == 'nb':
+        if out.base not in ('bootstrap', 'nb', 'nb_lib'):
+            raise ValueError(f'unknown base {out.base!r}')
+        if out.base == 'nb_lib':
+            log_totals = np.log(totals)
+            out.nb_logdepth = (float(log_totals.mean()), float(log_totals.std()))
+        if out.base in ('nb', 'nb_lib'):
             # Method of moments in CPM space: Var(CPM) = m * E[1e6 / L] (sampling) + m^2 * phi (biology).
             m = cpm.mean(axis=0, dtype=np.float64)
             var = cpm.var(axis=0, dtype=np.float64)
@@ -355,16 +378,26 @@ class Emitter:
 
     def _base_cells(self, target, calls, n, rng):
         """`n` base cells whose column totals are exactly `target`."""
-        if self.base == 'nb':
+        if self.base in ('nb', 'nb_lib'):
             if self.nb_mean is None:
-                raise ValueError("base='nb' needs Emitter.from_counts to fit the per-gene model")
-            mu = self.depth * self.nb_mean
+                raise ValueError("base='nb'/'nb_lib' needs Emitter.from_counts to fit the per-gene model")
+            if self.base == 'nb_lib':
+                mu_log, sd_log = self.nb_logdepth
+                mu = np.exp(rng.normal(mu_log, sd_log, size=n))[:, None] * self.nb_mean[None, :]
+            else:
+                mu = (self.depth * self.nb_mean)[None, :]
             phi = self.nb_phi
-            gamma = np.ones((n, mu.size))
+            gamma = np.ones((n, phi.size))
             over = phi > 0
             shape = 1.0 / phi[over]
             gamma[:, over] = rng.gamma(shape, 1.0 / shape, size=(n, int(over.sum())))
-            v = rng.poisson(mu[None, :] * gamma).astype(np.float64)
+            v = rng.poisson(mu * gamma).astype(np.float64)
+            if self.base == 'nb_lib':
+                # Then put every cell on the common depth, exactly as bootstrap does with a real cell: each cell keeps
+                # its own CPM profile and zeros (drawn at a realistic depth), and the per-cell means the scorer reads
+                # stay those `match_mean` sets. (Without this rescale -- the first 10-21 version -- the varying depths
+                # moved the emitted fold changes: H1 fixture raw nmae 0.8347 -> 0.8641.)
+                v *= self.depth / np.maximum(v.sum(axis=1, keepdims=True), 1.0)
         else:
             rows = rng.choice(self.cpm.shape[0], size=n, replace=self.cpm.shape[0] < n)
             if self.match_depth and self.totals is not None:
@@ -385,10 +418,164 @@ class Emitter:
                     position = np.empty(chosen.size, dtype=np.float64)
                     position[order] = np.arange(chosen.size, dtype=np.float64)
                     beta[chosen] *= 1.0 - self.grade * (position / max(chosen.size - 1, 1))
+            if self.z_order and np.any(beta):
+                beta = self._z_order_beta(v, target, calls, beta, k)
             if np.any(beta):
                 v = bulk_tilt(v, beta, k)
                 v = match_mean(v, target, k)
         return round_columns(v, np.round(target).astype(np.int64))
+
+    # Signed tilt magnitudes the z_order search evaluates: negative leans AGAINST the call (the mean is still carried by
+    # the tail, so the bulk looks less shifted), 0 is no tilt, positive is the usual tilt. A down tilt is capped at
+    # -0.97 (it cannot remove more than the bulk holds); an up tilt is capped by `bulk_tilt` at what the tail can give.
+    Z_GRID = np.array([-0.6, -0.3, -0.15, 0.0, 0.03, 0.06, 0.1, 0.15, 0.25, 0.4, 0.6, 0.9, 1.5, 3.0])
+
+    def _sorted_control_rows(self, columns):
+        """Each requested gene's control CPM values, sorted: (len(columns), n_control) float32 (cached per Emitter)."""
+        cached = getattr(self, '_sorted_cpm_t', None)
+        if cached is None:
+            cached = np.ascontiguousarray(np.sort(self.cpm, axis=0).T)
+            self._sorted_cpm_t = cached
+            self._control_zeros = (cached <= 0).sum(axis=1)
+        return cached[columns], self._control_zeros[columns]
+
+    @staticmethod
+    def _oriented_z(ref, zeros, sign, ours):
+        """mwu_z of our CPM values (n_cells, len(sign)) against sorted control rows, + = the call's direction.
+
+        `ref` is the (len(sign), n_control) sorted control, either a numpy array or a torch tensor already on its
+        device (one upload per target instead of one per evaluation)."""
+        n1, n2 = ours.shape[0], ref.shape[1]
+        if isinstance(ref, np.ndarray):
+            u = np.empty(ours.shape[1])
+            for j in range(ours.shape[1]):
+                u[j] = 0.5 * float((np.searchsorted(ref[j], ours[:, j], side='left')
+                                    + np.searchsorted(ref[j], ours[:, j], side='right')).sum())
+        else:
+            import torch
+            o = torch.from_numpy(np.ascontiguousarray(ours.T, dtype=np.float32)).to(ref.device)
+            low = torch.searchsorted(ref, o, side='left').to(torch.float64)
+            high = torch.searchsorted(ref, o, side='right').to(torch.float64)
+            u = (0.5 * (low + high)).sum(dim=1).cpu().numpy()
+        tied = zeros + (ours <= 0).sum(axis=0)
+        tie = tied.astype(np.float64) ** 3 - tied
+        n = float(n1 + n2)
+        variance = n1 * n2 / 12.0 * ((n + 1.0) - tie / (n * (n - 1.0)))
+        return sign * (u - n1 * n2 / 2.0) / np.sqrt(np.maximum(variance, 1e-12))
+
+    def _z_order_beta(self, v, target, calls, beta, k):
+        """Per-gene tilt that hands the significant calls' achieved |z| out by confidence (see `z_order`)."""
+        chosen = np.nonzero(calls)[0]
+        if chosen.size < 2:
+            return beta
+        sign = np.sign(calls[chosen])
+        sub = v[:, chosen]
+        goal = target[chosen]
+        total = np.round(goal).astype(np.int64)
+        # The rank test reads per-cell CPM, and re-tilting thousands of columns moves enough mass between cells to change
+        # their totals (assuming fixed totals left 2-7% of the calls below significance on context A), so every
+        # evaluation uses the exact totals the candidate tilt produces: untouched columns plus the rounded called ones.
+        rest = v.sum(axis=1) - sub.sum(axis=1)
+        ref, zeros = self._sorted_control_rows(chosen)
+        try:
+            import torch
+            if torch.cuda.is_available():
+                ref = torch.from_numpy(ref).to('cuda')
+        except ImportError:
+            pass
+
+        def zeta(b):
+            c = round_columns(match_mean(bulk_tilt(sub, b, k), goal, k), total)
+            factor = CPM / np.maximum(rest + c.sum(axis=1), 1e-12)
+            return self._oriented_z(ref, zeros, sign, c * factor[:, None])
+
+        def signed(s):
+            b = sign * s
+            return np.where(sign < 0, np.maximum(b, -0.97), b)
+
+        current = zeta(beta[chosen])
+        sig = np.flatnonzero(current >= self.z_order_sig)
+        if sig.size < 2:
+            return beta
+        grid = self.Z_GRID
+        raw = np.stack([zeta(signed(s)) for s in grid])
+        # z is NOT monotone in the tilt: past a gene's peak an up tilt empties its top cells to zero and z falls again
+        # (all 184 calls that a monotone envelope dropped below significance on one target were such up calls). So each
+        # gene is solved only on the rising branch up to its own peak, and never tilted past it.
+        peak = raw.argmax(axis=0)
+        reach = raw.copy()
+        for g in range(raw.shape[1]):
+            reach[:peak[g] + 1, g] = np.maximum.accumulate(raw[:peak[g] + 1, g])
+            reach[peak[g] + 1:, g] = raw[peak[g], g]
+        order = sig[np.argsort(-np.abs(calls[chosen][sig]), kind='stable')]
+        # Greedy, in confidence order: each gene takes the LARGEST remaining value it can reach. Handing the values out
+        # by position alone wasted the ones a sparse gene cannot reach (~900 of ~2,800 on one target) and pushed the
+        # rest toward the significance edge. `nxt` points from a used value to the next candidate below it
+        # (path-compressed), so the largest unused value <= i is found in near-constant time.
+        values = np.sort(current[sig])
+        used = np.zeros(values.size, dtype=bool)
+        nxt = np.arange(values.size) - 1
+
+        def find(i):
+            root = i
+            while root >= 0 and used[root]:
+                root = nxt[root]
+            while i >= 0 and used[i] and nxt[i] != root:
+                nxt[i], i = root, nxt[i]
+            return root
+
+        tau = np.empty(order.size)
+        unreachable = 0
+        for n_, g in enumerate(order):
+            i = find(int(np.searchsorted(values, reach[-1, g], side='right')) - 1)
+            if i < 0:                   # every remaining value is above this gene's best: it takes its best
+                unreachable += 1
+                tau[n_] = reach[-1, g]
+                continue
+            used[i] = True
+            tau[n_] = values[i]
+        tau = np.maximum(tau, self.z_order_sig + 0.6)   # margin, so interpolation error cannot drop a call
+
+        def solve(goal_z):
+            s = np.empty(goal_z.size)
+            for n_, (z_goal, g) in enumerate(zip(goal_z, order)):
+                curve = reach[:peak[g] + 1, g]
+                if z_goal >= curve[-1]:
+                    s[n_] = grid[peak[g]]
+                elif z_goal <= curve[0]:
+                    s[n_] = grid[0]
+                else:
+                    j = int(np.searchsorted(curve, z_goal))
+                    s[n_] = grid[j - 1] + ((z_goal - curve[j - 1]) / max(curve[j] - curve[j - 1], 1e-12)
+                                           * (grid[j] - grid[j - 1]))
+            return s
+
+        def tilt(s):
+            full = beta[chosen].copy()
+            full[order] = np.where(sign[order] > 0, s, np.maximum(-s, -0.97))
+            return full
+
+        s = solve(tau)
+        # corrections: the curve between grid points is not linear and the grid was measured with every gene at the
+        # same tilt, so re-measure the actual assignment and step along the local slope (twice)
+        corrected = 0
+        for _ in range(2):
+            got = zeta(tilt(s))[order]
+            miss = np.abs(got - tau) > 0.25
+            if not miss.any():
+                break
+            corrected += int(miss.sum())
+            j = np.clip(np.searchsorted(grid, s), 1, grid.size - 1)
+            slope = (reach[j, order] - reach[j - 1, order]) / (grid[j] - grid[j - 1])
+            s = np.where(miss, np.clip(s + (tau - got) / np.maximum(slope, 1e-3), grid[0], grid[peak[order]]), s)
+        out = beta.copy()
+        out[chosen] = tilt(s)
+        self.last_z_order = {'called': int(chosen.size), 'significant': int(sig.size), 'unreachable': unreachable,
+                             'corrected': corrected}
+        if getattr(self, 'z_order_debug', False):
+            self._z_debug = {'chosen': chosen, 'order': order, 'tau': tau, 'current': current,
+                             'final': zeta(tilt(s)), 'reach_top': reach[-1]}
+        return out
 
     def _generate_with_carriers(self, lfc, calls, bulk_lfc, *, n_cells, rng, carriers, carrier_depth,
                                 carrier_exempt=0, carrier_clamp=False):

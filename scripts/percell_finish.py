@@ -31,6 +31,37 @@ H1_DE = 'campaign/20261006/cclamp_h1/arms/x20_a12-*/score/de_real.parquet'
 H1_HEAD = DATA / 'campaign/20261006/cellse_h1/se2_cpca.npz'
 H1_TARGETS = DATA / 'campaign/20261001/corpus3/incumbent.npz'
 CALIBRATION = DATA / 'campaign/20261007/l1opt_h1_calibration.npz'
+H1_JZ = DATA / 'campaign/20261019/h1_consensus.npz'      # `l1opt_consensus_check.py`: H1 joint z, H1 family excluded
+JZ_EDGES = [-1.0, 0.0, 1.0, 2.0, 3.0]
+
+
+def h1_jz_table(nbins=10):
+    """Sign accuracy given DE by |c| decile x joint-evidence bin on H1 (10-19: nmae 0.9115 -> 0.9042 held out)."""
+    import polars as pl
+    real = pl.read_parquet(sorted(glob.glob(str(DATA / H1_DE)))[0]).select(
+        'target', 'feature', pl.col('log2_fold_change').alias('l'), pl.col('p_adj').alias('p')).to_pandas()
+    head = np.load(H1_HEAD)
+    jz = np.load(H1_JZ)
+    targets, genes = head['targets'].astype(str), head['genes'].astype(str)
+    assert (jz['targets'].astype(str) == targets).all() and (jz['genes'].astype(str) == genes).all()
+    gi = {g: i for i, g in enumerate(genes)}
+    ti = {t: i for i, t in enumerate(targets)}
+    real = real[real.target.isin(ti) & real.feature.isin(gi) & (real.feature != real.target)]
+    r, g = real.target.map(ti).to_numpy(), real.feature.map(gi).to_numpy()
+    c, z = head['lfc'][r, g], jz['stouffer'][r, g]
+    l, sig = real.l.to_numpy(), (real.p < 0.05).to_numpy()
+    nz = c != 0
+    cedges = np.quantile(np.abs(c[nz]), np.linspace(0, 1, nbins + 1))
+    cb = np.clip(np.digitize(np.abs(c), cedges[1:-1]), 0, nbins - 1)
+    zb = np.clip(np.digitize(z, JZ_EDGES), 0, len(JZ_EDGES))
+    de = sig & nz & np.isfinite(l)
+    acc = np.full((nbins, len(JZ_EDGES) + 1), np.nan)
+    for b in range(nbins):
+        for k in range(len(JZ_EDGES) + 1):
+            m = de & (cb == b) & (zb == k)
+            if m.sum() >= 20:
+                acc[b, k] = np.mean(np.sign(c[m]) == np.sign(l[m]))
+    return acc
 
 
 def calibrate(c, l, sig, ex_log10cpm, nbins=10):
@@ -70,7 +101,8 @@ def h1_calibration():
     return cal
 
 
-def l1opt(c_rows, ex_log10cpm_genes, cal, kappa=1.0, eps=0.01, tested=None, generic=None, generic_p=0.65, own_top=0.9):
+def l1opt(c_rows, ex_log10cpm_genes, cal, kappa=1.0, eps=0.01, tested=None, generic=None, generic_p=0.65, own_top=0.9,
+          jz=None, acc_jz=None):
     """Per-cell lfc at the L1-optimal size; |c| deciles are taken within `c_rows` (rank-based).
 
     With `generic` (a per-gene direction for the context, e.g. PIE's mean predicted lfc over the panel), the sign of every
@@ -81,6 +113,10 @@ def l1opt(c_rows, ex_log10cpm_genes, cal, kappa=1.0, eps=0.01, tested=None, gene
     cedges = np.quantile(np.abs(c_rows[nz]), np.linspace(0, 1, nb + 1))
     cb = np.clip(np.digitize(np.abs(c_rows), cedges[1:-1]), 0, nb - 1)
     p = cal['acc'][cb]
+    if jz is not None and acc_jz is not None:
+        # joint public evidence for our sign sharpens P(sign right | DE); cells too sparse on H1 keep the |c| decile's
+        pj = acc_jz[cb, np.clip(np.digitize(jz, JZ_EDGES), 0, len(JZ_EDGES))]
+        p = np.where(np.isfinite(pj), pj, p)
     sign = np.sign(c_rows)
     if generic is not None:
         top = np.abs(c_rows) >= np.quantile(np.abs(c_rows[nz]), own_top)
@@ -113,6 +149,9 @@ def main():
                         "per-cell signs outside our own top decile follow the context-wide response (journal 10-07)")
     p.add_argument('--generic-p', type=float, default=0.65)
     p.add_argument('--own-top', type=float, default=0.9)
+    p.add_argument('--jz-file', type=Path, default=None,
+                   help="`abc_call_consensus.py --joint-z`'s panel_zsum.npz: condition l1opt's sign confidence on joint "
+                        "public evidence for our sign (|c| decile x joint-z bin, calibrated on H1)")
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     cal = h1_calibration() if a.l1opt else None
@@ -137,8 +176,16 @@ def main():
                     if not np.array_equal(g['genes'].astype(str), genes):
                         raise ValueError('generic: gene axis differs')
                     generic = g[f'{ctx}_generic'].astype(np.float64)
+            jz = acc_jz = None
+            if a.jz_file is not None:
+                with np.load(a.jz_file) as zf:
+                    if list(zf['targets'].astype(str)) != list(targets) or not np.array_equal(zf['genes'].astype(str), genes):
+                        raise ValueError('jz-file: targets/genes differ from the effects')
+                    jz = np.sign(lfc) * zf['zsum'] / np.sqrt(np.maximum(zf['ncov'], 1.0))
+                acc_jz = h1_jz_table()
+                meta['l1opt_jz'] = {'file': str(a.jz_file), 'edges': JZ_EDGES}
             out['lfc'], sign = l1opt(lfc, np.log10(cpm + 1e-9), cal, kappa=a.kappa, tested=tested, generic=generic,
-                                     generic_p=a.generic_p, own_top=a.own_top)
+                                     generic_p=a.generic_p, own_top=a.own_top, jz=jz, acc_jz=acc_jz)
             out['call_lfc'] = sign * np.abs(lfc)      # call set and p-value order by our |c|, directions as the means
             meta['contexts'][ctx] = {'tested_genes': int(tested.sum()),
                                      'median_abs_lfc_tested': float(np.median(np.abs(out['lfc'][:, tested][out['lfc'][:, tested] != 0])))}

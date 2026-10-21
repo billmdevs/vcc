@@ -74,6 +74,55 @@ def control_pca_smooth(direction, counts, targets, genes, k, retain, fraction, m
     return out
 
 
+def weak_ctrl_deflate(direction, counts, targets, genes, k, share_weak=0.8, retain=0.0, max_cells=10_000, seed=0):
+    """Push the weakest targets' pooled directions OFF the context's dominant control-cell axes, keeping each row's norm.
+
+    The complement of `control_pca_smooth`: there the strongest rows are pulled toward the control PCs (an mse lever);
+    here the bottom `share_weak` of rows by non-panel norm keep only `retain` of their component in the span of the
+    top-k control PCs (scored space log1p(TS * x / depth), centred, non-panel genes). Those axes carry programs that
+    many perturbations share, so they make weak targets look alike to pds. After a public description by a competitor
+    (William, transfer-protocol-v37a). On-panel screen, production pipeline held out on five control-bearing screens
+    (journal 10-17, `panel_screen_combo.py`), applied before `weak_pds_transform`: pds up 5/5, mean +0.0092, mse mean
+    -0.00006. It reads only released control cells, so it carries to any context.
+    """
+    import torch
+    keep = ~np.isin(genes, targets)
+    rng = np.random.default_rng(seed)
+    rows = np.sort(rng.choice(counts.shape[0], min(max_cells, counts.shape[0]), replace=False))
+    x = sp.csr_matrix(counts[rows])[:, keep].astype(np.float64)
+    depth = np.maximum(np.asarray(counts[rows].sum(axis=1)).ravel(), 1.0)
+    x = sp.diags(TS / depth) @ x
+    x.data = np.log1p(x.data)
+    dev = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    xt = torch.from_numpy(x.toarray().astype(np.float32)).to(dev)
+    xt -= xt.mean(dim=0, keepdim=True)
+    torch.manual_seed(seed)
+    _, _, v = torch.svd_lowrank(xt, q=k, niter=4)
+    V = v.cpu().numpy().astype(np.float64)          # (n_keep, k)
+    del xt, v
+    out = direction.copy()
+    D = out[:, keep]
+    norms = np.linalg.norm(D, axis=1)
+    weak = norms <= np.quantile(norms, share_weak)
+    X = D[weak]
+    X = X - (1.0 - retain) * (X @ V) @ V.T
+    X *= (norms[weak] / np.maximum(np.linalg.norm(X, axis=1), 1e-12))[:, None]
+    D[weak] = X
+    out[:, keep] = D
+    return out, int(weak.sum())
+
+
+def clean_source(source, V):
+    """A copy of `source` with fixed study-level axes V (k x G, orthonormal rows) projected out of its effect and of
+    both halves (SE shrinkage and the weak transform's z read the halves). KOLF (iPSC) raw agrees with non-stem
+    sources at r 0.03-0.08 on panel targets; removing the top 3 PCs of its NON-panel responses lifts that to 0.17-0.28,
+    and at its production weight 0.5 the cleaned source raised pds on 4/4 held-out on-panel destinations (mean +0.0076,
+    mse mean -0.00058; journal 10-17, `panel_screen_kolf.py`). Up-weighting it to 2+ still loses."""
+    from dataclasses import replace
+    proj = lambda X: X - (X.astype(np.float64) @ V.T) @ V
+    return replace(source, d=proj(source.d), da=proj(source.da), db=proj(source.db))
+
+
 #: Remaining expression fraction of a gene by distance (kb, upper bin edge) from the target's TSS under Flex CRISPRi,
 #: after the public H1 (Arc, Flex) calibration: 0.17 within 500 bp, 0.53 at 0.5-1 kb, weaker out to 50 kb.
 H1FLEX_PROFILE = [(0.5, 0.17), (1, 0.53), (2, 0.75), (10, 0.85), (50, 0.92)]
@@ -117,7 +166,8 @@ def neighbour_prior(targets, genes, share, profile=H1FLEX_PROFILE, max_kb=50):
     return out
 
 
-def weak_pds_transform(direction, sources, targets, genes, share, share_weak=0.8, cons_factor=0.5, topk=300, nbr_rel=1.0):
+def weak_pds_transform(direction, sources, targets, genes, share, share_weak=0.8, cons_factor=0.5, topk=300, nbr_rel=1.0,
+                       families=None, gate='votes', soft=False):
     """Sharpen the weakest targets' pooled directions for retrieval, keeping each row's norm (so the amplitude allocation,
     and with it most of C, is unchanged): on the non-panel genes of the bottom `share_weak` of rows by norm, (1) genes
     without cross-source sign consensus (>= 2 sources at |z| > 2 agreeing with the direction's sign, none opposing) are
@@ -128,22 +178,55 @@ def weak_pds_transform(direction, sources, targets, genes, share, share_weak=0.8
     keep = ~np.isin(genes, targets)
     up = np.zeros((len(targets), len(genes)))
     dn = np.zeros_like(up)
-    for s in sources:
-        z = source_z(s)
-        up[s.rows] += z > 2
-        dn[s.rows] += z < -2
+    if families is None:
+        for s in sources:
+            z = source_z(s)
+            up[s.rows] += z > 2
+            dn[s.rows] += z < -2
+    else:
+        # One vote per family (as `consensus_calls.py` does for the T-cell family): screens of one cell line or one
+        # experiment are not independent evidence. A family votes up where any member is z > 2 and none z < -2, down
+        # symmetrically; a within-family disagreement is no vote.
+        groups = {}
+        for s in sources:
+            groups.setdefault(families.get(s.name, s.name), []).append(s)
+        for members in groups.values():
+            fu = np.zeros_like(up, dtype=bool)
+            fd = np.zeros_like(dn, dtype=bool)
+            for s in members:
+                z = source_z(s)
+                fu[s.rows] |= z > 2
+                fd[s.rows] |= z < -2
+            up += fu & ~fd
+            dn += fd & ~fu
     out = direction.copy()
     D = out[:, keep]
     norms = np.linalg.norm(D, axis=1)
     weak = norms <= np.quantile(norms, share_weak)
     X = D[weak].copy()
-    u, d = up[weak][:, keep], dn[weak][:, keep]
-    agree = np.where(X > 0, u, np.where(X < 0, d, 0))
-    oppose = np.where(X > 0, d, np.where(X < 0, u, 0))
-    X *= np.where((agree >= 2) & (oppose == 0), 1.0, cons_factor)
+    if gate == 'jointz':
+        # continuous joint public evidence for the direction's sign (Stouffer, as the DE head's call order, 10-19):
+        # full weight from joint z >= 2, `cons_factor` at <= 0, linear between
+        zs = np.zeros((len(targets), len(genes)))
+        nc = np.zeros_like(zs)
+        for s in sources:
+            z = source_z(s)
+            zs[s.rows] += np.clip(z, -6, 6)
+            nc[s.rows] += z != 0
+        jz = np.sign(X) * (zs / np.sqrt(np.maximum(nc, 1.0)))[weak][:, keep]
+        X *= cons_factor + (1 - cons_factor) * np.clip(jz / 2.0, 0.0, 1.0)
+    else:
+        u, d = up[weak][:, keep], dn[weak][:, keep]
+        agree = np.where(X > 0, u, np.where(X < 0, d, 0))
+        oppose = np.where(X > 0, d, np.where(X < 0, u, 0))
+        X *= np.where((agree >= 2) & (oppose == 0), 1.0, cons_factor)
     if topk and topk < X.shape[1]:
         cut = -np.partition(-np.abs(X), topk - 1, axis=1)[:, topk - 1:topk]
-        X = np.where(np.abs(X) >= cut, X, 0.0)
+        if soft:   # soft-threshold at the (topk+1)-th magnitude: the same support, no cliff at the boundary
+            cut2 = -np.partition(-np.abs(X), topk, axis=1)[:, topk:topk + 1]
+            X = np.sign(X) * np.maximum(np.abs(X) - cut2, 0.0)
+        else:
+            X = np.where(np.abs(X) >= cut, X, 0.0)
     if nbr_rel > 0:
         P = neighbour_prior(targets, genes, share)[weak][:, keep]
         n = np.linalg.norm(X, axis=1, keepdims=True)
@@ -218,7 +301,22 @@ def main():
     p.add_argument('--weak-share', type=float, default=0.0,
                    help='if > 0, sharpen the weakest share of targets for retrieval (`weak_pds_transform`), after the cis boost')
     p.add_argument('--weak-cons-factor', type=float, default=0.5)
+    p.add_argument('--clean-source', default='',
+                   help='name:axes.npz[,...] -- project the axes in each file (key V) out of that source ("" = off)')
+    p.add_argument('--weak-ctrl-deflate-k', type=int, default=0,
+                   help='if > 0, push the weakest rows off the top-k control-cell PCs before `weak_pds_transform`')
+    p.add_argument('--weak-ctrl-deflate-share', type=float, default=0.8)
+    p.add_argument('--weak-ctrl-deflate-retain', type=float, default=0.0)
     p.add_argument('--weak-topk', type=int, default=300)
+    p.add_argument('--model-dir', type=Path, default=None,
+                   help="`entry_model_abc.py` output (<ctx>.npz, `pred`): mixed into the unit direction at --model-w")
+    p.add_argument('--model-w', type=float, default=0.0,
+                   help='if > 0, u <- unit((1 - w) u + w unit(pred)) after the incumbent blend, before the amplitude')
+    p.add_argument('--model-end-dir', type=Path, default=None,
+                   help='predictions for the END mix when they differ from --model-dir (e.g. v3 into u, v5 at the end)')
+    p.add_argument('--model-end-w', type=float, default=0.0,
+                   help='if > 0, mix unit(pred) into each FINAL pooled row (after the weak transform) at this weight, '
+                        'row norm kept (v5 end mix)')
     p.add_argument('--weak-nbr-rel', type=float, default=1.0)
     p.add_argument('--weak-source-blend', type=float, default=0.0,
                    help="if > 0, blend --weak-source's own direction into the weakest --weak-source-share of rows at this "
@@ -236,6 +334,11 @@ def main():
     a = p.parse_args()
     a.out_dir.mkdir(parents=True, exist_ok=True)
     meta = {'lam': a.lam, 'ratio': a.ratio, 'weights': WEIGHTS, 'center': a.center, 'contexts': {}}
+    clean_spec = {}
+    for item in filter(None, a.clean_source.split(',')):
+        name, _, path = item.partition(':')
+        clean_spec[name] = {'path': path}
+    clean_axes = {n: np.load(v['path'])['V'].astype(np.float64) for n, v in clean_spec.items()}
     if a.reexpress != 'none':
         meta['reexpress'] = a.reexpress
     weights = dict(WEIGHTS)
@@ -261,6 +364,9 @@ def main():
         q /= q.sum(axis=1, keepdims=True)
         inc = np.log1p(TS * q) - base[None, :]
         sources = [load_source(n, targets, genes, center=bool(a.center)) for n in weights if weights[n] > 0]
+        if clean_axes:
+            sources = [clean_source(s, clean_axes[s.name]) if s.name in clean_axes else s for s in sources]
+            meta['clean_source'] = {k: v['path'] for k, v in clean_spec.items()}
         raw_sources = sources
         if a.reexpress != 'none':
             from vcc26.pooled_fusion import reexpress
@@ -289,6 +395,17 @@ def main():
             u[covered] = Fd[covered] / nd[covered]
             meta['direction_weights'] = dw
             meta.setdefault('direction_covered', {})[ctx] = int(covered.sum())
+        if a.model_w > 0:
+            with np.load(a.model_dir / f'{ctx}.npz') as f:
+                mt, mg, mp = f['targets'].astype(str), f['genes'].astype(str), f['pred'].astype(np.float64)
+            if not ((mt == targets).all() and (mg == genes).all()):
+                raise ValueError(f'{ctx}: --model-dir targets/genes do not match the effects')
+            nm = np.linalg.norm(mp, axis=1, keepdims=True)
+            has = nm[:, 0] > 0
+            mix = (1 - a.model_w) * u[has] + a.model_w * mp[has] / nm[has]
+            u[has] = mix / np.maximum(np.linalg.norm(mix, axis=1, keepdims=True), 1e-12)
+            meta['model_blend'] = {'dir': str(a.model_dir), 'w': a.model_w}
+            meta.setdefault('model_rows', {})[ctx] = int(has.sum())
         amp = np.where(nF > 0, nF, nI)          # fused norm; incumbent norm where no source covers
         if a.amp_beta != 1.0 or a.amp_gamma != 0.0:
             from vcc26.pooled_fusion import agreement
@@ -328,12 +445,30 @@ def main():
             cis = neighbours(targets, genes, a.cis_window) & (direction < 0)
             direction[cis] *= a.cis_boost
             meta.setdefault('cis_entries', {})[ctx] = int(cis.sum())
+        if a.weak_ctrl_deflate_k > 0:
+            direction, n_defl = weak_ctrl_deflate(direction, counts, targets, genes, a.weak_ctrl_deflate_k,
+                                                  a.weak_ctrl_deflate_share, a.weak_ctrl_deflate_retain)
+            meta['weak_ctrl_deflate'] = {'k': a.weak_ctrl_deflate_k, 'share': a.weak_ctrl_deflate_share,
+                                         'retain': a.weak_ctrl_deflate_retain}
+            meta.setdefault('weak_ctrl_deflate_rows', {})[ctx] = n_defl
         if a.weak_share > 0:
             direction, n_weak = weak_pds_transform(direction, raw_sources, targets, genes, share, a.weak_share,
                                                    a.weak_cons_factor, a.weak_topk, a.weak_nbr_rel)
             meta['weak_pds'] = {'share': a.weak_share, 'cons_factor': a.weak_cons_factor, 'topk': a.weak_topk,
                                 'nbr_rel': a.weak_nbr_rel, 'profile': H1FLEX_PROFILE}
             meta.setdefault('weak_rows', {})[ctx] = n_weak
+        if a.model_end_w > 0:
+            with np.load((a.model_end_dir or a.model_dir) / f'{ctx}.npz') as f:
+                mt, mg, mp = f['targets'].astype(str), f['genes'].astype(str), f['pred'].astype(np.float64)
+            if not ((mt == targets).all() and (mg == genes).all()):
+                raise ValueError(f'{ctx}: --model-dir targets/genes do not match the effects')
+            nd = np.linalg.norm(direction, axis=1, keepdims=True)
+            nm = np.linalg.norm(mp, axis=1, keepdims=True)
+            has = (nd[:, 0] > 0) & (nm[:, 0] > 0)
+            mix = (1 - a.model_end_w) * direction[has] / nd[has] + a.model_end_w * mp[has] / nm[has]
+            direction[has] = mix / np.maximum(np.linalg.norm(mix, axis=1, keepdims=True), 1e-12) * nd[has]
+            meta['model_end'] = {'dir': str(a.model_end_dir or a.model_dir), 'w': a.model_end_w}
+            meta.setdefault('model_end_rows', {})[ctx] = int(has.sum())
         gi = {g: i for i, g in enumerate(genes)}
         cols = {k: gi[t] for k, t in enumerate(targets) if t in gi}
         row_w = _row_weights(len(targets), len(genes), cols)

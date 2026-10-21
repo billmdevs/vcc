@@ -224,3 +224,49 @@ def test_carrier_spread_keeps_the_group_sum_and_raises_the_jackknife():
     c_plain = jackknife_correction(sp.csr_matrix(plain), groups, 1, 5e4)[0]
     c_spread = jackknife_correction(sp.csr_matrix(spread), groups, 1, 5e4)[0]
     assert c_spread > c_plain
+
+
+def test_nb_lib_varies_cell_depth_and_keeps_the_contract():
+    # 10-21: 'nb_lib' draws each base cell's library size from a log-normal fitted to the controls; the group's column
+    # totals and the upload contract must be unchanged, and 'nb' / 'bootstrap' must not move at all.
+    counts = controls(n_cells=600, n_genes=80, seed=5)
+    lfc = np.zeros(80)
+    lfc[3] = 1.0
+    out = {}
+    for base in ('bootstrap', 'nb', 'nb_lib'):
+        em = Emitter.from_counts(counts, base=base, push=0.6, grade=0.9, carrier_spread=0.3)
+        x = em.generate(lfc, None, n_cells=400, rng=np.random.default_rng(11), bulk_lfc=lfc, carriers=16,
+                        carrier_depth=1_000_000, carrier_exempt=2)
+        assert x.shape == (400, 80)
+        assert np.array_equal(x.data, np.floor(x.data)) and (x.data >= 0).all()
+        out[base] = x
+    em = Emitter.from_counts(counts, base='nb_lib')
+    assert em.nb_logdepth is not None
+    # drawn at varying depths (more zeros in the shallow cells), then put on the common depth like bootstrap cells
+    target = em.proportions * em.depth * 200
+    lib_cells = em._base_cells(target, None, 200, np.random.default_rng(4))
+    nb_cells = Emitter.from_counts(counts, base='nb')._base_cells(target, None, 200, np.random.default_rng(4))
+    assert np.array_equal(lib_cells.sum(axis=0), np.round(target))
+    assert (lib_cells == 0).mean() > (nb_cells == 0).mean()
+    with pytest.raises(ValueError):
+        Emitter.from_counts(counts, base='sampled')
+
+
+def test_nb_draw_is_unchanged_by_the_nb_lib_option():
+    # The shipped 'nb' path must stay byte-identical to its pre-10-21 form: gamma then Poisson at one depth.
+    counts = controls(n_cells=300, n_genes=50, seed=7)
+    em = Emitter.from_counts(counts, base='nb')
+    target = em.proportions * em.depth * 100
+    a = em._base_cells(target, None, 100, np.random.default_rng(3))
+    rng = np.random.default_rng(3)
+    mu = em.depth * em.nb_mean
+    gamma = np.ones((100, mu.size))
+    over = em.nb_phi > 0
+    shape = 1.0 / em.nb_phi[over]
+    gamma[:, over] = rng.gamma(shape, 1.0 / shape, size=(100, int(over.sum())))
+    v = rng.poisson(mu[None, :] * gamma).astype(np.float64)
+    from vcc26.emit import match_mean as mm
+    v *= target.sum() / max(float(v.sum()), 1e-12)
+    v = mm(v, target, max(1, int(round(em.tail * 100))))
+    b = round_columns(v, np.round(target).astype(np.int64))
+    assert np.array_equal(a, b)

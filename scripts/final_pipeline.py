@@ -44,6 +44,73 @@ STEM_SOURCES = {'kolf2026': 1, 'whitehead_h1': 4, 'vcc2025_h1_full': 4}
 # A/B/C are all cancer, so D/E/F probably contains one. These are the two such screens we hold.
 HTERT_SOURCES = {'replogle_rpe1': 2, 'telohaec_schnitzler': 2}
 H1_MATCH_R = 0.90
+# Shared response (DE head only): a context's own cell line's mean response when we hold a screen of that line
+# (same-line other-lab estimates were the best non-oracle form: H1 +0.015..0.018, Nadig-Jurkat +0.015 held out), the
+# epithelial mean for an unmatched carcinoma (held-out HepG2 +0.010..0.013; board B/C on 10-18/10-19), and nothing for
+# an unmatched non-carcinoma -- a mismatched generic is what cost S7 0.049, so the blind default is none.
+SR_LINE_GENERIC = {'JURKAT': 'nadig_jurkat', 'K562': 'family=K562', 'HCT116': 'family=HCT116',
+                   'HEK293T': 'family=HEK293T', 'HEK293': 'family=HEK293T', 'HEKTE': 'family=HEK293T',
+                   'RPE1': 'family=RPE1', 'HTERTRPE1': 'family=RPE1', 'HEPG2': 'family=HEPG2',
+                   'TELOHAEC': 'family=TELOHAEC'}
+DEPMAP_MODELS = DATA / 'raw/depmap/Model.csv'
+# The 10-20 recipe (board-tested pieces marked in the journal): BREADTH sources + lever, v3 entry model into u and v5
+# at the end (pooled); joint-evidence l1opt, lineage-matched shared response, calls by |call_lfc| x CPM^0.35 ordered
+# by joint public evidence (DE head).
+RECIPES = {'r20b': dict(weak_ctrl_deflate_k=30, entry_model_w=0.3, entry_model_v5=False, entry_model_end_w=0.3,
+                        entry_model_end_v5=True, entry_model_end_v7=False, shared_response=1, jz_l1opt=1,
+                        call_cpm_alpha=0.35, call_priority='joint-z')}
+# 10-21: r21a = r20b with the END model v7 (v5 + DepMap co-dependency) in place of v5 -- board 0.28406, +0.00066
+# (pds -0.0061, mse +0.0097; an explicit override of two failed screen bars, confirmed on the board).
+RECIPES['r21a'] = dict(RECIPES['r20b'], entry_model_end_v5=False, entry_model_end_v7=True)
+# Board recipes name their generator explicitly so they reproduce what was scored (all used bootstrap base cells).
+RECIPES['r20b']['base'] = 'bootstrap'
+RECIPES['r21a']['base'] = 'bootstrap'
+# Generator NB ('nb': base cells drawn from a per-gene gamma-Poisson fitted to the controls, no released count copied) --
+# the more defensible reading of "control cells are model inputs only", NOT organizer-confirmed. This was the final
+# default 10-21 17:13-20:50 under the name 'final'; board-scored as r21b (0.28291, -0.00115 vs r21a).
+RECIPES['final_nb'] = dict(RECIPES['r21a'], base='nb')
+# FALLBACK (Bill 10-21): NB drawn at per-cell library sizes from a fitted log-normal, then each cell put on the common
+# depth as bootstrap does. 'nb' draws every base cell at 20,000 counts, which gives too few zeros where the controls'
+# depths vary (HepG2 fixture, median 12k, CV 0.59: ~2,500 spurious DE genes per zero-effect group). Validated: HepG2
+# 0.190/0.182/0.184 vs NB 0.125/0.122/0.121, H1 0.193/0.193 vs 0.190/0.189, A/B/C B/claim identical to r21a;
+# JOURNAL 10-21 19:20, `scripts/nb_diagnosis.py`.
+RECIPES['final_nblib'] = dict(RECIPES['r21a'], base='nb_lib')
+# DC2 per-cell sizes: l1opt's sign confidence from a model trained leak-free on public screens' finished production
+# heads, isotonic-calibrated (passed its pre-registered bar on H1/HepG2 fixtures, Jurkat agreeing; JOURNAL 10-21
+# 19:47). Changes per-cell sizes only (signs, calls, order unchanged).
+RECIPES['final_nb_dc2'] = dict(RECIPES['final_nb'], dc2=1)
+# THE FINAL DEFAULT (Bill, 10-21: "Make final_nblib_dc2 (r21a + nb_lib generator + DC2 sizes) the final default" /
+# "Use final_nblib_dc2 as the preferred recipe for the real D/E/F build. Preserve final_nblib as the fallback").
+# There is deliberately no recipe called 'final' any more: a stale `--recipe final` fails instead of building NB.
+RECIPES['final_nblib_dc2'] = dict(RECIPES['final_nblib'], dc2=1)
+DEFAULT_RECIPE = 'final_nblib_dc2'
+FALLBACK_RECIPE = 'final_nblib'
+
+
+def shared_response_plan(record, contexts, same_line, epithelial):
+    """ctx:generic:strength for `build_shared_response_head.py --plan`, from the identified lines."""
+    import csv
+    lineage = {}
+    if DEPMAP_MODELS.exists():
+        with open(DEPMAP_MODELS) as f:
+            lineage = {r['ModelID']: (r.get('OncotreePrimaryDisease') or '') for r in csv.DictReader(f)}
+    plan, why = [], {}
+    for c in contexts:
+        top = record['identify'][c]['depmap_top'] or {}
+        trusted = top.get('r', 0) >= record['args']['depmap_min_r']
+        line = str(top.get('line', '')).upper().replace('-', '').replace(' ', '') if trusted else ''
+        disease = lineage.get(top.get('model', ''), '') if trusted else ''
+        if line in SR_LINE_GENERIC:
+            generic, strength, reason = SR_LINE_GENERIC[line], same_line, f'same line ({line})'
+        elif record['matches'].get(c) and any(m.split(':')[0] in STEM_SOURCES for m in record['matches'][c]):
+            generic, strength, reason = 'family=H1', same_line, 'stem (H1 controls)'
+        elif 'carcinoma' in disease.lower():
+            generic, strength, reason = 'epithelial', epithelial, f'carcinoma ({disease})'
+        else:
+            generic, strength, reason = 'none', 0.0, f'unmatched, not a carcinoma ({disease or "no DepMap ID"})'
+        plan.append(f'{c}:{generic}:{strength}')
+        why[c] = {'generic': generic, 'strength': strength, 'reason': reason}
+    return ','.join(plan), why
 
 
 def run(cmd, log):
@@ -75,6 +142,10 @@ def main():
     p.add_argument('--se-shrink', type=float, default=1.5)
     p.add_argument('--pooled-cpca', default='100,0.3,0.2', help='pooled control-PCA k,retain,fraction ("" = off)')
     p.add_argument('--weak', default='0.8,0.5,300,1.0', help='weak-target sharpening share,cons,topk,nbr ("" = off)')
+    p.add_argument('--clean-kolf-axes', default='',
+                   help='axes npz (key V) projected out of kolf2026 in the pooled head only ("" = off)')
+    p.add_argument('--weak-ctrl-deflate-k', type=int, default=0,
+                   help='push the weakest 80%% of pooled rows off the top-k control-cell PCs (0 = off)')
     p.add_argument('--weak-source-blend', type=float, default=0.0,
                    help='Replogle GWPS direction mixed into the weakest 80%% of pooled rows at this weight (S8, 0 = off)')
     p.add_argument('--expr-gamma', type=float, default=0.0,
@@ -94,7 +165,7 @@ def main():
     p.add_argument('--calls', type=int, default=4000,
                    help='significant-call budget per target (board optimum 4,000; 2,000 and 12,000 both lose)')
     p.add_argument('--depmap-min-r', type=float, default=0.80, help='DepMap correlation needed to trust a line ID')
-    p.add_argument('--base', choices=['bootstrap', 'nb'], default='bootstrap',
+    p.add_argument('--base', choices=['bootstrap', 'nb', 'nb_lib'], default='bootstrap',
                    help="non-carrier cells: 'nb' (model-generated, default for the final) or 'bootstrap'")
     # Breadth, not the A/B/C-tuned subset: on the held-out gate, every available screen at flat
     # weight beat the production 8-screen set on mse in 15/15 contexts and pds in 14/15. For D/E/F,
@@ -104,9 +175,58 @@ def main():
                    default='whitehead_h1:1,vcc2025_h1_full:2,telohaec_schnitzler:1,'
                            'replogle_rpe1:1,replogle_k562_essential:1,nadig_jurkat:1,nadig_hepg2:1',
                    help='source weights added for every context (both heads); a matched context overrides them')
+    p.add_argument('--entry-model-w', type=float, default=0.0,
+                   help='if > 0, mix the v3 entry model (`entry_model_abc.py`) into the pooled direction at this weight')
+    p.add_argument('--entry-model-seeds', default='0,1,2')
+    p.add_argument('--entry-model-v5', action='store_true', help='the v5 entry model (context- and noise-aware)')
+    p.add_argument('--entry-model-end-w', type=float, default=0.0,
+                   help='if > 0, mix the entry model into the FINAL pooled rows (after the weak transform), norms kept')
+    p.add_argument('--entry-model-dir', type=Path, default=None,
+                   help='use these precomputed `entry_model_abc.py` predictions instead of training (the u mix)')
+    p.add_argument('--entry-model-end-dir', type=Path, default=None,
+                   help='precomputed predictions for the END mix when they differ from the u mix (e.g. v3 into u, v5 at the end)')
+    p.add_argument('--entry-model-end-v5', action='store_true',
+                   help='the END mix uses the v5 model (trained here unless --entry-model-end-dir) while u uses v3')
+    p.add_argument('--entry-model-end-v7', action='store_true',
+                   help='the END mix uses v7 = v5 + DepMap co-dependency (trained here unless --entry-model-end-dir); '
+                        'board 10-21 (r21a): +0.00066 over v5')
+    p.add_argument('--shared-response', type=int, default=0,
+                   help='add each context\'s shared response to the DE head (lineage-matched; `shared_response_plan`)')
+    p.add_argument('--sr-same-line', type=float, default=0.5, help='shared-response strength for a same-line generic')
+    p.add_argument('--sr-epithelial', type=float, default=0.4, help='shared-response strength for the epithelial generic')
+    p.add_argument('--jz-l1opt', type=int, default=0,
+                   help='condition l1opt on joint public evidence (`abc_call_consensus.py --joint-z`, H1 nmae -0.0073)')
+    p.add_argument('--dc2', type=int, default=0,
+                   help='1: replace the per-cell sizes by DC2 (dc2_production_confidence.py final-sizes) after the '
+                        'shared response; signs, calls and order unchanged')
+    p.add_argument('--call-cpm-alpha', type=float, default=0.0,
+                   help='choose and order DE calls by |call_lfc| x CPM^alpha (H1 0.35: +0.0048)')
+    p.add_argument('--call-priority', choices=['', 'joint-z'], default='',
+                   help='order each call set by joint public evidence for its sign first (H1 with CPM^0.35: +0.0094)')
+    # Board 10-20: r20a (the pooled half) +0.01003, r20b (+ the DE half) +0.00299 more = 0.28340, both halves confirmed.
+    # Board 10-21: r21a (v7 at the end in place of v5) +0.00066 = 0.28406.
+    p.add_argument('--recipe', choices=['', *RECIPES], default=DEFAULT_RECIPE,
+                   help="a bundle of the options above; it OVERRIDES them (pass --recipe '' to set them individually; "
+                        "recorded in pipeline.json). Default 'final_nblib_dc2' = r21a's model (board 0.28406) with the "
+                        "nb_lib generator and DC2 per-cell sizes (Bill, 10-21); fallback 'final_nblib'; scored "
+                        "baselines 'r21a' / 'r20b' (bootstrap, reproduce the board entries) and 'final_nb' (= r21b)")
     p.add_argument('--skip-build', action='store_true')
     a = p.parse_args()
+    for k, v in RECIPES.get(a.recipe, {}).items():
+        setattr(a, k, v)
     from vcc26 import challenge
+    # The atlas, the corpus and every source screen are stored on the A/B/C gene axis, and `load_source` only checks the
+    # gene COUNT: a final bundle with the same genes in another order would pass and silently misalign every gene. Stop
+    # loudly unless the bundle's gene_names.csv is the reference axis name for name.
+    import csv
+    with open(DATA / 'challenge2026/gene_names.csv') as fh:
+        ref_axis = [row['gene_name'] for row in csv.DictReader(fh)]
+    bundle_axis = [str(g) for g in challenge.axis()]
+    if bundle_axis != ref_axis:
+        shared = len(set(bundle_axis) & set(ref_axis))
+        raise SystemExit(f'gene axis mismatch: bundle {challenge.CHALLENGE} has {len(bundle_axis)} genes, the reference '
+                         f'axis {len(ref_axis)} ({shared} shared; same order: {bundle_axis == ref_axis}). The atlas and '
+                         f'corpus are pinned to the reference axis -- remap before running.')
     run_dir = a.run_dir.resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
     log = run_dir / 'pipeline.log'
@@ -147,6 +267,9 @@ def main():
     for spec, members in groups.items():
         run(cell_cmd + ['--contexts', ''.join(members)] + (['--source-weight', spec] if spec else []), log)
     finish = [py, 'scripts/percell_finish.py', run_dir / 'cell_raw', run_dir / 'cell']
+    if a.jz_l1opt:
+        run([py, 'scripts/abc_call_consensus.py', '--joint-z', '--out-dir', run_dir / 'joint_z'], log)
+        finish += ['--jz-file', run_dir / 'joint_z' / 'panel_zsum.npz']
     if a.cell_cpca:
         k, r, f = a.cell_cpca.split(',')
         finish += ['--cpca-k', k, '--cpca-retain', r, '--cpca-fraction', f]
@@ -159,6 +282,24 @@ def main():
             run([py, 'scripts/pie_generic.py', run_dir / 'pie', '--lines', record['depmap_lines']], log)
             finish += ['--generic', run_dir / 'pie/generic.npz', '--generic-p', a.generic_p, '--own-top', 0.9]
     run(finish, log)
+    cell_dir = run_dir / 'cell'
+    if a.shared_response:
+        plan, why = shared_response_plan(record, contexts, a.sr_same_line, a.sr_epithelial)
+        record['shared_response'] = why
+        run([py, 'scripts/build_shared_response_head.py', '--base-cell', cell_dir, '--out', run_dir / 'shr',
+             '--plan', plan], log)
+        cell_dir = run_dir / 'shr' / 'cell'
+    if a.dc2:
+        run([py, 'scripts/dc2_production_confidence.py', 'final-sizes', '--run-dir', run_dir, '--pre-cell-dir',
+             run_dir / 'cell', '--cell-dir', cell_dir, '--kappa', a.kappa, '--ctx', ','.join(contexts)], log)
+        cell_dir = run_dir / 'dc2' / 'cell'
+    build_calls = ['--call-cpm-alpha', a.call_cpm_alpha] if a.call_cpm_alpha > 0 else []
+    if a.call_priority == 'joint-z':
+        run([py, 'scripts/abc_call_consensus.py', '--joint-z', '--cell-dir', cell_dir, '--out-dir',
+             run_dir / 'call_priority'], log)
+        build_calls += ['--call-priority-dir', run_dir / 'call_priority']
+    record['de_head'] = {'cell_dir': str(cell_dir), 'jz_l1opt': a.jz_l1opt, 'call_cpm_alpha': a.call_cpm_alpha,
+                         'call_priority': a.call_priority, 'dc2': a.dc2}
     bulk_cmd = [py, 'scripts/blend_bulk_abc.py', '--incumbent-dir', run_dir / 'effects', '--out-dir', run_dir / 'bulk',
                 '--lam', a.lam, '--cis-boost', a.cis_boost, '--amp-beta', 0.5, '--amp-gamma', 1.0,
                 '--ess-kappa', a.ess_kappa, '--match-incumbent-alpha', a.spread, '--reexpress', 'sens',
@@ -168,9 +309,38 @@ def main():
     if a.pooled_cpca:
         k, r, f = a.pooled_cpca.split(',')
         bulk_cmd += ['--ctrl-pca-k', k, '--ctrl-pca-retain', r, '--ctrl-pca-fraction', f]
+    if a.weak_ctrl_deflate_k > 0:
+        bulk_cmd += ['--weak-ctrl-deflate-k', a.weak_ctrl_deflate_k]
+    if a.clean_kolf_axes:
+        bulk_cmd += ['--clean-source', f'kolf2026:{a.clean_kolf_axes}']
     if a.weak:
         s, cf, tk, rel = a.weak.split(',')
         bulk_cmd += ['--weak-share', s, '--weak-cons-factor', cf, '--weak-topk', tk, '--weak-nbr-rel', rel]
+    if a.entry_model_w > 0 or a.entry_model_end_w > 0:
+        def entry_model(kind, name):
+            out = run_dir / name
+            run([py, 'scripts/entry_model_abc.py', '--incumbent-dir', run_dir / 'effects', '--out-dir', out,
+                 '--seeds', a.entry_model_seeds] + {'v3': [], 'v5': ['--v5'], 'v7': ['--v7']}[kind], log)
+            return out
+        u_kind = 'v5' if a.entry_model_v5 else 'v3'
+        end_kind = 'v7' if a.entry_model_end_v7 else ('v5' if a.entry_model_end_v5 else u_kind)
+        model_dir = a.entry_model_dir
+        if model_dir is None and a.entry_model_w > 0:
+            model_dir = entry_model(u_kind, 'entry_model')
+        end_dir = a.entry_model_end_dir
+        if end_dir is None and a.entry_model_end_w > 0:
+            if model_dir is not None and end_kind == u_kind:
+                end_dir = model_dir
+            else:
+                end_dir = entry_model(end_kind, 'entry_model_end')
+        record['entry_model'] = {'dir': str(model_dir) if model_dir else None, 'w': a.entry_model_w,
+                                 'v5': a.entry_model_v5, 'end_dir': str(end_dir) if end_dir else None,
+                                 'end_w': a.entry_model_end_w, 'end_v5': a.entry_model_end_v5,
+                                 'end_v7': a.entry_model_end_v7, 'end_kind': end_kind}
+        bulk_cmd += ['--model-dir', model_dir or end_dir, '--model-w', a.entry_model_w,
+                     '--model-end-w', a.entry_model_end_w]
+        if end_dir is not None:
+            bulk_cmd += ['--model-end-dir', end_dir]
     if record['depmap_ids']:
         bulk_cmd += ['--depmap-ids', record['depmap_ids']]
     for spec, members in groups.items():
@@ -189,11 +359,11 @@ def main():
         pred = run_dir / 'prediction.h5ad'
         if pred.exists():
             pred.unlink()
-        run([py, 'scripts/build_from_effects.py', run_dir / 'cell', pred, '--engine', 'emit',
+        run([py, 'scripts/build_from_effects.py', cell_dir, pred, '--engine', 'emit',
              '--workers', 3, '--calls', a.calls, '--push', 0.6, '--grade', 0.9, '--carriers', 16,
              '--carrier-exempt', a.carrier_exempt, '--carrier-spread', a.carrier_spread,
              '--bulk-effects-dir', run_dir / 'bulk_alpha', '--bulk-alpha', 1.0,
-             '--base', a.base], log)
+             '--base', a.base] + build_calls, log)
         claim_json = run_dir / f'claim_round{rnd}.json'
         for parts in run_dir.glob('parts-*'):    # this round's per-context parts (~15 GB): the h5ad holds the cells
             for f in parts.iterdir():
@@ -207,8 +377,10 @@ def main():
             alpha = {c: claim[c]['alpha_next'] for c in contexts}
     genes = run_dir / 'genes_headerless.csv'
     genes.write_text('\n'.join(challenge.axis()) + '\n')
+    # CLI >= 0.3.0 checks the phase's contexts (A,B,C validation; D,E,F final) and records them in the package; pass
+    # them explicitly rather than relying on the bundle's manifest.json sitting next to pert_counts.csv
     run(['vcc', 'prep', run_dir / 'prediction.h5ad', '-g', genes, '--perts', challenge.CHALLENGE / 'pert_counts.csv',
-         '-o', run_dir / 'submission.vcc'], log)
+         '--contexts', ','.join(contexts), '-o', run_dir / 'submission.vcc'], log)
     print(f'wrote {run_dir / "submission.vcc"}', flush=True)
 
 

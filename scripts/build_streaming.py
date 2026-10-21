@@ -58,8 +58,12 @@ def main():
     p.add_argument('--target', type=float, default=0.92)
     p.add_argument('--tolerance', type=float, default=0.008)
     p.add_argument('--carrier-spread', type=float, default=0.0)
-    p.add_argument('--base', choices=['bootstrap', 'nb'], default='bootstrap')
+    p.add_argument('--base', choices=['bootstrap', 'nb', 'nb_lib'], default='bootstrap')
     p.add_argument('--calls', type=int, default=12000)
+    p.add_argument('--call-priority-dir', type=Path, default=None,
+                   help='<ctx>.npz with `priority` (targets x genes): order within each call set by it first')
+    p.add_argument('--call-cpm-alpha', type=float, default=0.0,
+                   help='if > 0, choose and order each target\'s calls by |call_lfc| x CPM^alpha (Wilcoxon power)')
     p.add_argument('--contexts', default='')
     a = p.parse_args()
     alpha = {k: float(v) for k, v in (x.split(':') for x in a.alpha.split(','))}
@@ -67,7 +71,8 @@ def main():
     targets = list(challenge.panel())
     contexts = list(a.contexts) if a.contexts else list(challenge.contexts())
     report = {'emitter': dict(engine='emit', seed=0, calls=a.calls, push=0.6, grade=0.9, carriers=16,
-                              carrier_depth=1_000_000, carrier_exempt=20, base=a.base, carrier_spread=a.carrier_spread),
+                              carrier_depth=1_000_000, carrier_exempt=20, base=a.base, carrier_spread=a.carrier_spread,
+                              call_cpm_alpha=a.call_cpm_alpha),
               'target': a.target, 'contexts': {}, 'inputs': {}}
     obs = None
     for i, ctx in enumerate(contexts):
@@ -77,12 +82,15 @@ def main():
         with np.load(cell) as f:
             call = load_effects(cell, targets, genes, key='call_lfc') if 'call_lfc' in f.files else None
         bulk = load_effects(a.bulk_dir / f'{ctx}.npz', targets, genes)
+        prio = load_effects(a.call_priority_dir / f'{ctx}.npz', targets, genes, key='priority') \
+            if a.call_priority_dir else None
         report['inputs'][ctx] = {'cell': file_identity(cell), 'bulk': file_identity(a.bulk_dir / f'{ctx}.npz')}
         rounds = []
         for rnd in range(2):
             block = build_context(ctx, lfc, targets, genes, 'emit', 0, calls=a.calls, push=0.6, grade=0.9,
                                   bulk_lfc=bulk * alpha[ctx], carriers=16, carrier_depth=1_000_000, base=a.base,
-                                  carrier_exempt=20, call_lfc=call, carrier_spread=a.carrier_spread)
+                                  carrier_exempt=20, call_lfc=call, carrier_spread=a.carrier_spread,
+                                  call_cpm_alpha=a.call_cpm_alpha, call_priority=prio)
             m = claim_ratio(block, ctx)
             m['alpha'] = alpha[ctx]
             rounds.append(m)

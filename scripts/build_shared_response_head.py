@@ -29,6 +29,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_jurkat_s10_effects import GENERIC, load_npz, sha256  # noqa: E402
 from build_s12_effects import add_generic, epithelial_direction  # noqa: E402
+from crossfamily_generic_official import family_means  # noqa: E402
 from vcc26.provenance import atomic_json, file_identity  # noqa: E402
 
 DATA = Path.home() / 'vcc-data'
@@ -41,12 +42,16 @@ def main():
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--a-strength', type=float, default=0.5, help='Nadig-Jurkat generic on context A')
     p.add_argument('--bc-strength', type=float, default=0.4, help='epithelial generic on contexts B and C')
+    p.add_argument('--plan', default='',
+                   help="ctx:generic:strength,... for any context set (the final phase). generic is 'nadig_jurkat' "
+                        "(the validated Nadig holdout generic), 'epithelial', 'family=<FAMILY>' (that cell line's own "
+                        "screens' mean response, e.g. family=K562), or 'none'. Default: A/B/C as shipped on 10-18")
     a = p.parse_args()
 
     out = a.out / 'cell'
     out.mkdir(parents=True, exist_ok=True)
-    base_a = load_npz(a.base_cell / 'A.npz')
-    genes = base_a['genes'].astype(str)
+    first = sorted(a.base_cell.glob('*.npz'))[0]                # any context: the gene axis is shared
+    genes = load_npz(first)['genes'].astype(str)
     with np.load(GENERIC) as f:
         if not np.array_equal(f['genes'].astype(str), genes):
             raise ValueError('Nadig generic axis differs from the production per-cell head')
@@ -56,10 +61,40 @@ def main():
     plan = {'A': (nadig, a.a_strength, 'nadig_jurkat'),
             'B': (epithelial, a.bc_strength, 'epithelial'),
             'C': (epithelial, a.bc_strength, 'epithelial')}
+    if a.plan:
+        fam_genes, fam = None, None
+        plan = {}
+        for item in a.plan.split(','):
+            ctx, label, strength = item.split(':')
+            if label == 'nadig_jurkat':
+                vec = nadig
+            elif label == 'epithelial':
+                vec = epithelial
+            elif label.startswith('family='):
+                if fam is None:
+                    fam_genes, fam = family_means()
+                pos = {g: i for i, g in enumerate(genes)}
+                vec = np.zeros(len(genes))
+                src = fam[label.split('=', 1)[1]]
+                for g, v in zip(fam_genes, src):
+                    if g in pos:
+                        vec[pos[g]] = v
+            elif label == 'none':
+                vec = None
+            else:
+                raise ValueError(f'unknown generic {label}')
+            plan[ctx] = (vec, float(strength), label)
     report = {'base_cell': str(a.base_cell), 'nadig_generic': file_identity(GENERIC), 'contexts': {}}
     for ctx, (direction, strength, label) in plan.items():
         src = a.base_cell / f'{ctx}.npz'
         base = load_npz(src)
+        if direction is None or strength <= 0:              # no shared response for this context: copy unchanged
+            dst = out / f'{ctx}.npz'
+            np.savez_compressed(dst, **base)
+            report['contexts'][ctx] = {'generic': 'none', 'strength': 0.0, 'base_sha256': sha256(src),
+                                       'out_sha256': sha256(dst)}
+            print(f'{ctx}: no shared response (copied)', flush=True)
+            continue
         if not np.array_equal(base['genes'].astype(str), genes):
             raise ValueError(f'{ctx}: gene axis differs')
         targets = base['targets'].astype(str)

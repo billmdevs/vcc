@@ -77,8 +77,31 @@ class Corpus:
                 if s != dest and v['family'] != d['family'] and v['lab'] != d['lab']]
 
 
+def best_scale(pred, A, B):
+    """The single scale minimising the disattenuated error. It is fitted on the TRUTH: an oracle, diagnostic only."""
+    cross = float(np.einsum('ij,ij->i', pred, (A + B) / 2).sum())
+    own = float(np.einsum('ij,ij->i', pred, pred).sum())
+    return cross / own if own > 0 else 0.0
+
+
+def mse_at(pred, A, B, s=1.0):
+    """Disattenuated sum_p ||s*pred - truth||^2 / sum_p ||truth||^2 at a GIVEN scale s (10-21 repair).
+
+    Arms compared at one shared s (1.0 = the prediction as emitted, or the reference arm's fitted scale applied to
+    every arm) pay for their magnitude; `mse_raw` refits s per arm and so hides any magnitude change."""
+    den = float(np.einsum('ij,ij->i', A, B).sum())
+    if den <= 0:
+        return float('nan')
+    cross = float(np.einsum('ij,ij->i', pred, (A + B) / 2).sum())
+    own = float(np.einsum('ij,ij->i', pred, pred).sum())
+    return (own * s * s - 2 * s * cross + den) / den
+
+
 def mse_raw(pred, A, B):
-    """Disattenuated sum_p ||s*pred - truth||^2 / sum_p ||truth||^2 at the best single scale s."""
+    """Disattenuated sum_p ||s*pred - truth||^2 / sum_p ||truth||^2 at the best single scale s.
+
+    ORACLE: s is refitted to the truth for every arm, so magnitude differences between arms are invisible. Kept as a
+    diagnostic; decisions use `mse_at` with one shared scale (10-21 repair)."""
     den = float(np.einsum('ij,ij->i', A, B).sum())
     if den <= 0:
         return float('nan')
