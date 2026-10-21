@@ -1,3 +1,85 @@
+## 2026-10-21 (Claude, 21:55 UTC) — DM1 FAILS its bar; release-inspection dry run on A/B/C; generators through full emission
+
+### DM1 (pre-registered 21:28): call selection by the membership model -- FAILED
+Board units, dm1_nblib - cand2_nblib (the current default on fixtures), seeds 0 / 1:
+| context | pds | mse | nmae | fid | reach | jac | overall |
+|---|---|---|---|---|---|---|---|
+| H1 s0 / s1 | 0 / 0 | 0 / 0 | -0.0004 / -0.0007 | -0.0232 / -0.0231 | -0.0126 / -0.0147 | +0.0092 / +0.0092 | **-0.00449 / -0.00489** |
+| HepG2 s0 / s1 | 0 / 0 | +0.0046 / +0.0046 | +0.0001 / -0.0001 | -0.0199 / -0.0211 | +0.0229 / -0.0137 | +0.0180 / +0.0188 | +0.00427 / -0.00190 |
+| Jurkat s0 / s1 | 0 / 0 | +0.0155 / +0.0155 | 0.0000 / +0.0002 | -0.0208 / -0.0208 | -0.0371 / -0.0139 | -0.0008 / -0.0006 | -0.00720 / -0.00327 |
+Raw (H1 s0): fid 0.5501 -> 0.5432, reach 0.2688 -> 0.2576, jac 0.0594 -> 0.0629; (HepG2 s0) jac 0.0692 -> 0.0759.
+Bar: (1) target-weighted H1+HepG2 **-0.00291** (needs > 0) NO; (2) H1 -0.00469 < -0.003 NO; Jurkat -0.00523.
+Recall of reference DE in the calls (diagnostic only) rose: H1 0.591 -> 0.603, HepG2 0.623 -> 0.759, Jurkat 0.713 ->
+0.837. **What is rejected:** ranking the call set purely by this LightGBM membership model (DC2 features, finished
+production heads, outer leak rules) at the fixed budget, on these three fixtures. It buys jaccard (+0.009 / +0.018)
+and pays fidelity (-0.02 everywhere) and mostly reach: genes more often in the reference set but with signs we get
+right less often. Not rejected: membership as one term next to sign confidence, or budget changes once membership
+improves (Codex's order).
+
+### Release-inspection dry run on the A/B/C bundle (`campaign/20261021/inspect_ABC_full`)
+Gene axis identical. Identity stable on 10/10 half-samples: A Jurkat r 0.893 (margin 0.092), B HeLa 0.852 (0.125), C
+CAL33 0.842 (0.058). Depth (p5 / p50 / p95; CV; log-sd): A 6.8k / 20.1k / 38.9k, 0.46, 0.52; B 5.3k / 19.9k / 33.0k,
+0.39, 0.62 (left-skewed: p0 710); C 7.6k / 20.0k / 38.6k, 0.44, 0.49. Coverage: 1 target with no incumbent corpus,
+3 low-coverage targets (EPHB2, SPATA20, STK3). `FastCorrelate` (same arithmetic, checked equal to
+`identify_contexts.correlate` on the first context) cut the identity step from ~5 min to seconds per context.
+**Zero-effect test (median spurious significant genes per 400-cell group, 3 seeds):** A: NB 2.5-7 / nb_lib 2-3 /
+bootstrap 0; **B: NB 236-368 (S0raw), 159-236 (S0); nb_lib 311-434, 413-661; bootstrap 0**; C: NB 33-40 / nb_lib
+29-41 / bootstrap 0. B's median depth equals A's and C's -- exactly the case Bill warned about (median depth alone).
+Mechanism on B: a log-normal cannot follow B's left-skewed depth distribution (nb_lib draws p95 50k vs real 33k,
+CV 0.73 vs 0.38) so its cells carry too many zeros (+0.01..+0.05 by CPM quartile); NB's single depth gives too few.
+
+### Generators through full production emission (r21a's heads, 30 targets, disjoint control halves, 2 seeds)
+Significant genes per group, inside the 4,000 calls / outside them:
+| context | bootstrap | NB | nb_lib | nb_kde (diagnostic: kernel-density depth) |
+|---|---|---|---|---|
+| A | 2,685-2,736 / 350-366 | 2,568-2,572 / 493-512 | 2,706-2,720 / 411-418 | 2,662-2,706 / 386-419 |
+| B | 2,810-2,845 / 234-258 | 2,830 / 581-628 | 2,794-2,860 / 468-550 | 2,850-2,878 / 490-512 |
+| C | 2,888-2,891 / 248-294 | 2,668-2,672 / 376-426 | 2,831-2,850 / 312-374 | 2,853-2,895 / 308-376 |
+**In production emission nb_lib beats NB on all three released contexts, B included** (fewer unintended, more
+intended significance); bootstrap remains cleanest. The zero-effect excess on B does not carry through. A kernel-
+density depth model is no better than the log-normal; no change. The final default stands; for D/E/F the generator
+check now includes this emission stage on the real build's heads (`nb_diagnosis.py --with-s3 --run-dir <build>`).
+
+## 2026-10-21 (Claude, 21:28 UTC) — final default = final_nblib_dc2; checkpoint frozen; DM1 PRE-REGISTERED (before any DM1 table)
+
+Bill: "Make final_nblib_dc2 (r21a + nb_lib generator + DC2 sizes) the final default" / "Use final_nblib_dc2 as the
+preferred recipe for the real D/E/F build. Preserve final_nblib as the fallback, along with the existing scored
+baselines. Freeze a reproducible checkpoint ... Run one additional fixed seed of the combined recipe ... Then continue
+the DE membership work. Evaluate improvements through emitted-cell scoring and generalization across contexts; do not
+require higher recall as an independent condition for success."
+- **Recipes:** default `final_nblib_dc2`; fallback `final_nblib`; scored baselines `r21a`, `r20b`, `final_nb` (= r21b,
+  the NB default of 17:13-20:50 renamed); no recipe is named `final` any more (a stale `--recipe final` fails).
+- **Checkpoint:** commit `c56e7e8`, tag `final-nblib-dc2-20261021` (pipeline import closure of 57 files incl. 12 that
+  were untracked, tests, journal); `~/vcc-data/checkpoints/20261021_final_nblib_dc2/`: code archive, model/config
+  copies (DC2 model, calibration, generics), environment (pip freeze, cell-eval2 0.16.0, CLI 0.3.0, LightGBM 4.7.0,
+  sklearn 1.9.0), sha256 of 1,867 data files, manifest, README. (Re-frozen after the inspection update; see below.)
+- **Synthetic rehearsal packages renamed `*.SYNTHETIC_DO_NOT_SUBMIT`** (2 files); never submit them.
+- **Extra seed of the combination (seed 1), incremental DC2 over nb_lib, board units:** H1 +0.00130 (s0) / +0.00162
+  (s1); HepG2 +0.01652 / +0.02610; Jurkat +0.01495 / +0.01488. H1 reach -0.0072 / -0.0068 (raw 0.2752 -> 0.2688,
+  0.2784 -> 0.2724); H1 raw mse 2.9962 -> 3.0010 on both seeds (-0.0050); HepG2 raw mse 1.2281 -> 1.2305 (-0.0025);
+  Jurkat raw mse 1.5804 -> 1.5737 (+0.0070). Under nb_lib the H1 reach cost of DC2 is about a third of its cost
+  under NB (-0.016 to -0.020).
+- **Release inspection (`final_inspect.py`):** zero-effect tests now ON by default (NB / nb_lib / bootstrap, 3 seeds,
+  2 stages, on disjoint halves of each context's released controls); full depth distributions (every 5th percentile,
+  log histogram, log-depth sd, genes detected per cell); identity stability over 5 random half-splits (top line,
+  runner-up, margin); low-coverage target list. Generator suitability is read from the zero-effect counts and the full
+  distributions, not from median depth.
+
+### DM1 (pre-registered): call selection by a reference-DE membership model
+- **Change (one):** each target's call set = its top-N tested, live genes by P(reference DE | features) instead of
+  |call_lfc| x CPM^0.35; N, signs, DC2 sizes, the order inside the set (joint evidence first), bulk, generator
+  (nb_lib) and seeds as in `final_nblib_dc2`. Baseline arm = `cand2_nblib` (the current default on fixtures).
+- **Model:** LightGBM (W2 settings) on public destinations' FINISHED production heads (DC2's construction and leak
+  rules; outer forbidden sets per evaluated context), rows = every tested live gene (negatives 15%, weight 1/0.15),
+  each target's rows normalised to equal total weight; features = DC2's (W2 per-entry + family votes, incl. log CPM,
+  detection, |call| percentile, joint evidence). Ranking only -- no calibration, no inner folds. One invariance check
+  per outer context must pass before use. `scripts/dm1_membership.py`.
+- **Contexts / seeds:** H1, HepG2 (decision), Jurkat (additional evidence); seeds 0 and 1.
+- **Bar (adopt as a candidate for Bill only if both hold):** (1) target-weighted H1+HepG2 mean of dm1 - cand2 overall
+  in board units (six-member mean, seeds 0-1) > 0; (2) neither H1 nor HepG2 below -0.003. Recall of reference DE in
+  the call set is reported as a diagnostic only (Bill: not a condition). Jurkat < -0.003 -> "mixed", to Bill. All six
+  members raw and scaled per context reported either way.
+
 ## 2026-10-21 (Claude, 20:47 UTC) — `final_nblib_dc2` rehearsal on the synthetic D/E/F bundle: PASSED end to end
 
 `campaign/20261021/final_synth_def_nblib_dc2` (20:05 -> 20:46, 41 min): identify -> effects -> cell blend ->

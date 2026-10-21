@@ -165,12 +165,66 @@ def lognormal_depth(totals):
     return lambda n, rng: np.exp(rng.normal(mu, sd, size=n))
 
 
+def kde_depth(totals):
+    """(diagnostic, 10-21) A non-parametric depth model: a Gaussian kernel density over log library size, Silverman
+    bandwidth -- any shape (B's left-skew), and no cell's total is reused exactly."""
+    lt = np.log(totals)
+    h = 1.06 * lt.std() * lt.size ** (-0.2)
+    return lambda n, rng: np.exp(lt[rng.integers(0, lt.size, size=n)] + rng.normal(0.0, h, size=n))
+
+
+def make_em(gen, fit):
+    """An Emitter for generator `gen`; 'nb_kde' (diagnostic) = nb_lib with the KDE depth model instead of log-normal."""
+    base = {'nb': 'nb', 'bootstrap': 'bootstrap', 'nb_lib': 'nb_lib', 'nb_kde': 'nb_lib'}[gen]
+    em = Emitter.from_counts(sp.csr_matrix(fit, dtype=np.int32), push=0.6, grade=0.9, base=base, carrier_spread=0.3)
+    if gen == 'nb_kde':
+        sampler = kde_depth(em.totals)
+
+        def base_cells(target, calls, n, rng):
+            # same as Emitter._base_cells for 'nb_lib' except the depth draw: NB at KDE depths, then the common depth
+            v = raw_base(em, n, rng, sampler)
+            v *= em.depth / np.maximum(v.sum(axis=1, keepdims=True), 1.0)
+            return _finish_base(em, v, target, calls, n)
+        em._base_cells = base_cells
+        em._raw_sampler = sampler
+    return em
+
+
+def challenge_heads(ctx, n_targets, run_dir=None):
+    """Production inputs for a released context: per-cell head, bulk x alpha, call priority. Default: r21a's
+    (A/B/C); with `run_dir` (a `final_pipeline.py` run, e.g. the real D/E/F build) that run's finished head (dc2/cell,
+    else shr/cell, else cell), unscaled bulk times its last calibrated alpha, and its call priority."""
+    if run_dir is None:
+        alpha = {'A': 1.4029, 'B': 1.4491, 'C': 1.4960}[ctx]
+        cell_dir = DATA / 'campaign/20261019/shr_jz/cell'
+        bulk_dir = DATA / 'campaign/20261021/r21_v7/bulk'
+        prio_dir = DATA / 'campaign/20261019/joint_z_shrjz'
+    else:
+        run_dir = Path(run_dir)
+        rec = json.loads((run_dir / 'pipeline.json').read_text())
+        alpha = float(rec['alpha_rounds'][-1]['alpha'][ctx])
+        cell_dir = next(d for d in (run_dir / 'dc2/cell', run_dir / 'shr/cell', run_dir / 'cell') if (d / f'{ctx}.npz').exists())
+        bulk_dir = run_dir / 'bulk'
+        prio_dir = run_dir / 'call_priority'
+    cell = np.load(cell_dir / f'{ctx}.npz')
+    bulk = np.load(bulk_dir / f'{ctx}.npz')
+    prio = np.load(prio_dir / f'{ctx}.npz')
+    t = cell['targets'].astype(str)
+    assert (bulk['targets'].astype(str) == t).all() and (prio['targets'].astype(str) == t).all()
+    k = slice(0, n_targets)
+    return (t[k], cell['lfc'][k].astype(np.float64), cell['call_lfc'][k].astype(np.float64),
+            bulk['lfc'][k].astype(np.float64) * alpha, prio['priority'][k].astype(np.float64))
+
+
 def run_challenge(a):
-    """Zero-effect stages on a challenge context's RELEASED controls: two disjoint random halves (fit / score)."""
+    """Zero-effect stages (S0raw, S0) and, with --with-s3, production emission of r21a's heads (S3), on a challenge
+    context's RELEASED controls split into two disjoint random halves (fit / score)."""
     from vcc26 import challenge
     genes = challenge.axis().astype(str)
     C = challenge.controls(a.challenge_context).astype(np.float64).tocsr()
+    heads = challenge_heads(a.challenge_context, a.targets if a.targets > 0 else 300, a.run_dir) if a.with_s3 else None
     results = []
+    stages = ('S0raw', 'S0', 'S3') if a.with_s3 else ('S0raw', 'S0')
     for seed in map(int, a.seeds.split(',')):
         rs = np.random.default_rng(2000 + seed)
         perm = rs.permutation(C.shape[0])
@@ -178,23 +232,41 @@ def run_challenge(a):
         fit, score = C[perm[:n]], C[perm[n:2 * n]]
         per = {}
         for gen in a.generators.split(','):
-            base = 'nb' if gen.startswith('nb') and gen != 'nb_lib' else gen
-            em = Emitter.from_counts(sp.csr_matrix(fit, dtype=np.int32), push=0.6, grade=0.9, base=base,
-                                     carrier_spread=0.3)
-            for stage in ('S0raw', 'S0'):
+            em = make_em(gen, fit)
+            for stage in stages:
                 rng = np.random.default_rng([seed, zlib.crc32(f'{a.challenge_context}/{gen}/{stage}'.encode())])
                 target = em.proportions * em.depth * N_CELLS
-                groups = {f'null{gi}': (raw_base(em, N_CELLS, rng) if stage == 'S0raw'
-                                        else em._base_cells(target, None, N_CELLS, rng)) for gi in range(N_NULL_GROUPS)}
+                calls = {}
+                if stage == 'S3':
+                    t_, lfc, call_lfc, bulk, prio = heads
+                    cpm_fit = np.asarray((sp.diags(1e6 / np.maximum(np.asarray(fit.sum(axis=1)).ravel(), 1)) @ fit)
+                                         .mean(axis=0)).ravel()
+                    h = {'call_lfc': call_lfc, 'priority': prio}
+                    groups = {}
+                    for i, tname in enumerate(t_):
+                        chosen = production_calls(h, i, cpm_fit > 5.0, cpm_fit ** 0.35, 4000)
+                        calls[tname] = chosen
+                        groups[tname] = em.generate(lfc[i], chosen, n_cells=N_CELLS, rng=rng, bulk_lfc=bulk[i],
+                                                    carriers=16, carrier_depth=1_000_000, carrier_exempt=20)
+                elif stage == 'S0raw':
+                    sampler = getattr(em, '_raw_sampler', None)
+                    groups = {f'null{gi}': raw_base(em, N_CELLS, rng, sampler) for gi in range(N_NULL_GROUPS)}
+                else:
+                    groups = {f'null{gi}': em._base_cells(target, None, N_CELLS, rng) for gi in range(N_NULL_GROUPS)}
                 de = de_counts(groups, score, genes)
-                per[(gen, stage)] = (de, groups, set(de['feature'].unique().to_list()))
-        keep = set.intersection(*[v[2] for v in per.values()])
-        for (gen, stage), (de, groups, _) in per.items():
-            vals = list(summarize_de(de, genes, keep).values())
+                per[(gen, stage)] = (de, groups, calls, set(de['feature'].unique().to_list()))
+                print(f'  {a.challenge_context} seed {seed} {gen:9s} {stage}', flush=True)
+        keep = set.intersection(*[v[3] for v in per.values()])
+        for (gen, stage), (de, groups, calls, _) in per.items():
+            vals = list(summarize_de(de, genes, keep, calls if calls else None).values())
             rec = {'context': a.challenge_context, 'seed': seed, 'pool': n, 'generator': gen, 'stage': stage,
                    'genes_tested': len(keep), 'median_n_sig': float(np.median([v['n_sig'] for v in vals])),
                    'median_up_share': float(np.median([v['n_up'] / max(v['n_sig'], 1) for v in vals]))}
-            rec['dist'] = distribution_stats(sp.vstack([sp.csr_matrix(g) for g in groups.values()]), fit, score)
+            if calls:
+                rec['median_sig_in_calls'] = float(np.median([v['n_sig_in_calls'] for v in vals]))
+                rec['median_sig_outside_calls'] = float(np.median([v['n_sig_outside_calls'] for v in vals]))
+            if stage != 'S3':
+                rec['dist'] = distribution_stats(sp.vstack([sp.csr_matrix(g) for g in groups.values()]), fit, score)
             results.append(rec)
             print('RESULT ' + json.dumps({k: v for k, v in rec.items() if k != 'dist'}), flush=True)
         a.out.write_text(json.dumps(results, indent=1))
@@ -336,6 +408,9 @@ def main():
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--challenge-context', default='', help='zero-effect test on this released context instead (A/B/C)')
     p.add_argument('--pool', type=int, default=2000, help='--challenge-context: cells per fit / score half')
+    p.add_argument('--with-s3', action='store_true', help="--challenge-context: also emit production heads (S3)")
+    p.add_argument('--run-dir', type=Path, default=None,
+                   help='--with-s3: take the heads from this final_pipeline run (the real D/E/F build) instead of r21a')
     a = p.parse_args()
     a.out.parent.mkdir(parents=True, exist_ok=True)
     run(a)

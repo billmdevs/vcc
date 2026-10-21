@@ -10,7 +10,14 @@ Reads only the released control cells and the target list (model inputs). For th
      on two random halves of the controls (a single top correlation is not a confidence estimate);
   4. panel coverage: per target, how many corpus screens, incumbent corpora and per-cell head sources cover it.
 
-    VCC_CHALLENGE_DIR=<bundle> python scripts/final_inspect.py --out <dir> [--null-test]
+Generator suitability is judged from the zero-effect DE counts (unintended significant genes per 400-cell group,
+generator vs bootstrap on the context's own controls) and the full depth distributions -- never from the median
+depth alone (Bill, 10-21) -- AND, once the build has made the heads, from production emission of those heads
+(`nb_diagnosis.py --challenge-context X --with-s3 --run-dir <build> --generators bootstrap,nb,nb_lib`): on A/B/C the
+zero-effect test flagged nb_lib on B (412-661 genes vs NB 158-236) while in production emission nb_lib had FEWER
+unintended significant genes than NB on all three contexts (B 468-550 vs 581-628).
+
+    VCC_CHALLENGE_DIR=<bundle> python scripts/final_inspect.py --out <dir>        # zero-effect tests ON by default
 """
 from __future__ import annotations
 
@@ -45,6 +52,28 @@ def depmap_matrix():
     return ids, symbols, values, name, disease
 
 
+class FastCorrelate:
+    """`identify_contexts.correlate` with its gene matching and variable-gene choice computed ONCE per reference
+    (the original rebuilds a set of ~19k names for every gene on every call: ~30 s per call). Same arithmetic."""
+
+    def __init__(self, reference, names, reference_names, top=4000):
+        ref_set = set(reference_names)
+        shared = [g for g in names if g in ref_set]
+        left = {g: i for i, g in enumerate(names)}
+        right = {g: i for i, g in enumerate(reference_names)}
+        self.cols = np.array([left[g] for g in shared])
+        r = reference[:, np.array([right[g] for g in shared])]
+        self.variable = np.argsort(-r.std(axis=0))[:top]
+        b = r[:, self.variable]
+        self.b = b - b.mean(axis=1, keepdims=True)
+        self.bn = np.maximum(np.linalg.norm(self.b, axis=1), 1e-12)
+
+    def __call__(self, profile):
+        a = profile[self.cols][self.variable]
+        a = a - a.mean()
+        return (self.b @ a) / (np.linalg.norm(a) * self.bn)
+
+
 def profile(counts):
     total = np.asarray(counts.sum(axis=0)).ravel()
     return np.log1p(1e6 * total / total.sum())
@@ -54,7 +83,8 @@ def main():
     from identify_contexts import correlate
     p = argparse.ArgumentParser()
     p.add_argument('--out', type=Path, required=True)
-    p.add_argument('--null-test', action='store_true', help='run the zero-effect NB / nb_lib / bootstrap DE test')
+    p.add_argument('--no-null-test', action='store_true',
+                   help='skip the zero-effect NB / nb_lib / bootstrap DE test (on by default for the release)')
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     report = {'bundle': str(challenge.CHALLENGE), 'contexts': list(challenge.contexts())}
@@ -72,21 +102,35 @@ def main():
         C = challenge.controls(ctx).astype(np.float64).tocsr()
         lib = np.asarray(C.sum(axis=1)).ravel()
         q = np.quantile(lib, [0.05, 0.25, 0.5, 0.75, 0.95])
+        pct = np.arange(0, 101, 5)
+        edges = np.logspace(np.log10(max(lib.min(), 1.0)), np.log10(lib.max() + 1.0), 25)
+        hist, _ = np.histogram(lib, bins=edges)
         rec = {'controls': int(C.shape[0]), 'umi_quantiles_p5_p25_p50_p75_p95': [float(x) for x in q],
-               'umi_cv': float(lib.std() / lib.mean())}
-        whole = correlate(profile(C), values, axis, symbols)
+               'umi_percentiles_0_to_100_step5': [float(x) for x in np.percentile(lib, pct)],
+               'umi_log_histogram': {'edges': [float(x) for x in edges], 'counts': [int(x) for x in hist]},
+               'umi_cv': float(lib.std() / lib.mean()), 'log_umi_sd': float(np.log(lib).std()),
+               'genes_detected_per_cell_median': float(np.median(np.diff(C.indptr)))}
+        if 'fast' not in locals():
+            fast = FastCorrelate(values, axis, symbols)
+            check = correlate(profile(C), values, axis, symbols)          # once: the fast path must equal the original
+            if not np.allclose(fast(profile(C)), check, atol=1e-12):
+                raise SystemExit('FastCorrelate differs from identify_contexts.correlate')
+        whole = fast(profile(C))
         order = np.argsort(-whole)[:3]
         rec['depmap_top3'] = [{'line': name.get(ids[i], '?'), 'model': ids[i], 'r': float(whole[i]),
                                'disease': disease.get(ids[i], '')} for i in order]
         rec['depmap_margin_to_runner_up'] = float(whole[order[0]] - whole[order[1]])
         halves = []
-        perm = rng.permutation(C.shape[0])
-        for part in (perm[: C.shape[0] // 2], perm[C.shape[0] // 2:]):
-            s = correlate(profile(C[part]), values, axis, symbols)
-            top = int(np.argmax(s))
-            halves.append({'line': name.get(ids[top], '?'), 'r': float(s[top])})
-        rec['depmap_top_on_halves'] = halves
-        rec['depmap_top_stable'] = halves[0]['line'] == halves[1]['line'] == rec['depmap_top3'][0]['line']
+        for _ in range(5):                                   # five random splits into two halves
+            perm = rng.permutation(C.shape[0])
+            for part in (perm[: C.shape[0] // 2], perm[C.shape[0] // 2:]):
+                s = fast(profile(C[part]))
+                o = np.argsort(-s)[:2]
+                halves.append({'line': name.get(ids[o[0]], '?'), 'r': float(s[o[0]]),
+                               'runner_up': name.get(ids[o[1]], '?'), 'margin': float(s[o[0]] - s[o[1]])})
+        rec['depmap_top_on_half_samples'] = halves
+        rec['depmap_top_stable_share'] = float(np.mean([h['line'] == rec['depmap_top3'][0]['line'] for h in halves]))
+        rec['depmap_top_stable'] = rec['depmap_top_stable_share'] == 1.0
         report['per_context'][ctx] = rec
         print(ctx, json.dumps(rec), flush=True)
 
@@ -119,14 +163,25 @@ def main():
         'no_incumbent_corpus (per-cell head is zero)': int((cov['incumbent_corpora'] == 0).sum()),
         'corpus_screens_quantiles_p10_p50_p90': [float(x) for x in np.quantile(cov['corpus_screens'], [0.1, 0.5, 0.9])],
         'corpus_screens_le_2': int((cov['corpus_screens'] <= 2).sum()),
-        'cell_head_sources_zero': int((cov['cell_head_sources'] == 0).sum())}
+        'cell_head_sources_zero': int((cov['cell_head_sources'] == 0).sum()),
+        'low_coverage_targets (<= 2 corpus screens or no incumbent corpus)':
+            cov.filter((pl.col('corpus_screens') <= 2) | (pl.col('incumbent_corpora') == 0))['target'].to_list()}
     print('panel coverage:', report['panel_coverage'], flush=True)
     (a.out / 'inspect.json').write_text(json.dumps(report, indent=1))
-    if a.null_test:
+    if not a.no_null_test:
         for ctx in challenge.contexts():
             subprocess.run([sys.executable, str(Path(__file__).parent / 'nb_diagnosis.py'), '--challenge-context', ctx,
-                            '--seeds', '0,1', '--generators', 'nb,bootstrap,nb_lib', '--out',
+                            '--seeds', '0,1,2', '--generators', 'nb,bootstrap,nb_lib', '--out',
                             str(a.out / f'null_{ctx}.json')], check=True)
+        summary = {}
+        for ctx in challenge.contexts():
+            agg = {}
+            for r in json.loads((a.out / f'null_{ctx}.json').read_text()):
+                agg.setdefault(f"{r['generator']}/{r['stage']}", []).append(r['median_n_sig'])
+            summary[ctx] = agg
+        report['zero_effect_unintended_DE_median_per_group_by_seed'] = summary
+        (a.out / 'inspect.json').write_text(json.dumps(report, indent=1))
+        print('zero-effect unintended DE (median significant genes per 400-cell group, seeds):', json.dumps(summary))
     print('wrote', a.out / 'inspect.json')
 
 

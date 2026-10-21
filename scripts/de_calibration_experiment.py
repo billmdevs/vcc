@@ -352,7 +352,9 @@ def emit(ctx, arm, h, counts, genes, seed=0):
     """`build_from_effects.build_context`'s emit branch on the fixture's visible controls (production settings)."""
     from vcc26.emit import Emitter
     base = 'bootstrap' if arm.endswith('_boot') else ('nb_lib' if arm.endswith('_nblib') else 'nb')
-    lfc = h['L_cand2'] if arm.startswith('cand2') else (h['L_cand'] if arm.startswith('cand') else h['L_base'])
+    # dm1 arms: DC2 sizes (the current final default) with calls chosen by the DM1 membership model
+    lfc = h['L_cand2'] if (arm.startswith('cand2') or arm.startswith('dm1')) else \
+        (h['L_cand'] if arm.startswith('cand') else h['L_base'])
     gen = Emitter.from_counts(sp.csr_matrix(counts, dtype=np.int32), push=0.6, grade=0.9, base=base, carrier_spread=0.3)
     cpm = cpm_of(counts)
     tested = cpm > 5.0
@@ -364,7 +366,10 @@ def emit(ctx, arm, h, counts, genes, seed=0):
     for i, t in enumerate(targets):
         rng = np.random.default_rng(stable_seed(seed, ctx, t))
         row = h['call_lfc'][i].astype(np.float64)
-        ranked = np.where(tested, np.abs(row), 0.0) * power
+        if arm.startswith('dm1'):
+            ranked = np.where(tested & (row != 0), h['P_de'][i].astype(np.float64), 0.0)
+        else:
+            ranked = np.where(tested, np.abs(row), 0.0) * power
         top = np.argpartition(-ranked, min(n_calls, ranked.size - 1))[:n_calls]
         top = top[ranked[top] > 0]
         chosen = np.zeros(len(genes))
@@ -446,6 +451,8 @@ def score(a):
         h = dict(np.load(OUT / ctx / 'heads.npz'))
         if (OUT / ctx / 'heads_dc2.npz').exists():
             h.update(dict(np.load(OUT / ctx / 'heads_dc2.npz')))
+        if (OUT / ctx / 'heads_dm1.npz').exists():
+            h.update(dict(np.load(OUT / ctx / 'heads_dm1.npz')))
         targets, genes, counts = fixture(ctx)
         assert list(h['targets'].astype(str)) == targets and (h['genes'].astype(str) == genes).all()
         bundle = build_bundle(fx / 'evaluation.h5ad', scorer, cache_real=scorer / 'real_cache')
