@@ -1,3 +1,36 @@
+## 2026-10-22 (Claude, 19:42 UTC) — Why masked / unmasked flip: unmasked fills TESTED genes the incumbent never predicts
+
+`scripts/mask_diagnostic.py` (existing files only). Correction first: the cand2 arms size with DC2 (P2 + the
+expression-bin quantile table), not l1opt's |c| decile edges, so my earlier "decile-edge size channel" was wrong.
+1. **Fixture slicing is negligible:** share of ||v7||^2 on the fixture genes, median: HepG2 0.977, Jurkat 0.964, RPE1
+   0.975, K562 0.962 (H1 0.997) -> unmasked v7's effective weight in the slice 0.296-0.298 vs 0.300 masked.
+2. **DC2 is not the channel:** on entries both heads share, mean P2 masked vs unmasked H1 0.6302 / 0.6288, D 0.6217 /
+   0.6201 (E, F alike), |L| within 0.001, signs differ on 0.2-0.5%.
+3. **Coverage is:** the masked head keeps the incumbent's support, which misses tested genes (control CPM > 5) the
+   incumbent (HybridPredictor) never predicts; unmasked v7 fills them (DC2 then sizes them at P2 ~0.52-0.57).
+| view | tested genes | masked covers (share) | unmasked fills (share of tested) | masked - unmasked |
+|---|---|---|---|---|
+| Jurkat-20 / -32 | 8,284 | 0.986 | 118 (0.014) | +0.0025 / +0.0040 |
+| RPE1 | 8,744 | 0.914 | 266 (0.030) | +0.0044 |
+| HepG2 | 9,019 | 0.949 | 456 (0.051) | +0.0032 |
+| K562 | 8,562 | 0.861 | 563 (0.066) | **-0.0016** |
+| H1 (parity v7) | 10,774 | 0.909 | 976 (0.091) | **-0.0092** |
+| D / E / F | 9,633 / 9,743 / 9,537 | | 581 / 996 / 880 (0.060 / 0.102 / 0.092) | (not measurable) |
+The sign of masked - unmasked follows the coverage gain; D/E/F sit with K562 / H1, which supports Bill's switch of
+f23a to unmasked. Unmasked also fills 740-1,300 genes at CPM 0.5-5 and ~4,700-7,300 at CPM < 0.5 per row (the latter
+cannot be tested by the scorer). A design that keeps the coverage and drops the rest -- v7 allowed on the head's support
+plus every tested gene, zero on CPM <= 5 genes outside the support -- is untested.
+
+## 2026-10-22 (Claude, 19:39 UTC) — f23a SWITCHED to the unmasked final_dh_lg_vm; masked job cancelled
+
+Bill: "Switch f23a to the unmasked package (sha 8ce5a7f7...): cancel the masked job and submit unmasked at 00:01 UTC
+instead, opaque model name, no description." (Repeated with the full sha 8ce5a7f779182825cc9ee39d96296927818cc6aed7df5c8073023f68ea6e6192.)
+- Masked job cancelled 19:38:56 UTC via `CANCEL` (its log: "CANCEL found before submission; nothing submitted"; no
+  submit.log written). The masked package stays staged.
+- Unmasked scheduled: `submissions/20261023_claude_final_dh_lg_vm/submit_f23a.sh` (detached, single instance PID
+  1919297, log `submit_f23a.log`), same guards (00:01:00Z wake, CANCEL file, sha check, `vcc whoami` final + ready),
+  `vcc submit -m f23a --json --wait`. Package sha re-verified at scheduling.
+
 ## 2026-10-22 (Claude, 19:29 UTC) — VM2 closed: v7 placement and weight stay (before control-PCA, w 0.3)
 
 VM2 after control-PCA at w 0.3 vs VMLGm (rerun after a CuPy error in the scorer; completed runs reused from cache):
