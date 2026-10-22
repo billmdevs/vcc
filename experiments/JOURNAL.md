@@ -1,3 +1,29 @@
+## 2026-10-22 (Claude, 21:26 UTC) — Bill: skip the DC3 refit; f23a stays; read-only check of the filled genes' coverage and evidence
+
+Bill: "Skip the refit ... f23a (unmasked 8ce5a7f7...6192) stays scheduled for 00:01 UTC"; before choosing f23b's mask
+(per-context D unmasked / E, F masked vs an evidence-gated mask), a read-only check (`scripts/fill_coverage_check.py`,
+log `campaign/20261023/fill_coverage_check.log`). Filled = tested genes (control CPM > 5) where the masked head is 0.
+ncov[t, g] = allowed corpus screens that measured both the target and the gene (`joint_z`'s count, same exclusions as
+each fixture's v7); D/E/F from the build's joint_z table (every screen).
+**(a) coverage of the filled genes:** ncov >= 2 on 88-95% (RPE1 0.937, HepG2 0.950, Jurkat-20 0.883, Jurkat-32 0.897,
+K562 0.918, H1 0.938, D 0.910, E 0.927, F 0.929); ncov 0 on 1-7% (D 0.071, E / F 0.055). |jz| >= 1 on ~30% (K562 46%).
+So missing gene-level coverage is NOT the main reason v7 is near chance on the sliced fixtures' filled genes.
+**(b) v7's sign accuracy on reference-DE filled genes** (raw v7 / final unmasked head):
+| view | all | ncov 0 | ncov >= 2 | abs(jz) < 1 | abs(jz) >= 1 |
+|---|---|---|---|---|---|
+| RPE1 (n 1,544) | 0.525 | 0.348 (23) | 0.527 | 0.469 | **0.601** |
+| HepG2 (1,363) | 0.527 | 0.375 (16) | 0.525 | 0.511 | 0.561 |
+| Jurkat-20 (75) | 0.547 | - | 0.549 | 0.500 | 0.667 |
+| Jurkat-32 (85) | 0.553 | 0.500 (2) | 0.543 | 0.556 | 0.545 |
+| K562 (22,223) | 0.663 / 0.590 | 0.455 (224) | 0.689 | 0.524 | **0.772** / 0.718 |
+| H1 orig v7 (5,437) | 0.557 / 0.561 | 0.416 (137) | 0.562 | 0.515 | 0.628 |
+| H1 parity v7 (5,437) | 0.690 / 0.631 | 0.445 (137) | 0.699 | 0.606 | **0.791** / 0.680 |
+Joint public evidence, not coverage, separates informative fills (|jz| >= 1: 0.56-0.79) from noise (< 1: ~0.47-0.61);
+ncov 0 fills are worse than chance. The final head is less accurate than raw v7 on K562 / H1 filled genes: those entries
+are tiny, so the shared-response generic (blood for K562, same-line H1 for H1) sets their sign.
+**Candidate f23b designs (not yet pre-registered):** an evidence-gated fill (v7 on the support plus tested genes with
+|jz| >= 1, ncov >= 1), possibly sized so the generic does not override v7 there; or Bill's per-context mask.
+
 ## 2026-10-22 (Claude, 21:09 UTC) — DC3b FAILS; DC2 recalibration closed for the unmasked head; full DC3 refit not started
 
 **DC3b (support-aware LOFO recalibration) vs unmasked:** HepG2 **-0.00509** (-0.0037 / -0.0065; fid -0.028), Jurkat-20
