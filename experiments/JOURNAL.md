@@ -1,3 +1,10 @@
+## 2026-10-22 (Claude, 19:29 UTC) — VM2 closed: v7 placement and weight stay (before control-PCA, w 0.3)
+
+VM2 after control-PCA at w 0.3 vs VMLGm (rerun after a CuPy error in the scorer; completed runs reused from cache):
+HepG2 -0.00017, Jurkat-20 -0.00256, Jurkat-32 -0.00647 -> primary **-0.00282** (needs > +0.002); guards RPE1
++0.00021, K562 -0.00287, H1 -0.00025. With w 0.2 (-0.00617) and w 0.4 (-0.00050) also failing, **no VM2 arm replaces
+the reference**: production's placement (before percell_finish's control-PCA) and weight 0.3 stay.
+
 ## 2026-10-22 (Claude, 19:20 UTC) — f23b results: H1 parity flips the masked/unmasked picture on H1; DC3a passes (small); VM2 w 0.2 / 0.4 fail
 
 **1. H1 parity** (v7 rebuilt with only vcc2025_h1_full out -- whitehead_h1 allowed as host and source, as the head
