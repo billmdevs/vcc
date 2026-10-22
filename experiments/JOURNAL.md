@@ -1,3 +1,40 @@
+## 2026-10-22 (Claude, 18:08 UTC) — BOTH 10-23 candidates staged and validated; Bill chooses before 00:00 UTC
+
+| | unmasked `final_dh_lg_vm` | masked `final_dh_lg_vmm` |
+|---|---|---|
+| package | `submissions/20261023_claude_final_dh_lg_vm/submission.vcc` | `submissions/20261023_claude_final_dh_lg_vmm/submission.vcc` |
+| sha256 | 8ce5a7f779182825cc9ee39d96296927818cc6aed7df5c8073023f68ea6e6192 | 1694b2d3ae321bb868d1197be660f5f823a1dfb2bd9b59a0cc87fb8faef29fc6 |
+| pooled channel | = f22b (byte-identical) | = f22b (byte-identical) |
+| DE-head support | all 18,533 genes per row | = f22b's (cell_raw identical support; after control-PCA 2 rows / context differ in D, F) |
+| B/claim D / E / F | 0.9990 / 0.9962 / 0.9991 | 0.9990 / 0.9963 / 0.9991 |
+| emitted calls (40 targets) | 3,208 / 3,269 / 3,335, none silent | 3,197 / 3,278 / 3,327, none silent |
+| fixtures, v7 alone (H1 / HepG2 / Jurkat) | -0.0008 / +0.0203 / +0.0188 | -0.0050 / +0.0221 / +0.0205 |
+| fixtures, on LG1 (bar views weighted; RPE1; K562) | +0.0181; +0.0077; +0.0303 | +0.0214; +0.0121; +0.0287 |
+| pre-registered rule | the candidate under the rule | failed the rule on H1 (Bill's override possible) |
+Both: `validate_vcc` OK, `vcc prep` 0.3.0 (D,E,F, targets verified), ANG / DPY30 filled (2,238-2,481 significant genes),
+lineage plan D blood / E, F epithelial at 0.4, f22b's alphas without correction. The unmasked package's sha re-verified
+after the masked build. **Nothing submitted; both 10-22 slots used; Bill picks one for after 00:00 UTC.**
+
+## 2026-10-22 (Claude, 17:50 UTC) — masked candidate final_dh_lg_vmm building (Bill's request); H1 mechanism check
+
+Bill: build the masked variant next to the unmasked one; he chooses before 00:00 UTC. Recipe `final_dh_lg_vmm` =
+`final_dh_lg_vm` + cell_model_mask 1 (not the default). Effects phase (`campaign/20261023/final_dh_lg_vmm`): pooled
+bulk byte-identical to f22a / f22b; v7 mixed into 298 rows per context with the support unchanged (median non-zero
+per row D 9,929 -> 9,929, E 9,850, F 9,927, = f22b's); shared-response live sign flips D 11.3%, E 9.4%, F 9.3%
+(f22b 11.6 / 9.7 / 9.5%, so the unmasked 6.7 / 5.8 / 5.8% was the denominator, as Bill said).
+**Bill's reading of H1 vs the unmatched fixtures, checked:**
+- Verified in code: H1's harness head carries whitehead_h1 (same line, other lab) at 4x
+  (`de_calibration_experiment.py` CONTEXTS['H1'] boosts), while `fixture_v7_predictions.py` kept the whole H1 family
+  (vcc2025_h1_full AND whitehead_h1) out of v7. So on H1 v7 was blind to the same-line screen the head leans on --
+  stricter than the head's own exclusion (only the evaluated screen). That handicaps v7 on H1 in BOTH arms and is a
+  plausible reason H1 gains nothing from VM1; it was my design choice, not a leak requirement. On D/E/F the head and
+  v7 see the same screens (no same-line screen exists), as on HepG2 / Jurkat / RPE1 / K562.
+- NOT supported by measurement: "~40% of ||v7||^2 off-support, effective weight ~0.22". Share of ||v7||^2 outside the
+  head's support, median per row: D 0.053, E 0.065, F 0.059 (f22a's END predictions vs f22b's cell_raw), H1 fixture
+  0.041 -> unmasked effective weight on the support ~0.29 vs 0.30 masked. The masked / unmasked difference is
+  therefore not a dilution of v7; the likelier channel is the support growth itself (l1opt's decile edges, DC2's
+  within-row features, untested genes carrying lfc), which masking removes.
+
 ## 2026-10-22 (Claude, 17:37 UTC) — VM1m (masked v7) FAILS the pre-registered rule on H1; the unmasked candidate stays
 
 Cached v7, no retraining; support invariant verified on every view (no row gained non-zero genes). Harness-scaled,

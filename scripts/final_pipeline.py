@@ -95,6 +95,9 @@ RECIPES['final_dh_lgb'] = dict(RECIPES['final_dh'], sr_unmatched='blood')
 # 10-22 evening candidate (NOT the default): f22b + VM1, the v7 END model mixed into the DE head at 0.3 (fixtures:
 # HepG2 +0.0203, Jurkat +0.0188, H1 -0.0008; JOURNAL 15:55); pending the VM1 x LG1 combination test.
 RECIPES['final_dh_lg_vm'] = dict(RECIPES['final_dh_lg'], cell_model_w=0.3)
+# The same with the model mix restricted to the head's support (VM1m; JOURNAL 10-22 17:37: helps the unmatched fixtures
+# +0.003, costs H1 -0.004 -- failed its rule on H1; built at Bill's request to stand next to the unmasked candidate).
+RECIPES['final_dh_lg_vmm'] = dict(RECIPES['final_dh_lg_vm'], cell_model_mask=1)
 # THE FINAL DEFAULT = f22b, the counted final entry (entry Yjp6E2FQY60W4HQJLgoh, published FINAL 10-22 14:40 UTC). Bill,
 # 10-22: "make final_dh_lg the pipeline default, keeping final_nblib_dc2 as the fallback". f22b itself reused f22a's
 # trained entry models (`--entry-model-dir/--entry-model-end-dir`); its exact rebuild is `scripts/build_candidate.sh`
