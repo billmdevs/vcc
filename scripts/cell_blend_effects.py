@@ -22,8 +22,13 @@ WEIGHTS = {'replogle_k562_gwps': 1, 'viperturb_k562': 1, 'orion_hct116': 2, 'ori
            'kolf2026': 0.5, 'tcell_rest': 1, 'tcell_stim8hr': 1, 'tcell_stim48hr': 1}
 
 
-def blend(lfc, fused, mu):
-    fused = np.where(lfc == 0, 0.0, fused)
+def blend(lfc, fused, mu, fill=None):
+    """`fill` (FB1, 10-22): a boolean gene mask (e.g. tested genes, control CPM > 5) where the fused sources are kept even
+    if the incumbent is 0 there -- the incumbent is also 0 on tested genes its corpora never measured. None = shipped."""
+    if fill is None:
+        fused = np.where(lfc == 0, 0.0, fused)
+    else:
+        fused = np.where((lfc == 0) & ~np.asarray(fill, dtype=bool)[None, :], 0.0, fused)
     nI = np.linalg.norm(lfc, axis=1, keepdims=True)
     nF = np.linalg.norm(fused, axis=1, keepdims=True)
     out = (1 - mu) * lfc / np.maximum(nI, 1e-12) + mu * fused / np.maximum(nF, 1e-12)
@@ -50,13 +55,15 @@ def fill_dead_rows(cell, lfc, fused, cpm, min_cpm=0.5):
     return out, np.flatnonzero(dead)
 
 
-def mix_model(cell, pred, w, mask_support=False):
+def mix_model(cell, pred, w, mask_support=False, tested=None):
     """VM1 (10-22): the entry model's unit prediction mixed into the per-cell head, row norms kept.
 
     c' = |c| unit((1 - w) unit(c) + w unit(pred)) on rows where both are non-zero; other rows unchanged. Sign agreement
     is what the DE head carries, and sign(log2(q/p)) = sign(log1p(TS q) - log1p(TS p)), so the pooled-space model
     direction can be mixed into the log2-space head as the fused sources already are. Returns (cell, rows mixed)."""
-    if mask_support:                        # VM1m: the mix adds no support (pred is 0 where the head is 0)
+    if mask_support == 2:                   # VM1c: the head's support plus every tested gene (control CPM > 5)
+        pred = np.where((cell == 0) & ~np.asarray(tested, dtype=bool)[None, :], 0.0, pred)
+    elif mask_support:                      # VM1m: the mix adds no support (pred is 0 where the head is 0)
         pred = np.where(cell == 0, 0.0, pred)
     nc = np.linalg.norm(cell, axis=1)
     nm = np.linalg.norm(pred, axis=1)
@@ -91,7 +98,9 @@ def main():
                    help='VM1 (10-22): <dir>/<ctx>.npz entry-model predictions (the v7 END model) mixed into the head')
     p.add_argument('--model-w', type=float, default=0.0, help='VM1 mix weight (0 = shipped; fixtures 0.3)')
     p.add_argument('--model-mask-support', type=int, default=0,
-                   help='VM1m: mask the model prediction to the head support before mixing (no new non-zero genes)')
+                   help='1 = VM1m: model prediction masked to the head support; 2 = VM1c: support plus tested genes')
+    p.add_argument('--fill-tested', type=int, default=0,
+                   help='FB1 (10-22): keep the fused sources on tested genes (control CPM > 5) where the incumbent is 0')
     a = p.parse_args()
     weights = dict(WEIGHTS)
     for item in filter(None, a.source_weight.split(',')):
@@ -118,11 +127,17 @@ def main():
                 from vcc26.pooled_fusion import se_shrink
                 sources = [se_shrink(src, a.se_shrink) for src in sources]
             fused_cache[key] = fuse(sources, weights, len(targets), len(genes), expr_gamma=a.expr_gamma, kd_scale=a.kd_scale)[0]
-        out = blend(lfc, fused_cache[key], a.mu)
-        if a.dead_fallback:
+        cpm = None
+        if a.dead_fallback or a.fill_tested or a.model_mask_support == 2:
             counts = challenge.controls(ctx).astype(np.float64).tocsr()
             depth = np.maximum(np.asarray(counts.sum(axis=1)).ravel(), 1.0)
             cpm = np.asarray(counts.multiply(1e6 / depth[:, None]).mean(axis=0)).ravel()
+        out = blend(lfc, fused_cache[key], a.mu, fill=(cpm > 5.0) if a.fill_tested else None)
+        if a.fill_tested:
+            meta.setdefault('fill_tested', {})[ctx] = {'support_median': float(np.median((out != 0).sum(axis=1)))}
+            print(ctx, 'FB1: fused kept on tested genes; support per row median',
+                  meta['fill_tested'][ctx]['support_median'], flush=True)
+        if a.dead_fallback:
             out, filled = fill_dead_rows(out, lfc, fused_cache[key], cpm)
             meta.setdefault('dead_fallback', {})[ctx] = [str(targets[i]) for i in filled]
             print(ctx, 'dead-head fallback filled', [str(targets[i]) for i in filled], flush=True)
@@ -132,9 +147,10 @@ def main():
             if not ((mt == targets).all() and (mg == genes).all()):
                 raise ValueError(f'{ctx}: --model-dir targets/genes do not match the incumbent effects')
             support = (out != 0).sum(axis=1)
-            out, rows = mix_model(out, mp, a.model_w, mask_support=bool(a.model_mask_support))
+            out, rows = mix_model(out, mp, a.model_w, mask_support=int(a.model_mask_support),
+                                  tested=(cpm > 5.0) if cpm is not None else None)
             meta.setdefault('model_mix', {})[ctx] = {'dir': str(a.model_dir), 'w': a.model_w, 'rows': int(len(rows)),
-                                                     'mask_support': bool(a.model_mask_support),
+                                                     'mask_support': int(a.model_mask_support),
                                                      'support_median_before_after': [float(np.median(support)),
                                                                                      float(np.median((out != 0).sum(axis=1)))]}
             print(ctx, f'VM1: entry model mixed at {a.model_w} into {len(rows)} rows', flush=True)

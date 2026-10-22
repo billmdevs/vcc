@@ -607,6 +607,12 @@ def final_sizes(a):
     out_dir.mkdir(parents=True, exist_ok=True)
     sources = list(c.screens)
     report = {'model': str(cache), 'kappa': a.kappa, 'sources': sources, 'contexts': {}}
+    recal = None
+    if getattr(a, 'recal', None):
+        recal_obj = pickle.loads(Path(a.recal).read_bytes())
+        recal = recal_obj['iso']
+        report['dc3a_recal'] = {'path': str(a.recal), 'variant': recal_obj.get('variant'),
+                                'fit_on': recal_obj.get('fit_on'), 'entries': recal_obj.get('entries')}
     for ctx in a.ctx.split(',') if a.ctx else challenge.contexts():
         with np.load(a.pre_cell_dir / f'{ctx}.npz') as f:
             pre = {k: f[k] for k in f.files}
@@ -638,6 +644,8 @@ def final_sizes(a):
             f.update(family_features(ev, np.sign(V[tt, gg]), tt, gg))
             raw = model.predict_proba(np.column_stack([f[k] for k in feats]))[:, 1]
             P[lo:hi] = np.where(V[lo:hi] != 0, iso.predict(raw).reshape(hi - lo, len(gidx)), 0.5)
+        if recal is not None:                  # DC3a: DC2's P re-mapped to the finished heads' measured sign agreement
+            P = np.where(V != 0, recal.predict(P.ravel()).reshape(P.shape), 0.5)
         nb = int(cal['nbins'])
         tau = np.clip((P - 0.5) / np.maximum(P, 1e-9), 0, 1)
         eb = np.clip(np.digitize(ex, cal['eedges'][1:-1]), 0, nb - 1)
@@ -677,6 +685,8 @@ def main():
     p.add_argument('--dest', default='orion_hct116')
     p.add_argument('--shard', default='')
     p.add_argument('--n-targets', type=int, default=300)
+    p.add_argument('--recal', type=Path, default=None,
+                   help='final-sizes: DC3a isotonic map (`dc3_recalibrate.py fit-production`) applied to P before sizing')
     a = p.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if a.step == 'plan':

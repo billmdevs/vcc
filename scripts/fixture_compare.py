@@ -237,6 +237,29 @@ def h1w():
     show('H1 parity minus the original (whitehead_h1 banned) v7', pairs, {})
 
 
+def vm1c():
+    a, h, base = res('vm1c'), res('h1w'), res('combo')
+    N.update({'H1 vs unmasked': 97, 'H1 vs masked': 97, 'H1 vs default': 97})
+    pairs = {'H1 vs unmasked': [(a.get(f'H1_vm1cw/cand2_nblib{sfx(s)}'), h.get(f'H1_vm1w/cand2_nblib{sfx(s)}')) for s in (0, 1)],
+             'H1 vs masked': [(a.get(f'H1_vm1cw/cand2_nblib{sfx(s)}'), h.get(f'H1_vm1mw/cand2_nblib{sfx(s)}')) for s in (0, 1)],
+             'H1 vs default': [(a.get(f'H1_vm1cw/cand2_nblib{sfx(s)}'), base.get(f'H1/cand2_nblib{sfx(s)}')) for s in (0, 1)]}
+    show('VM1c (v7 on support + tested genes), H1 parity v7', pairs, {})
+
+
+def fb1c():
+    a, h, u = res('fb1c'), res('h1w'), res('vmlg')
+    pairs = {'H1': [(a.get(f'H1_fb1cw/cand2_nblib{sfx(s)}'), h.get(f'H1_vm1w/cand2_nblib{sfx(s)}')) for s in (0, 1)],
+             'HEPG2': [(a.get(f'HEPG2_lgafbc/cand2_nblib{sfx(s)}'), u.get(f'HEPG2_lgavm/cand2_nblib{sfx(s)}')) for s in (0, 1)],
+             'JURKAT': [(a.get(f'JURKAT_lgbfbc/cand2_nblib{sfx(s)}'), u.get(f'JURKAT_lgbvm/cand2_nblib{sfx(s)}')) for s in (0, 1)],
+             'JURKAT32': [(a.get(f'JURKAT32_lgbfbc/cand2_nblib{sfx(s)}'), u.get(f'JURKAT32_lgbvm/cand2_nblib{sfx(s)}'))
+                          for s in (0, 1)]}
+    show('FB1c (fused kept on tested genes + v7 coverage mask) vs UNMASKED (f23a head) -- primary', pairs,
+         {'primary (H1+HepG2+Jurkat20+Jurkat32)': ['H1', 'HEPG2', 'JURKAT', 'JURKAT32']})
+    pairs = {'RPE1': [(a.get(f'RPE1_lgafbc/base_nblib{sfx(s)}'), u.get(f'RPE1_lgavm/base_nblib{sfx(s)}')) for s in (0, 1)],
+             'K562': [(a.get(f'K562_lgbfbc/base_nblib{sfx(s)}'), u.get(f'K562_lgbvm/base_nblib{sfx(s)}')) for s in (0, 1)]}
+    show('FB1c vs UNMASKED -- guards (l1opt sizes)', pairs, {})
+
+
 if __name__ == '__main__':
     {'dh1': dh1, 'lg1': lg1, 'dm4': dm4, 'dm4lg': dm4lg, 'og1': og1, 'vm1': vm1, 'vmlg': vmlg, 'vm1m': vm1m,
-     'vmlgm': vmlgm, 'mask': mask, 'vm2': vm2, 'dc3a': dc3a, 'h1w': h1w}[sys.argv[1]]()
+     'vmlgm': vmlgm, 'mask': mask, 'vm2': vm2, 'dc3a': dc3a, 'h1w': h1w, 'vm1c': vm1c, 'fb1c': fb1c}[sys.argv[1]]()

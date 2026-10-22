@@ -1,3 +1,96 @@
+## 2026-10-22 (Claude, 21:09 UTC) — DC3b FAILS; DC2 recalibration closed for the unmasked head; full DC3 refit not started
+
+**DC3b (support-aware LOFO recalibration) vs unmasked:** HepG2 **-0.00509** (-0.0037 / -0.0065; fid -0.028), Jurkat-20
++0.00802, Jurkat-32 +0.00084 -> primary -0.00028 and HepG2 < -0.003: **FAIL**; H1 -0.00026. Recalibrating DC2 helps the
+Jurkat views and hurts HepG2 on unmasked heads whether or not the v7-only entries are touched; it only passed on the
+masked heads (+0.0019). **Status:** VM1c, FB1c, DC3a-on-unmasked and DC3b all fail -> per Bill the full DC3 refit is
+the remaining option; NOT started: it needs leak-free v7 for every DC2 training destination and fold (~40-60 v7
+trainings + table rebuilds, ~5-6 h), and the recalibration results say the gain on unmasked heads is fixture-dependent
+(HepG2 down, Jurkat up), not a uniform under-confidence a refit would fix. Asked Bill.
+**f23a note:** whether filling helps tracks whether v7 is informative on the genes only it covers (RPE1 / HepG2 /
+Jurkat ~0.53-0.55 -> masked better; K562 0.59 / H1 0.56-0.63 -> unmasked better). For D/E/F that is unmeasured; the
+hypothesis that it follows the corpus's related lines would favour unmasked for D (myeloid; K562 / T cells in the corpus)
+and masked for E (glioma) and F (disc stem cells). f23a stays scheduled as Bill chose (unmasked, all three).
+
+## 2026-10-22 (Claude, 21:00 UTC) — DC3a FAILS on the unmasked heads; why; DC3b (support-aware recalibration) PRE-REGISTERED
+
+**DC3a LOFO on the unmasked heads vs unmasked:** HepG2 **-0.01530** (-0.0140 / -0.0166; reach -0.059, fid -0.026),
+Jurkat-20 +0.00804, Jurkat-32 +0.00065 -> primary **-0.00490, FAIL**; H1 -0.00038.
+**Why (measured):** sign accuracy on reference-DE tested genes that ONLY unmasked v7 fills (the incumbent never
+predicts them): RPE1 0.525, HepG2 0.527 (DC2 P2 0.541), Jurkat-20 0.547 (0.568), Jurkat-32 0.553 (0.547), H1 with the
+original v7 0.561, K562 0.590, H1 with the parity v7 0.631 (P2 0.559). Masked minus unmasked follows it: positive where
+the filled genes are near chance (RPE1, HepG2, Jurkat), negative where they carry signal (H1, K562). On the entries both
+heads share, DC2 stays under-confident on both variants (HepG2 +0.050, Jurkat-20 +0.067, H1 +0.051; Jurkat-32 -0.008).
+DC3a's LOFO map, fitted partly on H1 (filled entries informative), raised the near-random filled entries' P2 on HepG2
+and enlarged them. Reading for D/E/F (a hypothesis, not a measurement): v7 transfers where the corpus holds a related line
+(K562 <- T cells / blood; H1 <- iPSC); D (MOLM-13, myeloid; K562 in the corpus) may resemble K562, E (glioma) and F
+(disc stem cells) may resemble HepG2 / RPE1.
+**DC3b (pre-registered now):** DC3a's leave-one-fixture-out isotonic, fitted and applied ONLY on entries inside the
+incumbent's support (the masked head's support); entries only v7 fills keep DC2's P2. Unmasked heads; same bar as DC3a:
+primary HepG2 + Jurkat-20 + Jurkat-32 vs unmasked > 0, none < -0.003, H1 >= -0.002.
+
+## 2026-10-22 (Claude, 20:50 UTC) — VM1c and FB1c FAIL their bars; f23b's head stays unmasked; DC3a re-test on it running
+
+Fixtures, harness-scaled, seeds 0-1 (`fixture_compare.py vm1c | fb1c`):
+- **VM1c (v7 on support + tested genes), H1 parity v7:** vs unmasked **-0.00058** (bar >= 0: FAIL, i.e. equal within
+  noise); vs masked +0.00864; vs default +0.01131. It recovers 0.0086 of unmasked's 0.0092 lead over masked, which
+  CONFIRMS the coverage reading: unmasked's H1 gain is the tested genes; v7 on untested genes adds nothing (nor harm).
+- **FB1c (fused kept on tested genes where the incumbent is 0, + v7 coverage mask) vs unmasked:** H1 **+0.00728**,
+  HepG2 -0.00226, Jurkat-20 +0.00256, Jurkat-32 **-0.00609** -> primary +0.00245 but Jurkat-32 < -0.003: **FAIL**;
+  guards RPE1 -0.00036, K562 +0.00081. Support per row: FB1 adds HepG2 8,563 -> 8,990, K562 7,374 -> 7,795, RPE1
+  7,988 -> 8,234, Jurkat 8,166 -> 8,258, H1 11,089 -> 12,002 genes. Fusion on the incumbent's missing tested genes
+  helps the full-axis H1 but not consistently the sliced views.
+**f23b's DE head stays the unmasked one (= f23a).** Next, as pre-registered: DC3a LOFO on the unmasked heads
+(`dc3_recalibrate.py lofo --variant unmasked`; mean P on live tested entries HepG2 0.652 -> 0.698, Jurkat-20 0.659 ->
+0.702, Jurkat-32 0.663 -> 0.707, H1 0.620 -> 0.610), scoring now.
+
+## 2026-10-22 (Claude, 20:36 UTC) — production wiring for f23b options (all off by default)
+
+- `cell_blend_effects.blend(..., fill=mask)` / `--fill-tested 1` (FB1): the fused sources kept on tested genes (context
+  control CPM > 5) where the incumbent is 0; `mix_model(..., mask_support=2, tested=...)` / `--model-mask-support 2`
+  (VM1c): v7 on the head support plus tested genes. CPM is computed once per context when any of dead fallback / fill /
+  coverage mask is on (the shipped dead-fallback path is unchanged).
+- `final_pipeline.py`: `--cell-fill-tested`, `--cell-model-mask 0|1|2`, `--dc3a-map <pkl>` (passed to
+  `dc2_production_confidence.py final-sizes --recal`, which maps DC2's P through the stored isotonic before sizing and
+  records it in dc2/config.json); `--model-cov-ramp-k` (CX2) as before.
+- `scripts/dc3_recalibrate.py` now takes a head VARIANT (masked_orig = the 18:48 test, masked, unmasked, vm1c, fb1c):
+  `lofo` (the pre-registered leave-one-fixture-out test) and `fit-production` (one map on all four fixtures ->
+  `campaign/20261021/dc2/dc3a_<variant>.pkl`).
+- Tests 136 pass (`blend` fill test added).
+
+## 2026-10-22 (Claude, 20:33 UTC) — AMENDMENT before any run: VM1c scored on H1 only; FB1c (fused fill on tested genes) added; DC3a / CX2 wiring
+
+Bill's corrections, both true from `mask_diagnostic.py`: (1) on the sliced fixtures 99.9-100% of fixture genes are
+tested (untested: Jurkat 0, K562 1, RPE1 5, HepG2 5), so VM1c there equals unmasked except for v7's 2-4% energy off the
+fixture genes -> **VM1c is scored on H1 only** (parity v7), against H1 unmasked (+0.01189) and masked (+0.00267).
+(2) `cell_blend_effects.blend` zeroes the FUSED sources wherever the incumbent is 0, and the incumbent is 0 not only below
+CPM 0.5 but on 581-996 tested genes per row it never predicts (not measured in its corpora) -- so those tested genes
+lose the 15-screen fusion too, and unmasked v7 fills them alone.
+**FB1c (added, pre-registered now):** in the blend, keep the fused direction on TESTED genes (control CPM > 5) even where
+the incumbent is 0 (`blend(..., fill=tested)`), then mix v7 with the coverage-aware mask (support OR tested) at 0.3
+before control-PCA. Views: H1 (parity v7), HepG2 / Jurkat-20 / Jurkat-32 on the LG1 heads (DC2), RPE1 / K562 on the LG1
+heads (l1opt); seeds 0-1. **Bar vs UNMASKED (f23a's head):** target-weighted H1 + HepG2 + Jurkat-20 + Jurkat-32 > 0,
+no primary view < -0.003, RPE1 / K562 >= -0.003. **VM1c bar (H1 only):** VM1c - unmasked on H1 >= 0.
+**Wiring for f23b (Bill):** DC3a in production (`--dc3a 1`: DC2's P mapped through an isotonic fitted on the four
+fixtures' finished heads of the chosen variant, sizes only) and CX2 (`--model-cov-ramp-k 3`, already wired).
+
+## 2026-10-22 (Claude, 20:32 UTC) — VM1c (coverage-aware v7 mask) and DC3a-on-the-winner PRE-REGISTERED (before any run)
+
+Bill: "pre-register and test the coverage-aware mask (v7 on the head support plus every tested gene) on the fixtures
+with cached v7, and wire DC3a's recalibration for production; full DC3 refit only if that falls short."
+**VM1c:** v7 masked to (head support) OR (tested: the context's control CPM > 5) before normalising, then mixed at 0.3
+before control-PCA as VM1 / VM1m. It keeps unmasked's coverage of tested genes the incumbent never predicts and drops
+v7 on untested genes outside the support. Cached v7 (H1: the PARITY v7 with whitehead_h1 allowed; others as VMLG).
+Views: H1 (VM1 setting, DC2 sizes), HepG2 / Jurkat-20 / Jurkat-32 on the LG1 heads (DC2 sizes), RPE1 / K562 on the LG1
+heads (l1opt sizes); seeds 0-1. **Primary comparison vs UNMASKED (= f23a's head):** target-weighted over H1 + HepG2 +
+Jurkat-20 + Jurkat-32 of VM1c - unmasked > 0, no primary view below -0.003, RPE1 and K562 not below -0.003. Reported
+also vs masked. Pass -> VM1c is the f23b head; fail -> f23b keeps unmasked's head.
+**DC3a on the winning head:** the leave-one-fixture-out isotonic recalibration of DC2's P2 re-run on the winning head's
+fixture heads (H1 / HepG2 / Jurkat-20 / Jurkat-32), same bar as DC3a (primary HepG2 + Jurkat-20 + Jurkat-32 > 0, none
+< -0.003; H1 not below -0.002). **Production form:** one isotonic map fitted on all four fixtures' heads of that
+variant, applied to DC2's P inside `final-sizes` (sizes only, signs unchanged), behind a flag (off by default).
+Full DC3 refit only if both fall short.
+
 ## 2026-10-22 (Claude, 19:42 UTC) — Why masked / unmasked flip: unmasked fills TESTED genes the incumbent never predicts
 
 `scripts/mask_diagnostic.py` (existing files only). Correction first: the cand2 arms size with DC2 (P2 + the

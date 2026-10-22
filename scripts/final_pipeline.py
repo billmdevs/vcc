@@ -243,7 +243,11 @@ def main():
                    help='CX2 (10-22): pooled entry-model mix weights scaled per target by clip((ncov - 1) / k, 0, 1) '
                         '(screen: k 3 passed); 0 = shipped')
     p.add_argument('--cell-model-mask', type=int, default=0,
-                   help='VM1m (10-22): restrict the DE-head model mix to the head support (no new non-zero genes)')
+                   help='DE-head model mix mask: 1 = VM1m (head support only), 2 = VM1c (support plus tested genes)')
+    p.add_argument('--cell-fill-tested', type=int, default=0,
+                   help='FB1 (10-22): the cell blend keeps the fused sources on tested genes where the incumbent is 0')
+    p.add_argument('--dc3a-map', type=Path, default=None,
+                   help="DC3a (10-22): isotonic map (`dc3_recalibrate.py fit-production`) applied to DC2's P before sizing")
     p.add_argument('--cell-model-w', type=float, default=0.0,
                    help='VM1 (10-22): mix the END entry model (v7) into the DE head at this weight (fixtures 0.3); '
                         '0 = shipped')
@@ -343,8 +347,10 @@ def main():
         _, end_dir_vm, _ = entry_models()
         cell_cmd += ['--model-dir', end_dir_vm, '--model-w', a.cell_model_w]
         if a.cell_model_mask:
-            cell_cmd += ['--model-mask-support', 1]
-        record['cell_model'] = {'dir': str(end_dir_vm), 'w': a.cell_model_w, 'mask_support': bool(a.cell_model_mask)}
+            cell_cmd += ['--model-mask-support', int(a.cell_model_mask)]
+        record['cell_model'] = {'dir': str(end_dir_vm), 'w': a.cell_model_w, 'mask_support': int(a.cell_model_mask)}
+    if a.cell_fill_tested:
+        cell_cmd += ['--fill-tested', 1]
     extra = [x for x in a.extra_sources.split(',') if x]
     weights_for = {c: ','.join(extra + record['matches'][c]) for c in contexts}
     groups = {}
@@ -377,7 +383,8 @@ def main():
         cell_dir = run_dir / 'shr' / 'cell'
     if a.dc2:
         run([py, 'scripts/dc2_production_confidence.py', 'final-sizes', '--run-dir', run_dir, '--pre-cell-dir',
-             run_dir / 'cell', '--cell-dir', cell_dir, '--kappa', a.kappa, '--ctx', ','.join(contexts)], log)
+             run_dir / 'cell', '--cell-dir', cell_dir, '--kappa', a.kappa, '--ctx', ','.join(contexts)]
+            + (['--recal', a.dc3a_map] if a.dc3a_map else []), log)
         cell_dir = run_dir / 'dc2' / 'cell'
     build_calls = ['--call-cpm-alpha', a.call_cpm_alpha] if a.call_cpm_alpha > 0 else []
     if a.call_priority == 'joint-z':

@@ -27,3 +27,16 @@ def test_dead_rows_get_masked_scaled_fused_and_live_rows_are_untouched():
     np.testing.assert_allclose(np.linalg.norm(out[1]), np.median(np.linalg.norm(cell[live], axis=1)))
     cos = out[1] @ np.where(cpm >= 0.5, fused[1], 0.0) / (np.linalg.norm(out[1]) * np.linalg.norm(np.where(cpm >= 0.5, fused[1], 0.0)))
     assert cos > 0.999
+
+
+def test_blend_fill_keeps_fused_on_filled_genes_only():
+    from cell_blend_effects import blend
+    lfc = np.array([[1.0, 0.0, 0.0, 2.0]])
+    fused = np.array([[0.5, 1.0, 1.0, 0.5]])
+    shipped = blend(lfc, fused, 0.75)
+    assert shipped[0, 1] == 0.0 and shipped[0, 2] == 0.0          # shipped: fused dropped where the incumbent is 0
+    fill = np.array([False, True, False, False])                   # gene 1 tested, gene 2 not
+    filled = blend(lfc, fused, 0.75, fill=fill)
+    assert filled[0, 1] != 0.0 and filled[0, 2] == 0.0
+    assert np.isclose(np.linalg.norm(filled[0]), np.linalg.norm(lfc[0]))
+    assert np.array_equal(blend(lfc, fused, 0.75, fill=np.zeros(4, bool)), shipped)
