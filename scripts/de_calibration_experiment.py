@@ -75,8 +75,47 @@ CONTEXTS = {
                    jz_exclude={'nadig_hepg2', 'nadig_jurkat'},
                    shr=None),
 }
+# LG1 (10-22): the evaluated context's own screen family, excluded from any lineage generic
+CONTEXTS['H1']['family'] = 'H1'
+CONTEXTS['HEPG2']['family'] = 'HEPG2'
+CONTEXTS['JURKAT']['family'] = 'JURKAT'
+# LG1: the Jurkat validation view (32 targets, disjoint from the 20-target test view; same parent fixture and batches)
+CONTEXTS['JURKAT32'] = dict(CONTEXTS['JURKAT'], fixture=DATA / 'campaign/20261008/jurkat_fusion_program'
+                            / 'jurkat_generic_validation/fixture_validation32')
+# LG1 adherent non-carcinoma analogs for E/F, rebuilt 10-22 with the September fixtures' parameters. Production would
+# boost the line's own screen and use its same-line generic: both dropped (and its family kept out of every source),
+# so the context is unmatched, as E and F are. No leak-free DC2 model exists for these: production l1opt sizes.
+CONTEXTS['RPE1'] = dict(fixture=None, held_out='RPE1', w2_test=None, boosts={}, drop={'replogle_rpe1'},
+                        jz_exclude={'replogle_rpe1'}, shr=None, family='RPE1')
+CONTEXTS['HEK293T'] = dict(fixture=None, held_out='HEK293T', w2_test=None, boosts={}, drop={'orion_hek293t'},
+                           jz_exclude={'orion_hek293t'}, shr=None, family='HEK293T')
+# LG1 blood-rule check (only if the Jurkat bar passes): Replogle K562 essential, held-out batches. Every K562 screen is
+# out of every source -- including the incumbent's K562 corpus (`inc_corpora`), so the incumbent is HCT116-only here.
+_K562_SCREENS = {'replogle_k562_gwps', 'replogle_k562_essential', 'viperturb_k562'}
+CONTEXTS['K562'] = dict(fixture=None, held_out='K562', w2_test=None, boosts={}, drop=set(_K562_SCREENS),
+                        jz_exclude=set(_K562_SCREENS), shr=None, family='K562', inc_corpora=['xatlas_hct116'])
+LG1_FIXTURES = DATA / 'campaign/20261022/lg1/fixtures'
+# HEK293T: the view restricted to the official challenge axis (`restrict_fixture_axis.py`, 87 targets x 18,106 genes);
+# the full 38,584-gene view's scorer baseline ran out of memory (10-22)
+for _name, _pattern in (('RPE1', 'RPE1-*'), ('HEK293T', 'HEK293T-*-panel-*'), ('K562', 'K562-*')):
+    _found = sorted(LG1_FIXTURES.glob(f'{_pattern}/complete.json')) if LG1_FIXTURES.exists() else []
+    if len(_found) == 1:
+        CONTEXTS[_name]['fixture'] = _found[0].parent
+# LG1: lineage generic for an UNMATCHED line = mean of its lineage group's family means (control_generic_bench screen
+# cache, the form of production's 'epithelial'), the evaluated context's own family excluded.
+LINEAGE_GROUPS = {'adherent': ('HCT116', 'HEK293T', 'HEPG2', 'RPE1', 'TELOHAEC'),
+                  'blood': ('K562', 'TCELL', 'JURKAT')}
 KAPPA = 1.15
 CALLS_ABC = 4000
+
+
+def lineage_direction(families, genes):
+    """Mean of the given families' mean responses on the fixture's genes (0 where the cache has no such gene)."""
+    from crossfamily_generic_official import family_means
+    fam_genes, means = family_means()
+    common = np.mean([means[f] for f in families], axis=0)
+    pos = {g: i for i, g in enumerate(fam_genes)}
+    return np.array([common[pos[g]] if g in pos else 0.0 for g in genes], dtype=np.float64)
 
 
 def fixture(ctx):
@@ -132,11 +171,24 @@ def joint_z(targets, exclude):
     return zsum, ncov
 
 
-def raw_head(ctx, targets, genes, counts):
-    """Production's per-cell head construction on the fixture (full axis first, as production, then the fixture genes)."""
+def dead_subset(targets, frac):
+    """DH1 simulation: a fixed ~frac of targets (stable hash of the name) whose incumbent is treated as silent."""
+    import zlib
+    if frac <= 0:
+        return []
+    k = int(round(1 / frac))
+    return [i for i, t in enumerate(targets) if zlib.crc32(t.encode()) % k == 0]
+
+
+def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False):
+    """Production's per-cell head construction on the fixture (full axis first, as production, then the fixture genes).
+
+    `dead_idx` (DH1 simulation) zeroes those targets' incumbent rows for the CELL BLEND only -- the returned bulk
+    (this harness's pooled channel) keeps the real incumbent, as production's separate pooled pipeline would;
+    `fallback` applies `cell_blend_effects.fill_dead_rows` to them."""
     from vcc26.hybrid import HybridPredictor
     from blend_bulk_abc import control_pca_smooth
-    from cell_blend_effects import WEIGHTS, blend
+    from cell_blend_effects import WEIGHTS, blend, fill_dead_rows
     spec = CONTEXTS[ctx]
     axis = challenge.axis()
     apos = {g: i for i, g in enumerate(axis)}
@@ -148,6 +200,8 @@ def raw_head(ctx, targets, genes, counts):
     p_full[ix[keep]] = share[keep]
     p_full /= p_full.sum()
     cfg = json.loads(PROD_EFFECTS_CFG.read_text())['identity']['config']
+    if spec.get('inc_corpora'):
+        cfg = dict(cfg, corpora=list(spec['inc_corpora']))
     inc_full = HybridPredictor(cfg, held_out=spec['held_out']).predict(targets, p_full)
     weights = dict(WEIGHTS)
     weights.update(spec['boosts'])
@@ -156,7 +210,15 @@ def raw_head(ctx, targets, genes, counts):
     pf.SPACE.update(kind='ratio', eps_cpm=5.0)
     sources = [se_shrink(load_source(n, targets, axis, center=True), 2.0) for n in weights if weights[n] > 0]
     fused = fuse(sources, weights, len(targets), len(axis))[0]
-    cell_full = blend(inc_full, fused, 0.75)
+    inc_blend = inc_full.copy()
+    if len(dead_idx):
+        inc_blend[list(dead_idx)] = 0.0
+    cell_full = blend(inc_blend, fused, 0.75)
+    if fallback:
+        cpm_full = np.zeros(len(axis))
+        cpm_full[ix[keep]] = cpm_of(counts)[keep]
+        cell_full, filled = fill_dead_rows(cell_full, inc_blend, fused, cpm_full)
+        print(f'  dead-head fallback filled {len(filled)} of {len(dead_idx)} silent targets', flush=True)
     c = np.zeros((len(targets), len(genes)))
     c[:, keep] = cell_full[:, ix[keep]]
     inc = np.zeros((len(targets), len(genes)))
@@ -291,7 +353,8 @@ def heads(a):
         root.mkdir(parents=True, exist_ok=True)
         targets, genes, counts = fixture(ctx)
         print(f'\n== {ctx}: {len(targets)} targets x {len(genes)} genes, {counts.shape[0]} visible controls', flush=True)
-        c, inc, weights = raw_head(ctx, targets, genes, counts)
+        dead_idx = dead_subset(targets, a.dead_frac)
+        c, inc, weights = raw_head(ctx, targets, genes, counts, dead_idx=dead_idx, fallback=bool(a.fallback))
         print(f'  raw head built ({time.time() - t0:.0f}s); sources {weights}', flush=True)
         cpm = cpm_of(counts)
         tested = cpm > 5.0
@@ -308,8 +371,12 @@ def heads(a):
         z_free = zsum / np.sqrt(np.maximum(ncov, 1.0))
         jz = np.sign(c) * z_free
         L_base, sign_base = l1opt(c, ex, cal, kappa=KAPPA, tested=tested, jz=jz, acc_jz=acc_jz)
-        P, pinfo = sign_confidence(ctx, targets, genes, counts, c)
-        L_cand, sign_cand = l1opt_from_p(c, ex, cal, P, KAPPA, tested)
+        if a.skip_dc1:
+            P, pinfo = np.full(c.shape, 0.5), {'skipped': True}
+            L_cand, sign_cand = L_base.copy(), sign_base.copy()
+        else:
+            P, pinfo = sign_confidence(ctx, targets, genes, counts, c)
+            L_cand, sign_cand = l1opt_from_p(c, ex, cal, P, KAPPA, tested)
         assert np.array_equal(sign_base, sign_cand), 'signs must not differ between the arms'
         C = sign_base * np.abs(c)
         if spec['shr'] is not None:
@@ -323,6 +390,23 @@ def heads(a):
             assert np.array_equal(Cb, Cc)
             L_base, L_cand, C = Lb, Lc, Cb
             print(f'  shared response {name} @ {strength}: sign flips {info_b["sign_flip_fraction_live"]:.4f}', flush=True)
+        generic_meta = None
+        if a.generic:
+            if spec['shr'] is not None:
+                raise SystemExit(f'{ctx}: production already applies a shared response here; LG1 is for unmatched lines')
+            from build_s12_effects import EPITHELIAL_FAMILIES
+            assert LINEAGE_GROUPS['adherent'] == EPITHELIAL_FAMILIES, 'adherent group must be production epithelial'
+            fams = [f for f in LINEAGE_GROUPS[a.generic] if f != spec['family']]
+            direction = lineage_direction(fams, genes)
+            Lb, Cb, info_b = add_generic(L_base, C, direction, a.generic_strength, np.array(targets), genes)
+            Lc, Cc, _ = add_generic(L_cand, C, direction, a.generic_strength, np.array(targets), genes)
+            assert np.array_equal(Cb, Cc)
+            if np.abs(np.abs(Lb) - np.abs(L_base)).max() > 1e-9:
+                raise AssertionError('the generic must flip signs only')
+            L_base, L_cand, C = Lb, Lc, Cb
+            generic_meta = {'group': a.generic, 'families': fams, 'strength': a.generic_strength, **info_b}
+            print(f'  LG1 {a.generic} generic from {fams} @ {a.generic_strength}: sign flips on live entries '
+                  f'{info_b["sign_flip_fraction_live"]:.4f}', flush=True)
         prio = np.clip(np.sign(C) * z_free, -6, 6)
         live = (c != 0) & tested[None, :]
         rel = np.abs(L_cand[live]) / np.maximum(np.abs(L_base[live]), 1e-12)
@@ -332,11 +416,15 @@ def heads(a):
                 'mean_abs_lfc_live': {'base': float(np.abs(L_base[live]).mean()), 'cand': float(np.abs(L_cand[live]).mean())},
                 'size_ratio_cand_over_base_quantiles': np.quantile(rel, [0.1, 0.25, 0.5, 0.75, 0.9]).tolist(),
                 'seconds': round(time.time() - t0)}
-        np.savez_compressed(root / 'heads.npz', targets=np.array(targets), genes=genes, c=c.astype(np.float32),
+        dead_mask = np.zeros(len(targets), dtype=bool)
+        dead_mask[list(dead_idx)] = True
+        meta['dead_targets'] = [targets[i] for i in dead_idx]
+        meta['lineage_generic'] = generic_meta
+        np.savez_compressed(root / f'heads{a.suffix}.npz', targets=np.array(targets), genes=genes, c=c.astype(np.float32),
                             L_base=L_base.astype(np.float32), L_cand=L_cand.astype(np.float32),
                             call_lfc=C.astype(np.float32), priority=prio.astype(np.float32),
-                            bulk_lfc=inc.astype(np.float32), P=P.astype(np.float32))
-        (root / 'heads.json').write_text(json.dumps(meta, indent=1))
+                            bulk_lfc=inc.astype(np.float32), P=P.astype(np.float32), dead=dead_mask)
+        (root / f'heads{a.suffix}.json').write_text(json.dumps(meta, indent=1))
         print(json.dumps({k: v for k, v in meta.items() if k not in ('sources', 'w2')}), flush=True)
 
 
@@ -353,7 +441,7 @@ def emit(ctx, arm, h, counts, genes, seed=0):
     from vcc26.emit import Emitter
     base = 'bootstrap' if arm.endswith('_boot') else ('nb_lib' if arm.endswith('_nblib') else 'nb')
     # dm1 arms: DC2 sizes (the current final default) with calls chosen by the DM1 membership model
-    lfc = h['L_cand2'] if (arm.startswith('cand2') or arm.startswith('dm1')) else \
+    lfc = h['L_cand2'] if (arm.startswith('cand2') or arm[:3] in ('dm1', 'dm2', 'dm3', 'dm4')) else \
         (h['L_cand'] if arm.startswith('cand') else h['L_base'])
     gen = Emitter.from_counts(sp.csr_matrix(counts, dtype=np.int32), push=0.6, grade=0.9, base=base, carrier_spread=0.3)
     cpm = cpm_of(counts)
@@ -368,6 +456,16 @@ def emit(ctx, arm, h, counts, genes, seed=0):
         row = h['call_lfc'][i].astype(np.float64)
         if arm.startswith('dm1'):
             ranked = np.where(tested & (row != 0), h['P_de'][i].astype(np.float64), 0.0)
+        elif arm.startswith('dm3'):
+            # DM3 (pre-registered 10-22 05:05): 1.28 * P(sign agrees with the real lfc) + membership scaled to 120
+            ranked = np.where(tested & (row != 0), h['S3'][i].astype(np.float64), 0.0)
+        elif arm.startswith('dm4g'):
+            # DM4g (pre-registered 10-22): production's ranking with calls whose DC2 sign confidence < 0.54 left out
+            ranked = np.where(tested & (h['P2'][i] >= 0.54), np.abs(row), 0.0) * power
+        elif arm.startswith('dm2'):
+            # DM2 (pre-registered 10-22 04:41): membership x calibrated sign confidence for the final sign
+            ranked = np.where(tested & (row != 0),
+                              h['P_de'][i].astype(np.float64) * h['P2'][i].astype(np.float64), 0.0)
         else:
             ranked = np.where(tested, np.abs(row), 0.0) * power
         top = np.argpartition(-ranked, min(n_calls, ranked.size - 1))[:n_calls]
@@ -375,6 +473,9 @@ def emit(ctx, arm, h, counts, genes, seed=0):
         chosen = np.zeros(len(genes))
         chosen[top] = np.sign(row[top]) * ranked[top]
         pr = h['priority'][i][top].astype(np.float64)
+        if arm.startswith('dm4o'):
+            # DM4o (pre-registered 10-22): production's call set, ordered by DC2 sign confidence instead of joint z
+            pr = h['P2'][i][top].astype(np.float64)
         key = np.lexsort((-np.abs(chosen[top]), -pr))
         rank = np.empty(len(top))
         rank[key] = np.arange(len(top), 0, -1, dtype=np.float64)
@@ -448,21 +549,25 @@ def score(a):
     for ctx in a.ctx.split(','):
         fx = CONTEXTS[ctx]['fixture']
         scorer = OUT / f'scorer_{ctx}'
-        h = dict(np.load(OUT / ctx / 'heads.npz'))
-        if (OUT / ctx / 'heads_dc2.npz').exists():
+        h = dict(np.load(OUT / ctx / f'heads{a.heads_suffix}.npz'))
+        if (OUT / ctx / f'heads{a.heads_suffix}_dc2.npz').exists():
+            h.update(dict(np.load(OUT / ctx / f'heads{a.heads_suffix}_dc2.npz')))
+        elif not a.heads_suffix and (OUT / ctx / 'heads_dc2.npz').exists():
             h.update(dict(np.load(OUT / ctx / 'heads_dc2.npz')))
         if (OUT / ctx / 'heads_dm1.npz').exists():
             h.update(dict(np.load(OUT / ctx / 'heads_dm1.npz')))
+        if (OUT / ctx / 'heads_dm3.npz').exists():
+            h.update(dict(np.load(OUT / ctx / 'heads_dm3.npz')))
         targets, genes, counts = fixture(ctx)
         assert list(h['targets'].astype(str)) == targets and (h['genes'].astype(str) == genes).all()
         bundle = build_bundle(fx / 'evaluation.h5ad', scorer, cache_real=scorer / 'real_cache')
         for arm in a.arms.split(','):
-            key = f'{ctx}/{arm}' + (f'@s{a.seed}' if a.seed else '')
+            key = f'{ctx}{a.heads_suffix}/{arm}' + (f'@s{a.seed}' if a.seed else '')
             if key in results and not a.force:
                 print(f'{key}: cached', results[key].get('overall'), flush=True)
                 continue
             t0 = time.time()
-            work = OUT / ctx / (arm + (f'_s{a.seed}' if a.seed else ''))
+            work = OUT / ctx / (arm + a.heads_suffix + (f'_s{a.seed}' if a.seed else ''))
             work.mkdir(parents=True, exist_ok=True)
             pred, n_calls = emit(ctx, arm, h, counts, genes, seed=a.seed)
             pred.write_h5ad(work / 'prediction.h5ad')
@@ -498,6 +603,14 @@ def main():
     p.add_argument('--force', action='store_true')
     p.add_argument('--tag', default='dc2', help="results file results_<tag>.json (DC1 is frozen in dc1_results.json)")
     p.add_argument('--seed', type=int, default=0, help='emission seed (0 = DC1\'s)')
+    p.add_argument('--dead-frac', type=float, default=0.0, help='heads: DH1 simulation, share of incumbent-silent targets')
+    p.add_argument('--fallback', type=int, default=0, help='heads: apply the DH1 dead-head fallback')
+    p.add_argument('--suffix', default='', help='heads: write heads<suffix>.npz')
+    p.add_argument('--skip-dc1', action='store_true', help='heads: skip the (closed) DC1 W2 candidate')
+    p.add_argument('--heads-suffix', default='', help='score: read heads<suffix>.npz and heads<suffix>_dc2.npz')
+    p.add_argument('--generic', default='', choices=['', 'adherent', 'blood'],
+                   help='heads: LG1 lineage generic (own family excluded) applied as production applies a shared response')
+    p.add_argument('--generic-strength', type=float, default=0.4)
     a = p.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if a.step == 'tables':

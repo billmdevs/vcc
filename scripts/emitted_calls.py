@@ -22,7 +22,8 @@ import numpy as np
 import pandas as pd
 import polars as pl
 
-CHALLENGE = Path.home() / "vcc-data" / "challenge2026"
+# follows VCC_CHALLENGE_DIR like vcc26.challenge (10-22: the final bundle lives elsewhere)
+CHALLENGE = Path(__import__("os").environ.get("VCC_CHALLENGE_DIR", str(Path.home() / "vcc-data" / "challenge2026")))
 
 
 def emitted_calls(pred_path, context="A", n_targets=40, seed=0):

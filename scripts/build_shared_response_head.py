@@ -45,7 +45,8 @@ def main():
     p.add_argument('--plan', default='',
                    help="ctx:generic:strength,... for any context set (the final phase). generic is 'nadig_jurkat' "
                         "(the validated Nadig holdout generic), 'epithelial', 'family=<FAMILY>' (that cell line's own "
-                        "screens' mean response, e.g. family=K562), or 'none'. Default: A/B/C as shipped on 10-18")
+                        "screens' mean response, e.g. family=K562), 'families=<F1>+<F2>+...' (mean of those families' "
+                        "means), or 'none'. Default: A/B/C as shipped on 10-18")
     a = p.parse_args()
 
     out = a.out / 'cell'
@@ -76,6 +77,16 @@ def main():
                 pos = {g: i for i, g in enumerate(genes)}
                 vec = np.zeros(len(genes))
                 src = fam[label.split('=', 1)[1]]
+                for g, v in zip(fam_genes, src):
+                    if g in pos:
+                        vec[pos[g]] = v
+            elif label.startswith('families='):
+                # LG1 (10-22): mean of several families' mean responses, e.g. families=K562+TCELL+JURKAT (blood)
+                if fam is None:
+                    fam_genes, fam = family_means()
+                pos = {g: i for i, g in enumerate(genes)}
+                vec = np.zeros(len(genes))
+                src = np.mean([fam[name] for name in label.split('=', 1)[1].split('+')], axis=0)
                 for g, v in zip(fam_genes, src):
                     if g in pos:
                         vec[pos[g]] = v

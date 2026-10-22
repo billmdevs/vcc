@@ -1,3 +1,392 @@
+## 2026-10-22 (Claude, 14:22 UTC) — SECOND FINAL SUBMISSION authorised and started (override candidate final_dh_lg)
+
+Bill: "Yes: submit ~/vcc-data/submissions/20261022_claude_final_dh_lg/submission.vcc (sha 06cf8e58...) as a final
+entry, opaque model name, no description." This includes his explicit override of the failed HEK293T no-harm condition
+for the E/F lineage generic (JOURNAL 06:45).
+Re-verified: sha256 06cf8e5850c3e3c251abe9929b149b43fc23f02da9144cf74deb3a2a931e76f5 (exact); `validate_vcc` OK (06:50);
+`vcc whoami`: phase final, contexts D/E/F, panel vcc2026-test-1, deadline Nov 05 23:59 UTC, ready to submit; 1/2
+final submissions used today (f22a). Model name `f22b`, no description. When published, f22b REPLACES f22a as the
+team's final entry (the last one counts).
+**Forecast:** none numeric -- final scores are hidden; fixture effects are in the 06:45 / 07:10 entries.
+**RESULT (14:40 UTC): entry `Yjp6E2FQY60W4HQJLgoh`, model f22b, is_final true, 3,191,203,840 bytes, md5 verified,
+final_status published, partition test, panel vcc2026-test-1, anchor vcc2026-testD-r1+testE-r1+testF-r1; `vcc status`:
+published, "FINAL (counts toward final scoring)", submitted 2026-10-22T14:22:54Z; no scores shown (as designed).**
+f22b is now the team's final entry (it replaces f22a, `U5DtKdVoA8Hvaf9I0opT`). Both of today's final submissions are
+used (f22a 04:27, f22b 14:40). Recipe `final_dh_lg` = f22a + DH1 dead-head fill + LG1 lineage generics (blood for D,
+epithelial for E and F at 0.4); pooled channel byte-identical to f22a. Strict alternative `final_dh_lgb` stays staged
+(sha 2bc05f2f...), not submitted.
+
+## 2026-10-22 (Claude, 07:10 UTC) — TWO D/E/F CANDIDATES built and validated; awaiting Bill (nothing submitted)
+
+Both = f22a's recipe (final_nblib_dc2) + DH1 dead-head fill, built by `campaign/20261022/build_candidate.sh`: pipeline
+effects reusing f22a's trained entry models (pooled bulk/D,E,F.npz byte-identical to f22a's -- checked), then
+`build_streaming.py` from f22a's alphas (no correction needed), `vcc prep` 0.3.0 (contexts D,E,F; targets verified;
+counts preserved), `validate_vcc` OK, gene list identical to f22a's.
+- **OVERRIDE `final_dh_lg`** (blood generic for D, epithelial for E and F; E/F overrides the failed HEK293T condition):
+  `~/vcc-data/submissions/20261022_claude_final_dh_lg/submission.vcc` sha256
+  `06cf8e5850c3e3c251abe9929b149b43fc23f02da9144cf74deb3a2a931e76f5`. B/claim D 0.9994, E 0.9964, F 0.9992. Live
+  sign flips from the generic D 11.6%, E 9.7%, F 9.5%. Emitted calls (40 targets, released controls): median D 3,152,
+  E 3,232, F 3,290 (f22a 3,176 / 3,199 / 3,143), no silent target. ANG / DPY30 significant genes f22a -> new:
+  D 20 / 29 -> 2,345 / 2,481; E 26 / 25 -> 2,238 / 2,320; F 36 / 31 -> 2,375 / 2,445.
+- **STRICT `final_dh_lgb`** (blood generic for D only; E/F none, as the pre-registered rule says):
+  `~/vcc-data/submissions/20261022_claude_final_dh_lgb/submission.vcc` sha256
+  `2bc05f2f1b721780a7c787c8e91950e1dc54f61d544e016da112aca9b8a3d7dc`. B/claim D 0.9994, E 0.9969, F 0.9997.
+Final quota: 1 of 2 used today (f22a). **No final submission without Bill's approval.**
+
+## 2026-10-22 (Claude, 06:45 UTC) — LG1 RESULT: D rule PASSES; E/F rule FAILS its bar on HEK293T (an fid-anchor artifact); DM4o confirmation FAILS the same way
+
+Lineage generic @ 0.4 (own family excluded) vs none, harness-scaled units (as every bar so far), seeds 0-1
+(`scripts/fixture_compare.py lg1`):
+| view | rule | seed 0 | seed 1 | mean | condition |
+|---|---|---|---|---|---|
+| Jurkat-20 (DC2) | blood: K562+TCELL | +0.00915 | +0.01099 | +0.01007 | D bar |
+| Jurkat-32 (DC2) | blood: K562+TCELL | +0.02332 | +0.03211 | +0.02771 | D bar |
+| K562 (l1opt; all K562 screens out, incl. the incumbent's) | blood: TCELL+JURKAT | +0.01969 | +0.01926 | +0.01947 | D safety >= -0.003 |
+| HepG2 (DC2) | adherent | +0.04776 | +0.04158 | +0.04467 | E/F bar |
+| RPE1 (l1opt) | adherent | +0.03783 | +0.03330 | +0.03556 | E/F bar |
+| HEK293T (l1opt; official axis, 87 targets) | adherent | -0.07396 | -0.04253 | **-0.05824** | E/F bar |
+**D rule PASSES** (weighted Jurkat +0.02093 > 0, neither view < -0.003, K562 +0.0195 >= -0.003). **E/F rule FAILS**:
+weighted +0.00530 > 0, but HEK293T < -0.003. Every generic head reproduced the baseline raw head exactly.
+**Why HEK293T fails (diagnosis, not a re-scoring):** all of the loss is fid (scaled -0.46) from a raw fid change of
+-0.0019. On this view our fid sits far below both anchors (replicate-scaled fid -2.48 baseline arm, -3.01 generic arm),
+i.e. its replicate and baseline fid anchors nearly coincide, so the scaled fid moves ~250x per raw unit (board: 3.4x).
+Raw on HEK293T the generic improved nmae (-0.0051), reach (+0.020) and mse (-0.038); fid -0.0019; pds and jac 0.
+Raw deltas in the BOARD's spans (diagnostic): HepG2 +0.0219, RPE1 +0.0220, **HEK293T +0.0108 (+0.0041 without mse)**,
+Jurkat-20 +0.0023, Jurkat-32 +0.0191, K562 +0.0106 -- positive on all six. Adopting E/F would be an explicit override
+of a failed pre-registered condition: Bill's decision, not mine.
+**DM4o-for-non-blood confirmation FAILS** by the same view: RPE1 +0.00365 (+0.0039 / +0.0035), HEK293T seed 0 -0.04138
+(fid scaled -0.32 from raw -0.0014; nmae raw +0.003, reach raw +0.018). In board spans DM4o is small: H1 +0.0019,
+HepG2 +0.0033 (alone) / +0.0094 (with LG1), Jurkat +0.0005, RPE1 +0.0024, HEK293T +0.0019, Jurkat-32 -0.0079 (all
+without mse). Small, mixed, two formal failures -> **no DM4o**; joint-z call order stays.
+Deviation recorded: the HEK293T DC2 outer could build only 2 of 4 destinations (Orion lab forbidden leaves the K562
+destinations' incumbent with no allowed corpus); `fit` now drops recorded-unbuildable destinations when >= 2 remain.
+**Builds (nothing submitted):** `final_dh_lg` (DH1 + blood generic for D + epithelial for E/F = the override) and
+`final_dh_lgb` (DH1 + blood generic for D only = the strict reading), both f22a's pooled channel byte for byte.
+
+## 2026-10-22 (Claude, 06:17 UTC) — DM4o x LG1 combination: pooled bar PASSES, blood views negative; DM4o-for-non-blood confirmation PRE-REGISTERED
+
+dm4o on the LG1 heads vs LG1 alone (`fixture_compare.py dm4lg`), board units, seeds 0-1: HepG2 **+0.02126** (+0.0228 /
++0.0197; fid +0.073, reach +0.043, jac +0.011), Jurkat-20 +0.00155 (+0.0079 / -0.0048), Jurkat-32 **-0.01345**
+(-0.0194 / -0.0075; reach -0.060, fid -0.021). Target-weighted over the three +0.00525 > 0 and HepG2 >= -0.003 ->
+the pre-registered bar PASSES. But both blood views lean negative (target-weighted -0.0077) while every non-blood view
+is positive (H1 +0.0020 without LG1; HepG2 +0.0076 without, +0.0213 with). Applying DM4o to all three final contexts
+would put D (myeloid) on the side the evidence says loses.
+**Confirmation, pre-registered now (the lineage split is post hoc, so it gets fresh views):** DM4o applied only to
+non-blood lines (E, F; D keeps the joint-z order). Fresh adherent views: RPE1 (128) and HEK293T (87, official axis),
+LG1 adherent heads, DC2 sizes from NEW leak-free outer models (RPE1: replogle_rpe1 forbidden -> 5 destinations;
+HEK293T: the Orion lab forbidden -> 4 destinations; same tables / repaired inner folds / isotonic as H1 / HepG2; the
+invariance check is not re-run -- same forbidden-set code path). Arm dm4o_nblib vs cand2_nblib on the _lga heads.
+**Bar:** target-weighted mean over RPE1 + HEK293T > 0 AND neither < -0.003. Pass -> E/F carry DM4o; fail -> no DM4o.
+The main candidate (DH1 + LG1, joint-z order) does not wait for this.
+
+## 2026-10-22 (Claude, 06:10 UTC) — DM4 RESULT (both arms pass; DM4o is the candidate) + combination test PRE-REGISTERED
+
+vs the final default (cand2_nblib), board units, seeds 0-1 (`scripts/fixture_compare.py dm4`):
+| arm | H1 (97) | HepG2 (42) | H1+HepG2 weighted | Jurkat (20, extra) |
+|---|---|---|---|---|
+| DM4g (P_dc2 >= 0.54 gate) | -0.00040 (+0.00007 / -0.00087) | +0.00586 | **+0.00149** | +0.00883 |
+| DM4o (order by P_dc2) | **+0.00195** (+0.00180 / +0.00209) | +0.00763 | **+0.00367** | -0.00125 (-0.0039 / +0.0014) |
+Both clear the bar (> 0, neither < -0.003); the larger mean, **DM4o**, is the candidate. It is the first call-side change
+in this series that helps H1 on both seeds (fid +0.005, reach +0.005, jac +0.002 scaled); same call set and signs,
+so only the p-value order -- and through `grade` the per-gene tilt -- changes. DM4g is not pursued (one candidate).
+**Combination test (pre-registered now, before any run):** D/E/F would carry LG1 AND DM4o, and LG1 changes the call
+signs DC2 scores. Arm: dm4o on the LG1 heads (HepG2 adherent, Jurkat-20 / Jurkat-32 blood; DC2 p for the post-generic
+sign) vs LG1 alone, seeds 0-1. **Bar:** target-weighted mean over HepG2 + Jurkat-20 + Jurkat-32 > 0 AND HepG2 not
+below -0.003. Production wiring: DC2's final-sizes step now also writes its p as `<run>/dc2/priority/<ctx>.npz`
+(extra file; cell output unchanged), used as `--call-priority-dir` in place of the joint-z priority.
+
+## 2026-10-22 (Claude, 05:59 UTC) — Bill's items 1b and 4: low-coverage targets; pooled v5+v7 ensemble (no runs needed)
+
+- **1b, coverage on D/E/F** (`inspect_DEF/panel_coverage.csv`): corpus screens per target 0 (ANG, DPY30), 2 (LTO1,
+  STK3), 3 (C5orf22, LENG1, RAB26), 4 (DNAJC25, GPATCH1, NEK3, SLC52A2), then 5-11 for the other 289. LTO1 and STK3
+  have 2 incumbent corpora and 7 per-cell sources, so their DE heads are normal; only ANG / DPY30 were silent (fixed by
+  DH1). A co-dependency pooled fallback for cov <= 2 would touch the pooled rows of 2-4 of 300 targets (pds is
+  scale-free, so only their direction and mse matter) -- not built; the expected effect is below what a fixture can
+  resolve.
+- **4, 0.5 unit(v5) + 0.5 unit(v7) at end w 0.3** is already on the 13-destination screen
+  (`panel_screen_endw.py --side v6` arm `v7 + v5 end 0.3` = unit of the mean of the six per-seed unit predictions;
+  `v7_case_table.py mse_repair/v7_select.json mse_repair/v7_confirm.json`). vs r20b (v5 end 0.3), all 13: v7 end 0.3
+  pds +0.0028 (10/13 up), mse -0.00099 (11/13 ok), scaled +0.0073; v7 + v5 end 0.3 pds +0.0022 (10/13), mse -0.00054
+  (11/13), scaled +0.0056. So on the screen the ensemble sits between v5 and v7, -0.0017 scaled vs r21a's v7. The board
+  disagreed with the screen on pds for v7 (screen +0.0028 raw, board member -0.0061) while agreeing on mse (board
+  member +0.0097), so the screen cannot rank the two, and the final phase shows no scores. **No change: r21a's v7 end
+  0.3 stays** (the only pooled form with a board score). Bill's note holds: v3 into u reads the incumbent's unit vector,
+  which is zero for ANG / DPY30, so their pooled rows are tiny (norms 2.0 / 6.3 vs median 69 on D).
+
+## 2026-10-22 (Claude, 05:55 UTC) — DH1 (dead-head fallback) PASSES its bar
+
+Simulation (pre-registered 05:33): ~20% of fixture targets (stable name hash) get a silent incumbent for the cell blend
+(the f22a failure: ANG / DPY30 have no incumbent corpus, so `blend` zeroes them and they emit no DE); dh0 = silent rows
+as production leaves them, dh1 = `fill_dead_rows` (fused direction, control CPM >= 0.5, scaled to the median live row
+norm). DC2 sizes, nb_lib, seeds 0-1, official six-member scorer. Board units (overall, then pds/mse/nmae/fid/reach/jac):
+| fixture (targets) | seed 0 | seed 1 | mean |
+|---|---|---|---|
+| H1 (97; 18 dead) | +0.07302 | +0.07219 | **+0.07261** (pds -0.0007, nmae +0.077, fid +0.280, reach +0.045, jac +0.034) |
+| HepG2 (42; 5 dead) | +0.07087 | +0.06919 | **+0.07003** (pds +0.0030, nmae +0.048, fid +0.305, reach +0.063, jac +0.001) |
+| Jurkat (20; 4 dead) | +0.06632 | +0.06254 | +0.06443 (additional evidence) |
+Target-weighted H1 + HepG2 **+0.07183 > 0**, neither below -0.003 -> **PASS**. All of it is on the silent targets
+(per-target raw on H1: nmae -0.243, fid +0.453, reach +0.181, jac +0.062; other targets ~0). mse member 0 everywhere.
+**Production check (real D/E/F inputs):** `cell_blend_effects.py --dead-fallback 1` with f22a's sources changes exactly
+ANG and DPY30 in D, E and F (norm = the median live norm, ~11k genes); every other row byte-identical to f22a's cell_raw.
+Expected size on D/E/F: 2 of 300 targets, each with only 2 covering screens (thinner than the simulated targets), so
+well under the fixtures' per-target gain; order +0.001..+0.003 overall, sign confident.
+
+## 2026-10-22 (Claude, 05:45 UTC) — DM4 (Bill's sign-margin gate / call order by DC2) PRE-REGISTERED (before any run)
+
+Bill (item 3): weight call choice by the DC2 sign margin, e.g. (|call| x CPM^0.35)^(1-a) x P_de^a x max(P_dc2 - 0.5,
+0.02)^b, or gate out P_dc2 < 0.54; and order the 4,000 calls for reach by P_dc2 instead of centred joint z. DM1-DM3
+(membership-led selection) all failed, so the one-threshold form is tested, not the two-exponent blend (no a/b sweep).
+Two single-change arms against the final default (cand2_nblib = DC2 sizes, nb_lib; reused results, reproduced exactly
+in four scorings):
+- **DM4g**: production's ranking |call_lfc| x CPM^0.35 over tested genes, entries with P_dc2 < 0.54 left out; the
+  call count stays 4,000-equivalent (next-ranked genes fill in); production order.
+- **DM4o**: production's call set; call order primary key P_dc2 (desc) instead of joint z; ties by |call| x CPM^0.35.
+  Prior measurement (10-20 22:00, reach_order_check): emitted |z| -- what reach reads -- follows control density more
+  than our order (median Spearman(confidence, |z|) 0.36), and forcing |z| to follow the order (z_order) was worth ~0
+  on H1. So DM4o is expected to be small.
+- **Bar per arm (as DM1-3):** target-weighted H1 + HepG2 mean (board units, six members, seeds 0-1) > 0 AND neither
+  H1 nor HepG2 < -0.003; Jurkat additional evidence. Two arms -> if both pass, the larger mean is the candidate and the
+  combination would need its own test.
+
+## 2026-10-22 (Claude, 05:44 UTC) — LG1 AMENDMENT (before any LG1 run): more held-out lines, stricter bars
+
+Bill named held-out RPE1 / TeloHAEC / HEK293T / K562 as the test lines. We hold real-cell views for RPE1 and HEK293T
+(the September fixtures' evaluation files were deleted; rebuilt today with the same builders and parameters:
+Replogle RPE1 128 targets x 100 cells, Orion HEK293T 96 targets x 400 cells, held-out batches). None for TeloHAEC.
+- **E/F rule (adherent generic = mean of HCT116 / HEK293T / HEPG2 / RPE1 / TELOHAEC family means, own family
+  excluded, strength 0.4):** HepG2 (DC2 sizes), RPE1 and HEK293T (production l1opt sizes: no leak-free DC2 model exists
+  for them; the generic flips signs only, sizes are not its lever). The own screen is out of every source, boost and
+  joint evidence. **Bar (replaces "HepG2 > 0"):** target-weighted mean over the three (board units, six members, seeds
+  0-1) > 0 AND none of the three < -0.003. If a rebuild fails I report it and ask; no partial-bar adoption.
+- **D rule (blood generic = K562 / TCELL / JURKAT family means, own excluded, strength 0.4):** unchanged (Jurkat 20 +
+  Jurkat 32, DC2 sizes; weighted mean > 0, neither < -0.003). Caveat: Jurkat is T-lineage and the generic keeps primary
+  T cells, which favours the generic relative to MOLM-13 (myeloid). So, only if the Jurkat bar passes, a K562 view
+  (K562 screens out of every source, generic = TCELL + JURKAT) must also be >= -0.003 before D adopts it.
+- Baselines for HepG2 / Jurkat-20 are the cand2_nblib results already on file (reproduced exactly in four separate
+  scorings: combo / dm1 / dm2 / dm3); the generic heads must reproduce the baseline raw head `c` exactly.
+- HTERT_SOURCES boosts for F are NOT in LG1: the fixture harness's pooled channel is the incumbent export, so a boost's
+  pooled effect cannot be measured here.
+
+## 2026-10-22 (Claude, 05:36 UTC) — LG1 (lineage shared responses for D/E/F) PRE-REGISTERED (before any LG1 run)
+
+Bill: restore lineage-matched shared responses for D (MOLM-13, AML), E (U-87 MG, glioma), F (ABMT0009, hTERT
+non-cancer) -- test on held-out fixtures with strict family exclusion, wire in if they pass. f22a gave all three
+"none" (none is a carcinoma; no same-line screen).
+- **Evidence behind the idea:** 10-08/10-17, an epithelial generic from four other epithelial families helped
+  held-out HepG2 +0.010..+0.013 -- and HepG2 is a hepatoblastoma, NOT a carcinoma by DepMap, so the production gate
+  ("carcinoma -> epithelial, else none") is stricter than that evidence. (The 0.4 strength was chosen on HepG2, so a
+  HepG2 rerun re-tests the gate under today's recipe, not the strength.)
+- **Arms (DE head only; the pooled channel is pinned by the carriers):** production rule (none) vs a lineage generic
+  at strength 0.4 via `add_generic` after l1opt / before DC2 sizing, exactly where production applies it. DC2 sizes,
+  nb_lib, seeds 0 and 1. The generic = mean of family means (control_generic_bench cache), own family excluded:
+  * analog for E and F (unmatched adherent non-carcinoma): HepG2 fixture, epithelial families HCT116 / HEK293T /
+    RPE1 / TELOHAEC (HEPG2 excluded);
+  * analog for D (unmatched blood line): Jurkat official-test view (20 targets) AND Jurkat validation view (32
+    targets, disjoint), blood families K562 / TCELL (JURKAT excluded). Nadig screens out of every source as before.
+- **Bars (per final context, adopt only if met):** E/F rule -- HepG2 mean (two seeds, board units, six members) > 0.
+  D rule -- target-weighted mean over the two Jurkat views > 0 and neither view < -0.003. Reported either way with
+  all six members raw and scaled. Production wiring for D/E/F (if adopted): epithelial generic from all five
+  epithelial families for E and F, blood generic from K562 / TCELL / JURKAT for D, strength 0.4.
+
+## 2026-10-22 (Claude, 05:33 UTC) — Discord read (no ruling); Arc email redrafted; DH1 (dead per-cell heads) PRE-REGISTERED
+
+Bill's list (10-22): dead zero-head targets; lineage boosts / shared response for D/E/F; a DM2 variant + reach order
+by DC2 p; v5+v7 end-mix ensemble; the Arc email; and a read-only Discord check.
+- **Discord (read-only; nothing posted):** the only resampling discussion is the 10-09 #submission thread; the one
+  "Yes go ahead. That's the approach almost everybody's using" is from a participant (Mauro DiNuzzo, no staff role),
+  not Arc. No organizer ruling; the rules say clarifications go out by email. Rules (rev. 2026-09-16) still bar
+  experimental laboratory results in any part of an entry; the Data page now reads "Control cells are model-only
+  inputs ... Do not predict expression values for control cells; a submission that does so will be rejected." Final
+  announcement (10-22 00:02 UTC) as known; no D/E/F errata; no reach/jaccard/bootstrap/MOLM posts. Email redrafted
+  for D/E/F in `docs/arc_clarification_email.md` (Bill sends).
+- **Dead heads on D/E/F, confirmed in f22a:** ANG and DPY30 (no corpus screen, no incumbent corpus) have all-zero
+  per-cell heads in every context (incumbent, cell_raw, final lfc, calls); `cell_blend_effects.blend` zeroes the
+  fused vector wherever the incumbent is zero. Their fused vectors exist (ANG: VIPerturb K562 + KOLF, norm 12.6;
+  DPY30: GWPS + KOLF, 27.2; LTO1 / STK3 12.1 / 9.7). With no significant calls a target scores fid 0 and reach 0 vs
+  ~0.53 / ~0.28 typical: ~-0.002..-0.003 overall for two such targets, unless their reference sets are empty.
+
+### DH1 (pre-registered): a fused-only per-cell head where the incumbent is silent
+- **Change:** in the cell blend, a target whose incumbent row is all zero but whose fused row is not gets the fused
+  direction masked to genes with control CPM >= 0.5 in the context (the incumbent's own gene mask), scaled to the
+  median norm of the context's live rows; everything downstream as production (control-PCA, l1opt / DC2 sizes,
+  shared-response rule, calls, order, bulk, nb_lib, seeds). Off by default (`--dead-fallback`).
+- **Held-out test by simulation:** in each fixture (H1, HepG2, Jurkat) a fixed 20% of targets (seeded by name) get
+  their incumbent rows zeroed, as ANG / DPY30 have on D/E/F; arms = production (dead -> zero head) vs DH1; DC2 sizes
+  and nb_lib as `final_nblib_dc2`; seeds 0 and 1.
+- **Bar:** (1) target-weighted H1+HepG2 mean (board units, six members, seeds 0-1) > 0; (2) neither H1 nor HepG2 <
+  -0.003; Jurkat additional evidence. Effects are reported for all targets and for the dead subset.
+
+## 2026-10-22 (Claude, 05:25 UTC) — DM3 FAILS its bar: strong on HepG2, negative on H1; call selection now 0 for 3 on H1
+
+Invariance checks PASSED (0.0 / 0.0, HepG2 and H1). Sign-agreement tables: the production head's signs agree with
+the real lfc on 54-60% of ALL tested genes (62-76% on reference-DE genes) -- non-significant calls do carry
+direction. P_match mean 0.55-0.58; scaled membership <= 0.04-0.07 (p99). Board units, dm3_nblib - cand2_nblib:
+| context | pds | mse | nmae | fid | reach | jac | overall (s0 / s1) |
+|---|---|---|---|---|---|---|---|
+| H1 | 0 | -0.0003 / -0.0004 | -0.0005 / -0.0006 | -0.0109 / -0.0133 | -0.0095 / -0.0222 | -0.0170 / -0.0172 | **-0.00638 / -0.00895** |
+| HepG2 | 0 | -0.0039 / -0.0039 | +0.0002 / 0.0000 | +0.0513 / +0.0617 | +0.0502 / +0.0249 | +0.0012 / +0.0018 | **+0.01650 / +0.01407** |
+| Jurkat | 0 | -0.0112 / -0.0111 | +0.0003 / +0.0002 | +0.0294 / +0.0227 | -0.0149 / +0.0119 | -0.0033 / -0.0025 | +0.00006 / +0.00353 |
+Raw (H1 s0): fid 0.5501 -> 0.5469, reach 0.2688 -> 0.2604, jac 0.0594 -> 0.0530; (HepG2 s0) fid 0.6005 -> 0.6157, reach
+0.4134 -> 0.4579. Fixture-scaled overall: H1 0.19469 -> 0.18793, HepG2 0.22563 -> 0.26733, Jurkat 0.26128 -> 0.28499.
+**Bar:** (1) target-weighted H1+HepG2 **-0.00073** (needs > 0) NO; (2) H1 **-0.00767** < -0.003 NO. Not adopted.
+Diagnostics (not conditions): recall production / DM3 -- H1 0.591 / 0.472, HepG2 0.623 / 0.605, Jurkat 0.713 / 0.671;
+called genes' sign agreement -- H1 0.558 / 0.552, HepG2 0.588 / 0.623, Jurkat 0.578 / 0.601.
+**What is rejected:** this all-gene sign-agreement LightGBM (public screens' finished production heads, outer leak
+rules, no isotonic) plus DM1 membership scaled to 120 DE genes per target, weights 1.28 : 1 from the board spans, as
+the call ranking at the fixed budget, on these fixtures. On H1 the model does not find genes whose signs agree more
+often than |call| x CPM^0.35 does (0.552 vs 0.558), and the small membership term costs recall and jaccard.
+**Pattern across DM1 / DM2 / DM3 (all vs the current default):** H1 -0.0047 / -0.0033 / -0.0077; HepG2 +0.0012 /
++0.0042 / +0.0153; Jurkat -0.0052 / -0.0023 / +0.0018. Models learned on public screens help the two Nadig fixtures
+(100-cell, shallow) and hurt the H1 fixture (Arc, 400 cells, stem cells), where the production ranking's CPM exponent
+was tuned. D/E/F are Arc data (400 cells) but cancer / immortalised lines; no available context is like them on
+both counts and the validation board is closed, so this line cannot be adjudicated further with what we hold. The
+production ranking stays.
+
+## 2026-10-22 (Claude, 05:05 UTC) — DM3 PRE-REGISTERED (before any DM3 table): calls by modelled sign agreement + membership
+
+Bill: "Yes: pre-register and run DM3 -- model P(our sign agrees with the real lfc) over all tested genes, score calls
+by that plus membership with weights fixed from the board spans, judged on emitted-cell scores across contexts."
+- **Score (one; weights fixed a priori from the scorer, no tuning):** for each tested, live gene
+  `score = 1.28 * P_match + 1.0 * P_de_scaled`.
+  * P_match = P(sign of our FINAL call == sign of the real lfc), the numerator fid counts over all our significant
+    calls (cell_eval2 `in_denom` = real lfc defined; official public tables carry lfc for every tested gene).
+  * P_de_scaled = DM1's membership output rescaled per target so its sum over eligible genes = 120, the typical
+    reference-DE count of a 400-cell Arc reference (H1 fixture median). Needed because DM1's raw P_de overstates
+    prevalence 7-35x on the fixtures (trained on screens with far larger DE sets).
+  * Weights: one more correct-sign significant call moves fid_raw by 1/n_pred (n_pred ~3,200 > n_conf); one more
+    reference-DE gene in the set moves jaccard by ~1/U (U = |calls U reference| ~3,250). In board units the ratio
+    is (span_jac / span_fid) x (U / n_pred) = (0.37446 / 0.29653) x ~1.016 = 1.28. Reach is not modelled.
+- **P_match model:** LightGBM (W2 settings) on new tables from the same finished production heads and leak rules as
+  DC2/DM1 (outer forbidden set per evaluated context): 15% uniform sample of each target's tested live genes, label
+  = sign agreement with the official real lfc, each target's rows normalised to equal weight; DC2's features. No
+  isotonic step (stated: the logistic fit is calibrated only to the training mix). One invariance check per outer
+  context must pass before use.
+- **Everything else** as `final_nblib_dc2` (DC2 sizes, final signs, order inside the set by joint evidence then the
+  score, bulk, nb_lib, budget N, seeds); baseline arm `cand2_nblib`.
+- **Contexts / seeds / bar:** as DM1/DM2 -- H1 and HepG2 decide, Jurkat additional evidence; seeds 0 and 1; adopt as
+  a candidate for Bill only if (1) the target-weighted H1+HepG2 mean of dm3 - cand2 overall (board units,
+  six-member mean, seeds 0-1) > 0 and (2) neither H1 nor HepG2 < -0.003. Jurkat < -0.003 -> "mixed", to Bill.
+  Diagnostics only: recall of reference DE in the calls and the called genes' sign-agreement share. All six members
+  raw and scaled per context reported either way.
+- **Limits stated before running:** the 120 prior suits 400-cell references; HepG2/Jurkat references (100 cells)
+  have ~60-90 DE genes, so membership is weighted ~1.5x too heavily there; the fixtures' own reference sizes are not
+  used to set anything.
+
+## 2026-10-22 (Claude, 04:51 UTC) — DM2 FAILS its bar (narrowly): better than DM1 everywhere, still negative on H1
+
+Board units, dm2_nblib (calls by P_de x p) - cand2_nblib (current default), seeds 0 / 1:
+| context | pds | mse | nmae | fid | reach | jac | overall |
+|---|---|---|---|---|---|---|---|
+| H1 | 0 / 0 | 0 / 0 | -0.0004 / -0.0006 | -0.0155 / -0.0159 | -0.0079 / -0.0134 | +0.0069 / +0.0070 | **-0.00281 / -0.00382** |
+| HepG2 | 0 / 0 | +0.0035 / +0.0035 | +0.0001 / 0.0000 | -0.0019 / -0.0007 | +0.0216 / -0.0067 | +0.0155 / +0.0160 | **+0.00647 / +0.00201** |
+| Jurkat | 0 / 0 | +0.0097 / +0.0098 | +0.0002 / +0.0005 | -0.0010 / -0.0053 | -0.0312 / -0.0097 | -0.0006 / -0.0005 | -0.00381 / -0.00088 |
+Raw (H1 s0): fid 0.5501 -> 0.5455, reach 0.2688 -> 0.2618, jac 0.0594 -> 0.0620; fixture-scaled overall H1 0.19469 ->
+0.19194, HepG2 0.22563 -> 0.23437, Jurkat 0.26128 -> 0.25280.
+**Bar:** (1) target-weighted H1+HepG2 **-0.00103** (needs > 0) NO; (2) H1 **-0.00332** < -0.003 NO (HepG2
++0.00424). Jurkat -0.00234 (not below -0.003). **Not adopted.**
+Versus DM1 (same baseline): H1 -0.0047 -> -0.0033, HepG2 +0.0012 -> +0.0042, Jurkat -0.0052 -> -0.0023.
+Diagnostics (not conditions): recall of reference DE in the calls -- production / DM1 / DM2 -- H1 0.591 / 0.603 /
+0.604, HepG2 0.623 / 0.759 / 0.772, Jurkat 0.713 / 0.837 / 0.819; share of called genes whose sign matches the real
+lfc -- H1 0.558 / 0.546 / 0.550, HepG2 0.588 / 0.580 / 0.600, Jurkat 0.578 / 0.577 / 0.592.
+**What is rejected:** the product of DM1's uncalibrated membership model and DC2's DE-conditional sign confidence as
+the call ranking at the fixed budget, on these fixtures. On H1 (the Arc-like context) it still calls fewer genes
+whose sign agrees with the real change than production does (0.550 vs 0.558): the pre-stated caveat -- p is
+conditional on DE and ignores the directional information carried by our strong non-significant calls, which fid
+counts. Not rejected: a score built on P(sign agrees with the real lfc) over ALL tested genes (fid's actual
+numerator) plus membership (jaccard), weighted by each member's board span.
+
+## 2026-10-22 (Claude, 04:41 UTC) — DM2 PRE-REGISTERED (before any DM2 run): calls by membership x calibrated sign confidence
+
+Bill: "Yes: pre-register and run DM2, choosing calls by membership weighted by calibrated sign confidence, judged on
+emitted-cell scores across contexts."
+- **What the scorer counts (cell_eval2 0.16.0, `metrics/direction.py`):** fid_raw = k / max(n_pred, n_conf) with
+  n_pred = our significant genes the reference can adjudicate (real lfc defined and non-zero -- nearly every tested
+  gene, NOT only reference-significant ones) and k = those whose predicted sign equals the sign of the REAL lfc;
+  jaccard counts overlap with the reference-significant set. So a called gene adds P(sign agrees) to k (and always 1
+  to n_pred) and P(reference DE) to the overlap.
+- **Change (one; no variants):** each target's call set = its top-N tested, live genes by **P_de x p**, where P_de
+  = DM1's membership model output (leak-free outer fit per context, uncalibrated) and p = DC2's isotonic-calibrated
+  P(our final sign is right | the gene is DE) (`heads_dc2.npz` P2). N, signs, DC2 sizes, the order inside the set
+  (joint evidence first, ties by the score), bulk, generator nb_lib and seeds as in `final_nblib_dc2`; baseline arm
+  `cand2_nblib`. In expectation P_de x p = P_de x (p - 0.5) [the fid term if non-DE genes' signs were coin flips] +
+  0.5 x P_de [the jaccard term].
+- **Stated before running:** p is conditional on DE, so the score ignores the directional information our strong
+  but non-significant calls carry (non-DE genes' signs are not coin flips for us) -- the likely reason DM1 lost fid.
+  P_de is uncalibrated, so the product's balance depends on its scale.
+- **Contexts / seeds / bar:** identical to DM1 -- H1 and HepG2 decide, Jurkat is additional evidence; seeds 0 and 1;
+  adopt as a candidate for Bill only if (1) the target-weighted H1+HepG2 mean of dm2 - cand2 overall (board units,
+  six-member mean, seeds 0-1) > 0 and (2) neither H1 nor HepG2 < -0.003. Jurkat < -0.003 -> "mixed", to Bill.
+  Diagnostics (not conditions): recall of reference DE in the calls, and the share of called genes whose sign
+  matches the real lfc. All six members raw and scaled per context reported either way.
+
+## 2026-10-22 (Claude, 04:09 UTC) — FIRST FINAL SUBMISSION authorised and started
+
+Bill: "Yes: submit ~/vcc-data/submissions/20261022_claude_final_nblib_dc2/submission.vcc (sha c94cc3a8...) as a
+final entry, opaque model name, no description."
+Re-verified at 04:09 UTC: sha256 c94cc3a81f04482b047eb71859aff19907cabe74a355f253f1e14e5b9d10dabe (exact);
+`validate_vcc` OK; meta D/E/F, panel vcc2026-test-1, 360,000 x 18,533, CLI 0.3.0; limits: final phase, 0/2 spent
+today, accepting, no blockers. Model name `f22a`, no description.
+**Forecast:** none numeric -- final scores are hidden until the winners are announced and are not comparable with
+the validation board; the same model on A/B/C (r21a, bootstrap generator) scored 0.28406.
+**RESULT (04:27 UTC): entry `U5DtKdVoA8Hvaf9I0opT`, model f22a, is_final true, 3,196,375,040 bytes, md5 verified,
+final_status published, partition test, panel vcc2026-test-1, anchor vcc2026-testD-r1+testE-r1+testF-r1, no scores
+shown (as designed).** Limits after: 1/2 final submissions spent today, none in flight. This is now the team's final
+entry until a later final submission replaces it (the last one counts; deadline 2026-11-06T00:00Z).
+
+## 2026-10-22 (Claude, 01:39 UTC) — REAL FINAL CANDIDATE built and validated (final_nblib_dc2, D/E/F); awaiting Bill
+
+- **Build** `campaign/20261022/final_nblib_dc2` (00:07 -> 01:03 UTC, recipe `final_nblib_dc2`: base nb_lib, DC2 sizes,
+  v7 end model, jz l1opt, CPM^0.35 calls ordered by joint evidence, 4,000 calls; no line boosts and no shared
+  response for D/E/F). DC2 on D/E/F: mean p 0.61, mean per-cell |lfc| +3% (median ratio 1.04).
+- **Calibration did not converge in the pipeline's single correction round:** B/claim D 0.9885, **E 0.9054**, F
+  0.990 (E's response to alpha is sub-quadratic: alpha 1.28 -> 0.6445, 1.5944 -> 0.9054 where 1.000 was predicted).
+  Re-emitted with `build_streaming.py` (the r21a/r21b builder; same per-context function, settings checked identical:
+  calls 4000, push 0.6, grade 0.9, 16 carriers, exempt 20, spread 0.3, nb_lib, CPM^0.35, the run's call priority,
+  seed 0) from the pipeline's own alpha_next, one automatic correction allowed: **B/claim D 0.9998 (alpha 1.5479),
+  E 0.9969 (1.6908), F 1.0001 (1.7048)** -- as on A/B/C (~1.001). Only the pooled scale changed.
+- **Generator check through production emission of THIS build's heads** (30 targets, 2 seeds, disjoint control
+  halves; `campaign/20261022/emission_check`), significant genes inside the calls / outside: D bootstrap 2,652-2,657 /
+  338-348, NB 2,517-2,546 / 488-492, nb_lib 2,596-2,597 / 464-496; E bootstrap 2,661-2,722 / 301-314, NB 2,521-2,526 /
+  463-476, nb_lib 2,591-2,682 / 350-375; F bootstrap 2,612-2,702 / 312-322, NB 2,498-2,519 / 419-434, nb_lib
+  2,588-2,626 / 404-431. nb_lib >= NB on all three (as on A/B/C); bootstrap cleanest. Generator choice stands.
+- **Package** `~/vcc-data/submissions/20261022_claude_final_nblib_dc2/submission.vcc` (3.2 GB, sha256
+  `c94cc3a81f04482b047eb71859aff19907cabe74a355f253f1e14e5b9d10dabe`): `vcc prep` 0.3.0 `--contexts D,E,F`, targets
+  verified against the official list, counts preserved; `validate_vcc` OK; meta: contexts D/E/F, panel
+  `vcc2026-test-1`, 360,000 x 18,533, perts fingerprint sha256:36d39952... Emitted calls (40 targets): D median 3,176
+  (q25 3,014, q75 3,345), E 3,199, F 3,143; no silent target; gate pass on all three.
+- `emitted_calls.py` hard-coded the validation bundle path; it now follows VCC_CHALLENGE_DIR.
+- Fallback `final_nblib` built the same way (`campaign/20261022/final_nblib_fallback`, same E shortfall, being
+  recalibrated identically). **No final submission without Bill's approval.**
+
+## 2026-10-22 (Claude, 00:11 UTC) — FINAL BUNDLE RELEASED 00:05 UTC: D/E/F downloaded, aligned, identified; builds started
+
+Watcher fired `RELEASED 2026-10-22T00:05:18Z`. `vcc whoami`: phase final, contexts D/E/F, panel `vcc2026-test-1`,
+deadline Nov 05 23:59 UTC, ready to submit. CLI: `uv tool upgrade vcc-cli` -> still 0.3.0 (latest; only
+python-dateutil 3.0.0 / tzdata bumped). `vcc datasets download controls-final` (613.6 MiB, crc32c verified; zip sha256
+d625f47f...) extracted to `~/vcc-data/challenge2026_final/` (6 files: context_D/E/F.h5ad, gene_names.csv,
+pert_counts.csv, manifest.json; partition "test", 18,400 controls per context, 400 cells per perturbation).
+- **Gene axis: identical to the reference, name for name (18,533).** Panel: 300 targets, 129 shared with the
+  validation panel, all on the axis.
+- **Identity (DepMap top 4, r):** D MOLM13 0.911 / MONOMAC1 0.824 / OCIAML2 0.823 / MOLM14 0.817 -- all acute myeloid
+  leukaemia; E U87MG 0.873 / U118MG 0.745 / ABMT0281 0.739 / GAMG 0.735 -- glioma (CNS); F ABMT0009 0.807 / ABMT0023
+  0.801 / ABMT9430 0.788 / ABMT0557 0.785 -- all ABM hTERT/immortalised NON-CANCEROUS lines (disc endplate stem cells,
+  chondrocytes, pancreatic stroma, coronary smooth muscle): F is an immortalised healthy-tissue line of uncertain
+  exact identity. Consequence for the recipe: no matched-screen boosts (no screen of any of these lines) and no shared
+  response for any context (none is a carcinoma; F's every plausible match is non-cancerous) -- decisions that do not
+  depend on F's exact line. Atlas: D's nearest screens are the T-cell states (0.70-0.72) then VIPerturb K562 (0.657).
+- **Depth (p5 / p50 / p95, p0):** D 6.4k / 20.2k / 39.9k, 1,001; E 7.3k / 19.7k / 38.7k, 2,819; F 7.0k / 19.8k /
+  39.0k, 2,984. Coverage: 2 targets without an incumbent corpus (per-cell head zero), 4 low-coverage targets (ANG,
+  DPY30, LTO1, STK3). Log-depth sd: D 0.595, E 0.509, F 0.520 (A 0.52, B 0.62, C 0.49).
+- **Identity stability:** the top DepMap line is the same on 10/10 half-samples for D (MOLM13), E (U87MG) and F
+  (ABMT0009, despite its 0.006 margin).
+- **Zero-effect test (median spurious significant genes per 400-cell group, seeds 0/1/2; `inspect_DEF`):**
+  D: NB 50-65 (raw draw) / 28-43 (through _base_cells); nb_lib 45-66 / 64-127; bootstrap 0 / 1.
+  E: NB 20-41 / 12-27; nb_lib 20-37 / 17-31; bootstrap 0. F: NB 56-66 / 42-44; nb_lib 59-60 / 60-68; bootstrap 0.
+  Moderate (like C on A/B/C; far below B's hundreds). As on A/B/C, generator suitability is decided by production
+  emission of the build's own heads (next), not by this stage alone.
+- **Builds:** default `final_nblib_dc2` -> `campaign/20261022/final_nblib_dc2`; fallback `final_nblib` ->
+  `campaign/20261022/final_nblib_fallback`. Nothing is submitted; a final submission needs Bill's approval.
+
 ## 2026-10-21 (Claude, 21:55 UTC) — DM1 FAILS its bar; release-inspection dry run on A/B/C; generators through full emission
 
 ### DM1 (pre-registered 21:28): call selection by the membership model -- FAILED

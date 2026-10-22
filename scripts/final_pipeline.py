@@ -79,33 +79,67 @@ RECIPES['final_nblib'] = dict(RECIPES['r21a'], base='nb_lib')
 # heads, isotonic-calibrated (passed its pre-registered bar on H1/HepG2 fixtures, Jurkat agreeing; JOURNAL 10-21
 # 19:47). Changes per-cell sizes only (signs, calls, order unchanged).
 RECIPES['final_nb_dc2'] = dict(RECIPES['final_nb'], dc2=1)
-# THE FINAL DEFAULT (Bill, 10-21: "Make final_nblib_dc2 (r21a + nb_lib generator + DC2 sizes) the final default" /
-# "Use final_nblib_dc2 as the preferred recipe for the real D/E/F build. Preserve final_nblib as the fallback").
+# f22a, the first final entry (Bill, 10-21: "Make final_nblib_dc2 (r21a + nb_lib generator + DC2 sizes) the final
+# default"; entry U5DtKdVoA8Hvaf9I0opT, 10-22 04:27 UTC). The default until 10-22, now the FALLBACK.
 # There is deliberately no recipe called 'final' any more: a stale `--recipe final` fails instead of building NB.
 RECIPES['final_nblib_dc2'] = dict(RECIPES['final_nblib'], dc2=1)
-DEFAULT_RECIPE = 'final_nblib_dc2'
-FALLBACK_RECIPE = 'final_nblib'
+# 10-22: final_nblib_dc2 + the DH1 dead-head fallback (passed: H1 +0.0726, HepG2 +0.0700, Jurkat +0.0644 with 20% of
+# targets simulated silent; on D/E/F it fills ANG and DPY30 only), + the LG1 lineage generic for unmatched lines
+# (`--sr-unmatched`): blood families for D (passed: Jurkat-20 +0.0101, Jurkat-32 +0.0277, K562 check +0.0195), the
+# epithelial generic for E/F (HepG2 +0.0447, RPE1 +0.0356, HEK293T -0.0582 -> failed its no-harm condition; the loss is
+# an fid-anchor artifact of that view, board-span diagnostic +0.0108; Bill overrode it). JOURNAL 10-22 06:45 / 07:10.
+RECIPES['final_dh'] = dict(RECIPES['final_nblib_dc2'], dead_fallback=1)
+RECIPES['final_dh_lg'] = dict(RECIPES['final_dh'], sr_unmatched='both')
+RECIPES['final_dh_lga'] = dict(RECIPES['final_dh'], sr_unmatched='adherent')
+RECIPES['final_dh_lgb'] = dict(RECIPES['final_dh'], sr_unmatched='blood')
+# THE FINAL DEFAULT = f22b, the counted final entry (entry Yjp6E2FQY60W4HQJLgoh, published FINAL 10-22 14:40 UTC). Bill,
+# 10-22: "make final_dh_lg the pipeline default, keeping final_nblib_dc2 as the fallback". f22b itself reused f22a's
+# trained entry models (`--entry-model-dir/--entry-model-end-dir`); its exact rebuild is `scripts/build_candidate.sh`
+# (checkpoint ~/vcc-data/checkpoints/20261022_final_dh_lg).
+DEFAULT_RECIPE = 'final_dh_lg'
+FALLBACK_RECIPE = 'final_nblib_dc2'
 
 
-def shared_response_plan(record, contexts, same_line, epithelial):
+# LG1 (10-22): a lineage generic for an UNMATCHED line that is not a carcinoma -- the blood families' mean for a myeloid
+# or lymphoid line, the epithelial (adherent families') mean otherwise -- at the epithelial strength. Off unless
+# `--sr-unmatched` names it; each half only after its own held-out bar (JOURNAL 10-22 LG1).
+BLOOD_LINEAGES = ('Myeloid', 'Lymphoid')
+BLOOD_GENERIC = 'families=K562+TCELL+JURKAT'
+
+
+def shared_response_plan(record, contexts, same_line, epithelial, unmatched=''):
     """ctx:generic:strength for `build_shared_response_head.py --plan`, from the identified lines."""
     import csv
-    lineage = {}
+    lineage, tissue_of, blood_of = {}, {}, {}
     if DEPMAP_MODELS.exists():
         with open(DEPMAP_MODELS) as f:
-            lineage = {r['ModelID']: (r.get('OncotreePrimaryDisease') or '') for r in csv.DictReader(f)}
+            for r in csv.DictReader(f):
+                lineage[r['ModelID']] = r.get('OncotreePrimaryDisease') or ''
+                tissue_of[r['ModelID']] = r.get('OncotreeLineage') or ''
+                # blood by lineage, or by collection site where DepMap has no lineage (e.g. ABMT0009: none, endplate)
+                blood_of[r['ModelID']] = (tissue_of[r['ModelID']] in BLOOD_LINEAGES
+                                          or (r.get('SampleCollectionSite') or '') == 'haematopoietic_and_lymphoid_tissue')
+    if unmatched not in ('', 'adherent', 'blood', 'both'):
+        raise ValueError(f'unknown --sr-unmatched {unmatched!r}')
     plan, why = [], {}
     for c in contexts:
         top = record['identify'][c]['depmap_top'] or {}
         trusted = top.get('r', 0) >= record['args']['depmap_min_r']
         line = str(top.get('line', '')).upper().replace('-', '').replace(' ', '') if trusted else ''
         disease = lineage.get(top.get('model', ''), '') if trusted else ''
+        tissue = tissue_of.get(top.get('model', ''), '') if trusted else ''
+        blood = blood_of.get(top.get('model', ''), False) if trusted else False
         if line in SR_LINE_GENERIC:
             generic, strength, reason = SR_LINE_GENERIC[line], same_line, f'same line ({line})'
         elif record['matches'].get(c) and any(m.split(':')[0] in STEM_SOURCES for m in record['matches'][c]):
             generic, strength, reason = 'family=H1', same_line, 'stem (H1 controls)'
         elif 'carcinoma' in disease.lower():
             generic, strength, reason = 'epithelial', epithelial, f'carcinoma ({disease})'
+        elif unmatched in ('blood', 'both') and blood:
+            generic, strength, reason = BLOOD_GENERIC, epithelial, f'unmatched blood line ({tissue}: {disease}; LG1)'
+        elif unmatched in ('adherent', 'both') and trusted and top.get('model') in lineage and not blood:
+            generic, strength, reason = 'epithelial', epithelial, \
+                f'unmatched non-blood line ({tissue or "no lineage"}: {disease}; LG1)'
         else:
             generic, strength, reason = 'none', 0.0, f'unmatched, not a carcinoma ({disease or "no DepMap ID"})'
         plan.append(f'{c}:{generic}:{strength}')
@@ -194,8 +228,13 @@ def main():
                    help='add each context\'s shared response to the DE head (lineage-matched; `shared_response_plan`)')
     p.add_argument('--sr-same-line', type=float, default=0.5, help='shared-response strength for a same-line generic')
     p.add_argument('--sr-epithelial', type=float, default=0.4, help='shared-response strength for the epithelial generic')
+    p.add_argument('--sr-unmatched', choices=['', 'adherent', 'blood', 'both'], default='',
+                   help='LG1 (10-22): lineage generic for unmatched non-carcinoma lines (blood families for a '
+                        'myeloid/lymphoid line, epithelial otherwise) at --sr-epithelial; \'\' = shipped (none)')
     p.add_argument('--jz-l1opt', type=int, default=0,
                    help='condition l1opt on joint public evidence (`abc_call_consensus.py --joint-z`, H1 nmae -0.0073)')
+    p.add_argument('--dead-fallback', type=int, default=0,
+                   help='1: cell blend gives incumbent-silent targets their fused direction (DH1, 10-22); 0 = shipped')
     p.add_argument('--dc2', type=int, default=0,
                    help='1: replace the per-cell sizes by DC2 (dc2_production_confidence.py final-sizes) after the '
                         'shared response; signs, calls and order unchanged')
@@ -207,9 +246,11 @@ def main():
     # Board 10-21: r21a (v7 at the end in place of v5) +0.00066 = 0.28406.
     p.add_argument('--recipe', choices=['', *RECIPES], default=DEFAULT_RECIPE,
                    help="a bundle of the options above; it OVERRIDES them (pass --recipe '' to set them individually; "
-                        "recorded in pipeline.json). Default 'final_nblib_dc2' = r21a's model (board 0.28406) with the "
-                        "nb_lib generator and DC2 per-cell sizes (Bill, 10-21); fallback 'final_nblib'; scored "
-                        "baselines 'r21a' / 'r20b' (bootstrap, reproduce the board entries) and 'final_nb' (= r21b)")
+                        "recorded in pipeline.json). Default 'final_dh_lg' = f22b, the counted final entry: "
+                        "'final_nblib_dc2' + the dead-head fill + lineage shared responses for unmatched lines (Bill, "
+                        "10-22); fallback 'final_nblib_dc2' (= f22a: r21a's model, board 0.28406, with the nb_lib "
+                        "generator and DC2 per-cell sizes); also 'final_nblib'; scored baselines 'r21a' / 'r20b' "
+                        "(bootstrap, reproduce the board entries) and 'final_nb' (= r21b)")
     p.add_argument('--skip-build', action='store_true')
     a = p.parse_args()
     for k, v in RECIPES.get(a.recipe, {}).items():
@@ -258,7 +299,8 @@ def main():
 
     run([py, 'scripts/export_effects.py', '--config', PROD_CONFIG, '--out', run_dir / 'effects'], log)
     cell_cmd = [py, 'scripts/cell_blend_effects.py', '--incumbent-dir', run_dir / 'effects', '--out-dir', run_dir / 'cell_raw',
-                '--mu', a.mu, '--se-shrink', a.cell_se_shrink, '--expr-gamma', a.expr_gamma]
+                '--mu', a.mu, '--se-shrink', a.cell_se_shrink, '--expr-gamma', a.expr_gamma,
+                '--dead-fallback', a.dead_fallback]
     extra = [x for x in a.extra_sources.split(',') if x]
     weights_for = {c: ','.join(extra + record['matches'][c]) for c in contexts}
     groups = {}
@@ -284,7 +326,7 @@ def main():
     run(finish, log)
     cell_dir = run_dir / 'cell'
     if a.shared_response:
-        plan, why = shared_response_plan(record, contexts, a.sr_same_line, a.sr_epithelial)
+        plan, why = shared_response_plan(record, contexts, a.sr_same_line, a.sr_epithelial, a.sr_unmatched)
         record['shared_response'] = why
         run([py, 'scripts/build_shared_response_head.py', '--base-cell', cell_dir, '--out', run_dir / 'shr',
              '--plan', plan], log)

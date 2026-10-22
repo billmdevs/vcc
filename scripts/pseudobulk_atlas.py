@@ -153,6 +153,10 @@ DATASETS = {
     'nadig_hepg2': dict(kind='h5ad', path='raw/nadig/GSE264667_hepg2_raw_singlecell_01.h5ad', target='gene', gene='gene_name'),
     'nadig_jurkat': dict(kind='h5ad', path='raw/nadig/GSE264667_jurkat_raw_singlecell_01.h5ad', target='gene', gene='gene_name'),
     'vcc2025_h1': dict(kind='h5ad', path='raw/vcc2025/adata_Training.h5ad', target='target_gene', index_genes=True),
+    # Feng 2026 non-fitness screen (iPSC, 34 donors). Controls are the authors' UNASSIGNED cells, not non-targeting
+    # guides (scripts/import_feng_counts.py maps them to 'non-targeting'); use as a source, centred, not as truth.
+    'feng_nonfitness': dict(kind='h5ad', path='campaign/20260910/feng/nonfitness.h5ad', target='target_gene',
+                            index_genes=True),
     'orion_hct116': dict(kind='orion', line='HCT116'),
     'orion_hek293t': dict(kind='orion', line='HEK293T'),
 }

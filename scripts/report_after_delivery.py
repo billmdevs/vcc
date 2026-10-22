@@ -34,6 +34,14 @@ BASELINE = {
            'nmae': 0.18815, 'fid': 0.02061, 'reach': 0.23663, 'jac': -0.0056},
     'E3': {'id': 'H4fs2YgUubzcHnlW9b9n', 'overall': 0.20839, 'pds': 0.64139, 'mse': 0.18806,
            'nmae': 0.18544, 'fid': 0.00656, 'reach': 0.22669, 'jac': 0.0022},
+    'BREADTH': {'id': 'up3x6qSAnkK7LayH4c9N', 'overall': 0.25952, 'pds': 0.71280, 'mse': 0.38357,
+                'nmae': 0.19957, 'fid': 0.02573, 'reach': 0.23928, 'jac': -0.00381},
+    'BRLV3SHR': {'id': 'i9UowyKGAQHLF33pXT8i', 'overall': 0.27039, 'pds': 0.74101, 'mse': 0.40337,
+                 'nmae': 0.20161, 'fid': 0.04735, 'reach': 0.23135, 'jac': -0.00238},
+    'r20b': {'id': 'uNJootZs71wha9OxWBHs', 'overall': 0.28340, 'pds': 0.77337, 'mse': 0.43186,
+             'nmae': 0.21170, 'fid': 0.04899, 'reach': 0.22942, 'jac': 0.00506},
+    'r21a': {'id': 'VWVoqpgHNmNahBDMWVbb', 'overall': 0.28406, 'pds': 0.76731, 'mse': 0.44154,
+             'nmae': 0.21168, 'fid': 0.04901, 'reach': 0.22975, 'jac': 0.00506},
 }
 TERMINAL = ('done', 'stopped', 'expired', 'cancelled', 'refused')
 

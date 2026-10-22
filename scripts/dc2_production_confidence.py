@@ -57,6 +57,10 @@ CORPUS = DATA / 'corpus_xctx'
 FORBIDDEN = {'H1': {'vcc2025_h1_full', 'whitehead_h1'},
              'HEPG2': {'nadig_hepg2', 'nadig_jurkat'},
              'JURKAT': {'nadig_hepg2', 'nadig_jurkat'},
+             'JURKAT32': {'nadig_hepg2', 'nadig_jurkat'},     # LG1 (10-22): Jurkat validation view
+             # DM4o-for-non-blood confirmation (10-22): fresh adherent views; expand() adds the family/lab
+             'RPE1': {'replogle_rpe1'},
+             'HEK293T': {'orion_hek293t'},
              # the final contexts are new data: every public screen may train the model (inner calibration folds still
              # remove each held-out destination's family/lab)
              'FINAL': set()}
@@ -267,7 +271,7 @@ def table(c, dest, outer, extra_banned=frozenset(), n_targets=300, min_sig=10):
     return tab, prov
 
 
-TABLE_ALIAS = {'JURKAT': 'HEPG2'}        # identical forbidden sets -> identical tables
+TABLE_ALIAS = {'JURKAT': 'HEPG2', 'JURKAT32': 'HEPG2'}        # identical forbidden sets -> identical tables
 
 
 def table_key(dest, outer, extra):
@@ -461,8 +465,17 @@ def fit(outer):
         return pl.read_parquet(path) if path.exists() else None
     outer_tabs = {d: load(d, frozenset()) for d in dests}
     missing = [d for d, t in outer_tabs.items() if t is None]
-    if missing:
+    unbuildable = [d for d in missing if 'skipped' in json.loads(
+        (OUT / 'tables' / f'{table_key(d, outer, frozenset())}.json').read_text() or '{}')] \
+        if all((OUT / 'tables' / f'{table_key(d, outer, frozenset())}.json').exists() for d in missing) else []
+    if missing and (sorted(unbuildable) != sorted(missing) or len(dests) - len(missing) < 2):
         raise SystemExit(f'{outer}: outer tables missing for {missing}')
+    if missing:
+        # 10-22 (HEK293T outer: the Orion lab forbidden leaves the K562 destinations' incumbent with no allowed corpus):
+        # destinations whose outer table is UNBUILDABLE (recorded as skipped) are dropped, if >= 2 remain
+        print(f'  {outer}: dropping unbuildable destinations {missing}', flush=True)
+        dests = [d for d in dests if d not in missing]
+        outer_tabs = {d: outer_tabs[d] for d in dests}
     oof_p, oof_y, oof_w, rel = [], [], [], {}
     for di in dests:
         sib = frozenset(expand(c, {di}))
@@ -521,7 +534,7 @@ def heads(a):
         else:
             model, iso, feats, summary = fit(outer)
             cache.write_bytes(pickle.dumps((model, iso, feats, summary)))
-        h = dict(np.load(DE_CAL / outer / 'heads.npz'))
+        h = dict(np.load(DE_CAL / outer / f'heads{a.heads_suffix}.npz'))
         targets = list(h['targets'].astype(str))
         genes = h['genes'].astype(str)
         _, _, counts = dc.fixture(outer)
@@ -563,8 +576,10 @@ def heads(a):
                         'mean_abs_lfc_live': {'base': float(np.abs(base[lt]).mean()), 'cand2': float(np.abs(L[lt]).mean())},
                         'size_ratio_quantiles': np.quantile(rel, [0.1, 0.25, 0.5, 0.75, 0.9]).tolist(),
                         'sources': sources})
-        np.savez_compressed(DE_CAL / outer / 'heads_dc2.npz', L_cand2=L.astype(np.float32), P2=p.astype(np.float32))
-        (OUT / f'fit_{outer}.json').write_text(json.dumps(summary, indent=1))
+        np.savez_compressed(DE_CAL / outer / f'heads{a.heads_suffix}_dc2.npz', L_cand2=L.astype(np.float32),
+                            P2=p.astype(np.float32))
+        if not a.heads_suffix:
+            (OUT / f'fit_{outer}.json').write_text(json.dumps(summary, indent=1))
         print(outer, json.dumps({k: v for k, v in summary.items() if k not in ('oof', 'sources')})[:1500], flush=True)
 
 
@@ -635,6 +650,12 @@ def final_sizes(a):
             raise SystemExit(f'{ctx}: DC2 changed a sign; it may change sizes only')
         lt = live & tested[None, :]
         np.savez_compressed(out_dir / f'{ctx}.npz', **{**post, 'lfc': L.astype(post['lfc'].dtype)})
+        # DM4o (10-22): the same p (calibrated confidence in the FINAL sign; 0.5 where the head is zero) as a call
+        # priority file, for ordering the call set by it (`build_streaming.py --call-priority-dir <run>/dc2/priority`)
+        prio_dir = a.run_dir / 'dc2' / 'priority'
+        prio_dir.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(prio_dir / f'{ctx}.npz', targets=post['targets'], genes=post['genes'],
+                            priority=P.astype(np.float32))
         report['contexts'][ctx] = {'mean_p_live_tested': float(P[lt].mean()),
                                    'mean_abs_lfc': {'production': float(np.abs(base[lt]).mean()),
                                                     'dc2': float(np.abs(L[lt]).mean())},
@@ -651,6 +672,7 @@ def main():
     p.add_argument('--pre-cell-dir', type=Path, default=None, help='final-sizes: percell_finish output (before the generic)')
     p.add_argument('--cell-dir', type=Path, default=None, help='final-sizes: the finished per-cell head')
     p.add_argument('--kappa', type=float, default=1.15)
+    p.add_argument('--heads-suffix', default='', help='heads: read heads<suffix>.npz, write heads<suffix>_dc2.npz')
     p.add_argument('--ctx', default='H1')
     p.add_argument('--dest', default='orion_hct116')
     p.add_argument('--shard', default='')

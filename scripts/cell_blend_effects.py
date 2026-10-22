@@ -31,6 +31,25 @@ def blend(lfc, fused, mu):
     return np.where(nI > 0, out, lfc)
 
 
+def fill_dead_rows(cell, lfc, fused, cpm, min_cpm=0.5):
+    """DH1 (10-22): a target whose incumbent row is all zero gets its fused direction instead of a zero head.
+
+    `blend` zeroes the fused vector wherever the incumbent is zero, so a target the incumbent's corpora do not cover
+    leaves the per-cell head at zero and the target emits no DE calls (fid and reach 0). Here such a row takes the
+    fused direction masked to genes with context control CPM >= `min_cpm` (the incumbent's own gene mask), scaled to
+    the median norm of the context's live rows. Rows with an incumbent are untouched. Returns (cell, filled rows)."""
+    nI = np.linalg.norm(lfc, axis=1)
+    f = np.where((cpm >= min_cpm)[None, :], fused, 0.0)
+    nF = np.linalg.norm(f, axis=1)
+    dead = (nI == 0) & (nF > 0)
+    if not dead.any() or not (nI > 0).any():
+        return cell, np.flatnonzero(dead)
+    scale = float(np.median(np.linalg.norm(cell[nI > 0], axis=1)))
+    out = cell.copy()
+    out[dead] = f[dead] / nF[dead, None] * scale
+    return out, np.flatnonzero(dead)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--incumbent-dir', type=Path, default=DATA / 'submissions/20260929_cap_grade/effects')
@@ -49,6 +68,8 @@ def main():
     p.add_argument('--expr-gamma', type=float, default=0.0,
                    help="if > 0, weight each source per gene by its own pooled-space slope^gamma in the fusion (H1 fixture, "
                         "journal 10-08: nmae 0.9147 -> 0.9109, reach 0.2273 -> 0.2301 at gamma 1)")
+    p.add_argument('--dead-fallback', type=int, default=0,
+                   help='1: targets with an all-zero incumbent row get the fused direction (DH1, 10-22); 0 = shipped')
     a = p.parse_args()
     weights = dict(WEIGHTS)
     for item in filter(None, a.source_weight.split(',')):
@@ -76,6 +97,13 @@ def main():
                 sources = [se_shrink(src, a.se_shrink) for src in sources]
             fused_cache[key] = fuse(sources, weights, len(targets), len(genes), expr_gamma=a.expr_gamma, kd_scale=a.kd_scale)[0]
         out = blend(lfc, fused_cache[key], a.mu)
+        if a.dead_fallback:
+            counts = challenge.controls(ctx).astype(np.float64).tocsr()
+            depth = np.maximum(np.asarray(counts.sum(axis=1)).ravel(), 1.0)
+            cpm = np.asarray(counts.multiply(1e6 / depth[:, None]).mean(axis=0)).ravel()
+            out, filled = fill_dead_rows(out, lfc, fused_cache[key], cpm)
+            meta.setdefault('dead_fallback', {})[ctx] = [str(targets[i]) for i in filled]
+            print(ctx, 'dead-head fallback filled', [str(targets[i]) for i in filled], flush=True)
         np.savez_compressed(a.out_dir / f'{ctx}.npz', targets=targets, genes=genes, lfc=out)
         cos = [(out[i] @ lfc[i]) / (np.linalg.norm(out[i]) * np.linalg.norm(lfc[i]))
                for i in range(len(lfc)) if np.linalg.norm(lfc[i]) > 0]

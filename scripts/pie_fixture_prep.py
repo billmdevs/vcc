@@ -41,6 +41,9 @@ def main():
                    default=Path('/mnt/scidrive/pie/data/hf/datasets/arcinstitute/pie_sources'))
     p.add_argument('--out-root', type=Path, default=Path('/mnt/scidrive/pie/fixture'))
     p.add_argument('--n-targets', type=int, default=300)
+    p.add_argument('--panel', action='store_true',
+                   help='query the challenge-panel targets the screen covers with <A,B> > 0 instead of its most responsive')
+    p.add_argument('--context-name', default='', help='screen:pie_context[,...] (e.g. a PIE context_text key)')
     a = p.parse_args()
 
     import sys
@@ -51,6 +54,8 @@ def main():
     c = Corpus(a.corpus)
     axis = challenge.axis()
     known = gene_text_keys(a.sources_root)
+    rename = dict(x.split(':') for x in a.context_name.split(',') if x)
+    pset = set(challenge.panel())
 
     for screen in a.screens:
         out = a.out_root / screen
@@ -61,16 +66,22 @@ def main():
 
         z = np.load(ATLAS / screen / 'controls.npz')
         x = sp.csr_matrix((z['data'], z['indices'], z['indptr']), shape=tuple(z['shape']))[:, keep]
+        ctx = rename.get(screen, screen)
         obs = pd.DataFrame({'target_gene': pd.Categorical(['non-targeting'] * x.shape[0]),
-                            'context': pd.Categorical([screen] * x.shape[0])},
+                            'context': pd.Categorical([ctx] * x.shape[0])},
                            index=[f'{screen}_{i:06d}' for i in range(x.shape[0])])
         h = ad.AnnData(x.astype(np.float32), obs=obs)
         h.var_names = genes
         h.write_h5ad(out / 'controls.h5ad')
 
         (out / 'genes.txt').write_text('\n'.join(genes) + '\n')
-        targets = [t for t in responsive(c, screen, np.flatnonzero(mask), a.n_targets) if t in known]
-        (out / 'query.json').write_text(json.dumps({f'arc_vcc_25.{screen}': targets}, indent=1))
+        if a.panel:
+            cand = [t for t in c.rows(screen) if t in pset]
+            A, B = c.halves(screen, cand, np.flatnonzero(mask))
+            targets = [t for t, e in zip(cand, np.einsum('ij,ij->i', A, B)) if e > 0 and t in known]
+        else:
+            targets = [t for t in responsive(c, screen, np.flatnonzero(mask), a.n_targets) if t in known]
+        (out / 'query.json').write_text(json.dumps({f'arc_vcc_25.{ctx}': targets}, indent=1))
         print(f'{screen:22s} {x.shape[0]:6d} control cells  {len(genes):6d} genes  '
               f'{len(targets):4d} responsive targets -> {out}', flush=True)
 
