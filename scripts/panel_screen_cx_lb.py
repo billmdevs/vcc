@@ -11,6 +11,11 @@ prediction from the 10-18..10-21 cache (no training). mse at the reference arm's
   --test cx1       CX1: what corpus inclusion is worth for a target the corpus covers with ONE screen (what ANG and
                    DPY30 become if included): arm 'absent' zeroes the v3 and v7 rows of every target with exactly one
                    allowed corpus screen -- production's treatment of a corpus-absent target -- on all 13 views
+  --test cx2       CX2: thin-coverage down-weighting of v3 / v7 on all 13 views: zero for ncov == 2, zero for ncov == 3,
+                   and per-target ramps w = 0.3 x clip((ncov - 1) / k, 0, 1), k in {3, 4, 5}, for both mixes
+  --test og1       OG1: the incumbent's own-gene knockdown spike, on the 7 select views (the only ones with an
+                   incumbent): reference = spike KEPT (production), arm = zeroed before nI and the unit mix
+                   (the earlier screens, lam2 / endw and cx1 / lb, zeroed it)
 
     python scripts/panel_screen_cx_lb.py --test lb_htert --out <json>
 """
@@ -50,7 +55,10 @@ TESTS = {
                             ('viperturb_k562_filtered', 'panel', 'confirm')],
                      boost={'tcell_rest': 2.0, 'tcell_stim8hr': 2.0, 'tcell_stim48hr': 2.0}),
     'cx1': dict(views=[(d, 'panel', 'select') for d in SELECT] + [(d, k, 'confirm') for d, k in CONFIRM], boost=None),
+    'cx2': dict(views=[(d, 'panel', 'select') for d in SELECT] + [(d, k, 'confirm') for d, k in CONFIRM], boost=None),
+    'og1': dict(views=[(d, 'panel', 'select') for d in SELECT], boost=None),
 }
+RAMP_K = (3, 4, 5)
 
 
 def load_preds(d, tag, targets):
@@ -70,6 +78,37 @@ def pds_rows(pred, A, B):
         r = np.sum(d < d[i]) + 0.5 * (np.sum(d == d[i]) - 1)
         out[i] = 1 - r / (n - 1)
     return out
+
+
+def multi_summary(rows, test):
+    """Every arm minus the reference: per view, mean over views, and (cx2) target-weighted on the ncov subsets."""
+    ref = next(iter(rows[0]['arms']))
+    print(f'\n=== summary vs {ref} ===')
+    for name in rows[0]['arms']:
+        if name == ref:
+            continue
+        sc = []
+        per = []
+        for r in rows:
+            b, m = r['arms'][ref], r['arms'][name]
+            dp, dm = m['pds'] - b['pds'], m['mse_off_sref'] - b['mse_off_sref']
+            sc.append(dp / SP - dm / SM)
+            per.append(f"{r['view'].split(' ')[0][:12]}{'*' if 'resp300' in r['view'] else ''} {sc[-1]:+.4f}")
+        sc = np.array(sc)
+        line = (f'  {name:22s} mean scaled {sc.mean():+.5f}  views>0 {int((sc > 0).sum())}/{len(sc)}  '
+                f'views<-0.002 {int((sc < -0.002).sum())}')
+        if test == 'cx2':
+            for key in ('ncov==2', 'ncov==3', 'ncov 2-3'):
+                tot, acc = 0, 0.0
+                for r in rows:
+                    n = r['n_sub'].get(key, 0)
+                    if n and f'pds[{key}]' in r['arms'][name]:
+                        b, m = r['arms'][ref], r['arms'][name]
+                        acc += n * ((m[f'pds[{key}]'] - b[f'pds[{key}]']) / SP - (m[f'mse[{key}]'] - b[f'mse[{key}]']) / SM)
+                        tot += n
+                line += f' | {key} (n {tot}) {acc / max(tot, 1):+.5f}'
+        print(line)
+        print('      ' + '  '.join(per))
 
 
 def main():
@@ -110,19 +149,22 @@ def main():
             assert all(t in inc_row for t in targets)
             q = share[None, :] * np.exp2(inc_lfc[[inc_row[t] for t in targets]])
             q /= q.sum(axis=1, keepdims=True)
-            inc = np.log1p(TS * q) - base[None, :]
+            inc_kept = np.log1p(TS * q) - base[None, :]
+            inc = inc_kept.copy()
             for r, t in enumerate(targets):
                 j = gpos_all.get(t)
                 if j is not None:
                     inc[r, j] = 0.0
-            nI = np.linalg.norm(inc, axis=1, keepdims=True)
+            incs = {'zero': (inc, np.linalg.norm(inc, axis=1, keepdims=True)),
+                    'keep': (inc_kept, np.linalg.norm(inc_kept, axis=1, keepdims=True))}
 
-        def u0_amp(weights):
+        def u0_amp(weights, inc_own='zero'):
             fused, _ = fuse(srcs, weights, len(targets), len(axis))
             fused = np.maximum(base[None, :] + fused, 0.0) - base[None, :]
             nF = np.linalg.norm(fused, axis=1, keepdims=True)
             if regime == 'select':
-                return unit(0.5 * unit(inc) + 0.5 * unit(fused)), np.where(nF > 0, nF, nI) ** 0.5 * agr
+                inc_, nI_ = incs[inc_own]
+                return unit(0.5 * unit(inc_) + 0.5 * unit(fused)), np.where(nF > 0, nF, nI_) ** 0.5 * agr
             return fused / np.maximum(nF, 1e-12), nF ** 0.5 * agr
 
         cis_mask = neighbours(targets, axis, 10_000)
@@ -144,25 +186,43 @@ def main():
         m7 = ens(load_preds(d, f'{pre}_v7_lam2_s012', targets))
 
         def mix(u, m, w):
-            has = np.linalg.norm(m, axis=1) > 0
+            w = np.broadcast_to(np.asarray(w, dtype=np.float64), (len(u),))
+            has = (np.linalg.norm(m, axis=1) > 0) & (w > 0)
             out = u.copy()
-            out[has] = unit((1 - w) * u[has] + w * m[has])
+            out[has] = unit((1 - w[has, None]) * u[has] + w[has, None] * m[has])
             return out
 
-        def final(weights, m3_, m7_):
-            u0, amp = u0_amp(weights)
-            P = control_pca_smooth(mix(u0, m3_, 0.3) * amp, counts, targets, axis, 100, 0.3, 0.2)
+        def final(weights, m3_, m7_, w=0.3, inc_own='zero'):
+            u0, amp = u0_amp(weights, inc_own)
+            P = control_pca_smooth(mix(u0, m3_, w) * amp, counts, targets, axis, 100, 0.3, 0.2)
             P[cis_mask & (P < 0)] *= 8.0
             P, _ = weak_ctrl_deflate(P, counts, targets, axis, 30, 0.8, 0.0)
             P, _ = weak_pds_transform(P, raw, targets, axis, share, 0.8, 0.5, 300, 1.0)
-            return np.linalg.norm(P, axis=1, keepdims=True) * mix(unit(P), m7_, 0.3)
+            return np.linalg.norm(P, axis=1, keepdims=True) * mix(unit(P), m7_, w)
 
         w_ref = {n: BREADTH[n] for n in names}
-        preds = {'ref (production r21a pooled)': final(w_ref, m3, m7)}
         allowed = c.allowed_sources(d)
         ncov = np.array([sum(t in c.rows(s) for s in allowed) for t in targets])
-        subset = np.flatnonzero(ncov == 1) if a.test == 'cx1' else np.arange(len(targets))
-        if spec['boost']:
+        subsets = {}
+        if a.test == 'og1':
+            preds = {'ref (production: incumbent own gene KEPT)': final(w_ref, m3, m7, inc_own='keep'),
+                     'incumbent own gene zeroed': final(w_ref, m3, m7, inc_own='zero')}
+            subset = np.arange(len(targets))
+        elif a.test == 'cx2':
+            preds = {'ref (production r21a pooled)': final(w_ref, m3, m7)}
+            for n_ in (2, 3):
+                preds[f'zero ncov=={n_}'] = final(w_ref, m3, m7, w=np.where(ncov == n_, 0.0, 0.3))
+                subsets[f'ncov=={n_}'] = np.flatnonzero(ncov == n_)
+            for k in RAMP_K:
+                preds[f'ramp k={k}'] = final(w_ref, m3, m7, w=0.3 * np.clip((ncov - 1) / k, 0.0, 1.0))
+            subsets['ncov 2-3'] = np.flatnonzero((ncov == 2) | (ncov == 3))
+            subset = subsets['ncov 2-3']
+        else:
+            preds = {'ref (production r21a pooled)': final(w_ref, m3, m7)}
+            subset = np.flatnonzero(ncov == 1) if a.test == 'cx1' else np.arange(len(targets))
+        if a.test in ('og1', 'cx2'):
+            pass
+        elif spec['boost']:
             boosted = {n: (spec['boost'].get(n, w)) for n, w in w_ref.items()}
             applied = {n: boosted[n] for n in spec['boost'] if n in boosted}
             preds[f'boost {applied}'] = final(boosted, m3, m7)
@@ -186,10 +246,14 @@ def main():
             if len(subset):
                 arm['pds_subset'] = float(pr[subset].mean())
                 arm['mse_off_sref_subset'] = mse_at(Q0[subset], A0[subset], B0[subset], s_off)
+            for key, idx in subsets.items():
+                if len(idx):
+                    arm[f'pds[{key}]'] = float(pr[idx].mean())
+                    arm[f'mse[{key}]'] = mse_at(Q0[idx], A0[idx], B0[idx], s_off)
             arms[name] = arm
         label = d + ('' if kind == 'panel' else ' [resp300]') + (' [LEAKY]' if regime == 'select' and d in LEAKY else '')
         rows.append({'view': label, 'regime': regime, 'n_targets': len(targets), 'n_subset': int(len(subset)),
-                     'sources': names, 'arms': arms})
+                     'n_sub': {k: int(len(v)) for k, v in subsets.items()}, 'sources': names, 'arms': arms})
         b = arms[ref]
         print(f'\n{label}  n={len(targets)}  subset={len(subset)}  reference scale s_off {s_off:.3f}', flush=True)
         for name, m in arms.items():
@@ -201,6 +265,10 @@ def main():
                 line += f' | subset pds {dps:+.5f} mse {dms:+.6f} scaled {dps / SP - dms / SM:+.5f}'
             print(line, flush=True)
         a.out.write_text(json.dumps(rows, indent=1))
+    if a.test in ('cx2', 'og1'):
+        multi_summary(rows, a.test)
+        print('wrote', a.out)
+        return
     print('\n=== summary (arm minus reference) ===')
     other = [k for k in rows[0]['arms'] if not k.startswith('ref')][0]
     sc = []

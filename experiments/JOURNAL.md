@@ -1,3 +1,117 @@
+## 2026-10-22 (Claude, 17:11 UTC) — Bill: final_dh_lg_vm stays staged; f22b remains the final entry
+
+Bill: "Not yet: keep final_dh_lg_vm staged; f22b stays the final entry for now." Nothing submitted. The candidate
+(`~/vcc-data/submissions/20261023_claude_final_dh_lg_vm/submission.vcc`, sha256 8ce5a7f7...6192) and its build
+(`campaign/20261023/final_dh_lg_vm`) are kept as they are. The counted final entry is f22b (`Yjp6E2FQY60W4HQJLgoh`).
+
+## 2026-10-22 (Claude, 17:01 UTC) — 10-23 CANDIDATE built and validated: final_dh_lg_vm (f22b + v7 in the DE head); awaiting Bill
+
+`campaign/20261023/final_dh_lg_vm` via `build_candidate.sh final_dh_lg_vm` (f22a's entry models reused; the DE head
+gets the same v7 END predictions as the pooled mix). Checks: pooled bulk byte-identical to f22a / f22b (D, E, F); VM1
+mixed into 298 of 300 rows per context (ANG / DPY30 have no v7 rows; their dead-head fill unchanged); shared response
+as f22b (D blood, E / F epithelial at 0.4; live sign flips now D 6.7%, E 5.8%, F 5.8% vs f22b's 11.6 / 9.7 / 9.5%);
+B/claim at f22b's alphas, no correction needed: D 0.9990, E 0.9962, F 0.9991; `vcc prep` 0.3.0 (D,E,F; targets
+verified; counts preserved); `validate_vcc` OK; gene list identical to f22a's.
+Emitted calls (40 targets, released controls): median D 3,208, E 3,269, F 3,335 (f22b 3,152 / 3,232 / 3,290), no
+silent target; ANG / DPY30 identical to f22b; 10 random targets median D 3,166 -> 3,230, E 3,274 -> 3,299,
+F 3,297 -> 3,376.
+**Package** `~/vcc-data/submissions/20261023_claude_final_dh_lg_vm/submission.vcc` sha256
+`8ce5a7f779182825cc9ee39d96296927818cc6aed7df5c8073023f68ea6e6192`. Both 10-22 final slots are used (f22a, f22b);
+the next final submission is possible from 2026-10-23 00:00 UTC. **No submission without Bill's approval.**
+
+## 2026-10-22 (Claude, 16:35 UTC) — VMLG PASSES: v7 in the DE head adds on top of LG1 on every view; candidate build started
+
+v7 mixed at 0.3 into the LG1 heads vs LG1 alone (`fixture_compare.py vmlg`), harness-scaled, seeds 0 / 1:
+| view | seed 0 | seed 1 | mean | note |
+|---|---|---|---|---|
+| HepG2 (42, DC2) | +0.01310 | +0.01283 | **+0.01297** | nmae +0.026, fid +0.023, reach +0.024, jac +0.006 |
+| Jurkat-20 (DC2) | +0.04377 | +0.03748 | **+0.04063** | fid +0.106, reach +0.101 |
+| Jurkat-32 (DC2) | +0.01081 | +0.01053 | **+0.01067** | fid +0.048 |
+| RPE1 (128, l1opt) | +0.00498 | +0.01047 | +0.00773 | extra evidence |
+| K562 (128, l1opt) | +0.03083 | +0.02973 | +0.03028 | extra evidence |
+Bar: target-weighted HepG2 + Jurkat-20 + Jurkat-32 **+0.01807 > 0** and HepG2 >= -0.003 -> **PASS**; both extra views
+agree. Every view and seed is positive. (VM1 alone: H1 -0.0008 -- the matched stem fixture does not gain; D/E/F are
+unmatched lines.)
+**Production wiring (default off):** `cell_blend_effects.py --model-dir <END model dir> --model-w 0.3` (`mix_model`,
+after the dead-head fill), `final_pipeline.py --cell-model-w` (entry models trained before the DE head when set; a
+shared `entry_models()` keeps every other recipe's steps and outputs as before), recipe `final_dh_lg_vm` = f22b +
+cell_model_w 0.3. Tests 132 pass (`tests/test_cell_model_mix.py` new).
+**Candidate build started:** `campaign/20261023/final_dh_lg_vm` via `build_candidate.sh` (f22a's entry models reused, so
+the DE head gets the same v7 predictions f22b's pooled END mix used; pooled channel must stay byte-identical).
+CX2 (ramp k = 3) passed too but touches 5 of 300 D/E/F targets in the pooled channel; it is NOT in this candidate.
+Nothing submitted; a final submission needs Bill's approval.
+
+## 2026-10-22 (Claude, 15:55 UTC) — VM1 PASSES (v7 in the DE head); VM1 x LG1 combination PRE-REGISTERED
+
+**VM1 result** (`fixture_compare.py vm1`; v7 trained leak-free per fixture, `scripts/fixture_v7_predictions.py`,
+`campaign/20261023/vm1`; median cosine(cell head, v7) 0.548 H1 / 0.496 HepG2 / 0.508 Jurkat), vs the final default
+(cand2_nblib), harness-scaled, seeds 0 / 1:
+| fixture | seed 0 | seed 1 | mean | members (mean) |
+|---|---|---|---|---|
+| H1 (97) | -0.00045 | -0.00122 | -0.00084 | pds +0.0005, nmae -0.0021, fid -0.0068, reach +0.0035, jac -0.0001 |
+| HepG2 (42) | +0.02276 | +0.01787 | **+0.02031** | pds -0.0030, nmae +0.0351, fid +0.0275, reach +0.0503, jac +0.0121 |
+| Jurkat (20) | +0.01587 | +0.02174 | +0.01880 | nmae +0.0258, fid +0.0824, reach +0.0025, jac +0.0022 |
+Target-weighted H1 + HepG2 **+0.00555 > 0**, neither below -0.003 -> **PASS**; Jurkat agrees. The unmatched lines gain
+on every DE member; H1 (same-line generic, H1-specific evidence) is flat.
+**VMLG combination, pre-registered now (before any run):** f22b carries LG1 on all three final contexts, so VM1 must
+also help on top of the lineage generic. Arm: v7 mixed at 0.3 into the LG1 heads (HepG2 adherent, Jurkat-20 /
+Jurkat-32 blood; DC2 sizes for the post-generic signs) vs LG1 alone. **Bar:** target-weighted mean over HepG2 +
+Jurkat-20 + Jurkat-32 > 0 AND HepG2 not below -0.003 (the DM4o-combination structure). Additional evidence, production
+l1opt sizes: RPE1 (adherent) and K562 (blood), v7 trained with their own families out. Needs v7 for Jurkat-32 (Nadig
+out), RPE1 (replogle_rpe1 out), K562 (all K562 screens out).
+
+## 2026-10-22 (Claude, 15:48 UTC) — CX2 PASSES (ramp k = 3); OG1 FAILS in both halves
+
+Pooled screen, `scripts/panel_screen_cx_lb.py` (outputs `campaign/20261023/screens/{cx2,og1}.json|log`); the
+refactor for these tests reproduces CX1 exactly (`cx1_rerun.json` == `cx1.json`).
+**CX2, v3 / v7 weight by corpus coverage (vs production, scaled, 13 views):**
+| arm | mean | views > 0 | views < -0.002 | ncov 2 (n 61) | ncov 3 (n 93) | ncov 2-3 (n 154) |
+|---|---|---|---|---|---|---|
+| zero ncov == 2 | +0.00099 | 6 | 1 | +0.0563 | 0 | +0.0236 |
+| zero ncov == 3 | -0.00041 | 5 | 2 | -0.0011 | -0.0065 | -0.0115 |
+| **ramp k = 3** | **+0.00199** | **9** | **0** | +0.0384 | +0.0081 | +0.0182 |
+| ramp k = 4 | +0.00228 | 9 | 1 (hek293t top-300 -0.0092) | +0.0413 | +0.0073 | +0.0177 |
+| ramp k = 5 | +0.00370 | 8 | 3 | +0.0522 | +0.0045 | +0.0197 |
+**Pre-registered rule -> ramp k = 3 is the only arm meeting all three conditions** (w = 0.3 x clip((ncov - 1) / 3, 0, 1):
+ncov 1 -> 0, 2 -> 0.1, 3 -> 0.2, >= 4 -> 0.3, both mixes). On D/E/F it touches 5 of 300 targets (LTO1, STK3 at 0.1;
+C5orf22, LENG1, RAB26 at 0.2; ANG / DPY30 already have no model rows), so its expected effect there is small.
+Not yet wired into production (`blend_bulk_abc.py` would need a per-target model weight from corpus coverage).
+**OG1 pooled half (incumbent own gene zeroed vs kept, 7 select views): FAILS** -- mean +0.00101, views > 0 4/7, one
+view below -0.002 (whitehead_h1 -0.0025; kolf2026 -0.0013, telohaec +0.0052, hct116 +0.0022, gwps +0.0029).
+**OG1 DE half (fixtures; own gene zeroed in the cell blend's incumbent and the pooled stand-in): FAILS, a null** --
+H1 +0.00001 (+0.00018 / -0.00016), HepG2 -0.00033 (-0.00028 / -0.00039), target-weighted -0.00010; Jurkat -0.00001.
+Every member moves < 0.003 scaled. The harness reproduced the H1 baseline head exactly with the options off
+(c, L_base, call_lfc, bulk identical). **No own-gene change in either channel.**
+
+## 2026-10-22 (Claude, 15:22 UTC) — CX2, OG1, VM1 PRE-REGISTERED (before any run), for the 10-23 candidate
+
+Bill's three items. All metrics as before: pooled screen scaled = dpds/SP - dmse_off(reference scale)/SM; DE fixtures
+in harness-scaled units, six members, seeds 0-1, DC2 sizes + nb_lib (cand2_nblib) as the baseline arm.
+Note on mechanism: CX1 showed one-screen v3/v7 rows hurt; it did not establish why (Bill's reading -- 14 of 15 source
+slots zero after z-scoring puts the MLP off-manifold -- is plausible, untested here).
+**CX2 -- thin-coverage down-weighting of v3 / v7 (13-view pooled screen, `panel_screen_cx_lb.py --test cx2`).**
+Reference = production's pooled config (as CX1). Arms: v3 and v7 rows zeroed for targets with exactly 2 allowed corpus
+screens; the same for exactly 3; and a per-target ramp w = 0.3 x clip((ncov - 1) / k, 0, 1) for both mixes, k in
+{3, 4, 5} (ncov 1 -> 0, consistent with CX1). Reported: whole-view scaled per view, and on the ncov = 2 and = 3
+subsets. **Adopt a ramp only if** its mean scaled over the 13 views > 0, no view < -0.002, AND it beats the reference
+target-weighted on the ncov 2-3 subsets; if several pass, the smallest k (fewest targets touched). On D/E/F a ramp
+touches at most 14 of 300 targets (ncov 2: LTO1, STK3; 3: C5orf22, LENG1, RAB26; 4: four; 5: five).
+**OG1 -- the incumbent's own-gene spike.** Production uses the incumbent row WITH its own-gene knockdown in
+`cell_blend_effects.blend` (sets nI and the unit mix) and `blend_bulk_abc` (inc's unit vector, nI); every source's own
+gene is zeroed in `load_source`; cell_eval2 excludes the own gene from all six members (DE anti-join, mse, PDS drops
+every panel gene). Candidate: zero the own gene in the incumbent before use, everywhere.
+- Pooled half (screen, `--test og1`, the 7 select views -- the only ones with an incumbent): reference = own gene KEPT
+  (production; the screens so far zeroed it), arm = zeroed. Bar: mean scaled over the 7 views > 0, none < -0.002.
+- DE half (fixtures H1 / HepG2, Jurkat extra): arm = own gene zeroed in the incumbent for the cell blend AND in the
+  harness's pooled stand-in (so emission's carriers no longer match an unscored spike), DC2 sizes recomputed. Bar:
+  target-weighted H1 + HepG2 > 0 and neither < -0.003.
+  Each half is adopted in its own channel only if its own bar passes.
+**VM1 -- v7 mixed into the DE head.** Per fixture, v7 (production's end model: v5 + DepMap co-dependency, no production
+rows, unweighted, 400 steps x 3 seeds) trained leak-free (H1: the H1 family out of hosts and sources; HepG2 / Jurkat:
+both Nadig screens out) and conditioned on the fixture's VISIBLE controls; its unit prediction mixed into the cell blend
+output before control-PCA / l1opt / shared response / DC2: c' = |c| x unit(0.7 unit(c) + 0.3 unit(v7)) where both are
+non-zero (w 0.3 as the pooled end mix; one arm, no sweep). Same bar as OG1's DE half.
+
 ## 2026-10-22 (Claude, 15:07 UTC) — CX1 and LB1 RESULTS: no corpus change, no lineage boosts for 10-23
 
 `scripts/panel_screen_cx_lb.py`, outputs `campaign/20261023/screens/{cx1,lb_htert,lb_blood}.json|log`. scaled =

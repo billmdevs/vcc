@@ -135,5 +135,35 @@ def dm4lg():
     show('DM4o on the LG1 heads vs LG1 alone', pairs, {'bar (HepG2+Jurkat20+Jurkat32)': ['HEPG2', 'JURKAT', 'JURKAT32']})
 
 
+def vs_default(tag, suffix, title):
+    base = res('combo')
+    r = res(tag)
+    pairs = {ctx: [(r.get(f'{ctx}{suffix}/cand2_nblib{sfx(s)}'), base.get(f'{ctx}/cand2_nblib{sfx(s)}')) for s in (0, 1)]
+             for ctx in ('H1', 'HEPG2', 'JURKAT')}
+    show(title, pairs, {'H1+HepG2 (bar)': ['H1', 'HEPG2'], 'all three': ['H1', 'HEPG2', 'JURKAT']})
+
+
+def og1():
+    vs_default('og', '_og', 'OG1: incumbent own gene zeroed (cell blend + pooled stand-in) vs the final default')
+
+
+def vm1():
+    vs_default('vm1', '_vm1', 'VM1: v7 mixed into the DE head at 0.3 vs the final default')
+
+
+def vmlg():
+    lg = res('lg')
+    r = res('vmlg')
+    pairs = {'HEPG2': [(r.get(f'HEPG2_lgavm/cand2_nblib{sfx(s)}'), lg.get(f'HEPG2_lga/cand2_nblib{sfx(s)}')) for s in (0, 1)],
+             'JURKAT': [(r.get(f'JURKAT_lgbvm/cand2_nblib{sfx(s)}'), lg.get(f'JURKAT_lgb/cand2_nblib{sfx(s)}')) for s in (0, 1)],
+             'JURKAT32': [(r.get(f'JURKAT32_lgbvm/cand2_nblib{sfx(s)}'), lg.get(f'JURKAT32_lgb/cand2_nblib{sfx(s)}'))
+                          for s in (0, 1)]}
+    show('VMLG: v7 in the DE head on top of LG1 vs LG1 alone (DC2 views = the bar)', pairs,
+         {'bar (HepG2+Jurkat20+Jurkat32)': ['HEPG2', 'JURKAT', 'JURKAT32']})
+    pairs = {'RPE1': [(r.get(f'RPE1_lgavm/base_nblib{sfx(s)}'), lg.get(f'RPE1_lga/base_nblib{sfx(s)}')) for s in (0, 1)],
+             'K562': [(r.get(f'K562_lgbvm/base_nblib{sfx(s)}'), lg.get(f'K562_lgb/base_nblib{sfx(s)}')) for s in (0, 1)]}
+    show('VMLG additional evidence (production l1opt sizes)', pairs, {'RPE1+K562': ['RPE1', 'K562']})
+
+
 if __name__ == '__main__':
-    {'dh1': dh1, 'lg1': lg1, 'dm4': dm4, 'dm4lg': dm4lg}[sys.argv[1]]()
+    {'dh1': dh1, 'lg1': lg1, 'dm4': dm4, 'dm4lg': dm4lg, 'og1': og1, 'vm1': vm1, 'vmlg': vmlg}[sys.argv[1]]()

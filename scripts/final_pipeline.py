@@ -92,6 +92,9 @@ RECIPES['final_dh'] = dict(RECIPES['final_nblib_dc2'], dead_fallback=1)
 RECIPES['final_dh_lg'] = dict(RECIPES['final_dh'], sr_unmatched='both')
 RECIPES['final_dh_lga'] = dict(RECIPES['final_dh'], sr_unmatched='adherent')
 RECIPES['final_dh_lgb'] = dict(RECIPES['final_dh'], sr_unmatched='blood')
+# 10-22 evening candidate (NOT the default): f22b + VM1, the v7 END model mixed into the DE head at 0.3 (fixtures:
+# HepG2 +0.0203, Jurkat +0.0188, H1 -0.0008; JOURNAL 15:55); pending the VM1 x LG1 combination test.
+RECIPES['final_dh_lg_vm'] = dict(RECIPES['final_dh_lg'], cell_model_w=0.3)
 # THE FINAL DEFAULT = f22b, the counted final entry (entry Yjp6E2FQY60W4HQJLgoh, published FINAL 10-22 14:40 UTC). Bill,
 # 10-22: "make final_dh_lg the pipeline default, keeping final_nblib_dc2 as the fallback". f22b itself reused f22a's
 # trained entry models (`--entry-model-dir/--entry-model-end-dir`); its exact rebuild is `scripts/build_candidate.sh`
@@ -233,6 +236,9 @@ def main():
                         'myeloid/lymphoid line, epithelial otherwise) at --sr-epithelial; \'\' = shipped (none)')
     p.add_argument('--jz-l1opt', type=int, default=0,
                    help='condition l1opt on joint public evidence (`abc_call_consensus.py --joint-z`, H1 nmae -0.0073)')
+    p.add_argument('--cell-model-w', type=float, default=0.0,
+                   help='VM1 (10-22): mix the END entry model (v7) into the DE head at this weight (fixtures 0.3); '
+                        '0 = shipped')
     p.add_argument('--dead-fallback', type=int, default=0,
                    help='1: cell blend gives incumbent-silent targets their fused direction (DH1, 10-22); 0 = shipped')
     p.add_argument('--dc2', type=int, default=0,
@@ -298,9 +304,37 @@ def main():
     record['matches'] = {c: [b for cc, b in boosts if cc == c] for c in contexts}
 
     run([py, 'scripts/export_effects.py', '--config', PROD_CONFIG, '--out', run_dir / 'effects'], log)
+    em_cache = {}
+
+    def entry_models():
+        """(u-mix dir, END dir, END kind): trained once, used by the pooled builder and (VM1) the DE head."""
+        if 'dirs' not in em_cache:
+            def entry_model(kind, name):
+                out = run_dir / name
+                run([py, 'scripts/entry_model_abc.py', '--incumbent-dir', run_dir / 'effects', '--out-dir', out,
+                     '--seeds', a.entry_model_seeds] + {'v3': [], 'v5': ['--v5'], 'v7': ['--v7']}[kind], log)
+                return out
+            u_kind = 'v5' if a.entry_model_v5 else 'v3'
+            end_kind = 'v7' if a.entry_model_end_v7 else ('v5' if a.entry_model_end_v5 else u_kind)
+            model_dir = a.entry_model_dir
+            if model_dir is None and a.entry_model_w > 0:
+                model_dir = entry_model(u_kind, 'entry_model')
+            end_dir = a.entry_model_end_dir
+            if end_dir is None and (a.entry_model_end_w > 0 or a.cell_model_w > 0):
+                if model_dir is not None and end_kind == u_kind:
+                    end_dir = model_dir
+                else:
+                    end_dir = entry_model(end_kind, 'entry_model_end')
+            em_cache['dirs'] = (model_dir, end_dir, end_kind)
+        return em_cache['dirs']
+
     cell_cmd = [py, 'scripts/cell_blend_effects.py', '--incumbent-dir', run_dir / 'effects', '--out-dir', run_dir / 'cell_raw',
                 '--mu', a.mu, '--se-shrink', a.cell_se_shrink, '--expr-gamma', a.expr_gamma,
                 '--dead-fallback', a.dead_fallback]
+    if a.cell_model_w > 0:                  # VM1: the END model mixed into the DE head (entry models trained first)
+        _, end_dir_vm, _ = entry_models()
+        cell_cmd += ['--model-dir', end_dir_vm, '--model-w', a.cell_model_w]
+        record['cell_model'] = {'dir': str(end_dir_vm), 'w': a.cell_model_w}
     extra = [x for x in a.extra_sources.split(',') if x]
     weights_for = {c: ','.join(extra + record['matches'][c]) for c in contexts}
     groups = {}
@@ -359,22 +393,7 @@ def main():
         s, cf, tk, rel = a.weak.split(',')
         bulk_cmd += ['--weak-share', s, '--weak-cons-factor', cf, '--weak-topk', tk, '--weak-nbr-rel', rel]
     if a.entry_model_w > 0 or a.entry_model_end_w > 0:
-        def entry_model(kind, name):
-            out = run_dir / name
-            run([py, 'scripts/entry_model_abc.py', '--incumbent-dir', run_dir / 'effects', '--out-dir', out,
-                 '--seeds', a.entry_model_seeds] + {'v3': [], 'v5': ['--v5'], 'v7': ['--v7']}[kind], log)
-            return out
-        u_kind = 'v5' if a.entry_model_v5 else 'v3'
-        end_kind = 'v7' if a.entry_model_end_v7 else ('v5' if a.entry_model_end_v5 else u_kind)
-        model_dir = a.entry_model_dir
-        if model_dir is None and a.entry_model_w > 0:
-            model_dir = entry_model(u_kind, 'entry_model')
-        end_dir = a.entry_model_end_dir
-        if end_dir is None and a.entry_model_end_w > 0:
-            if model_dir is not None and end_kind == u_kind:
-                end_dir = model_dir
-            else:
-                end_dir = entry_model(end_kind, 'entry_model_end')
+        model_dir, end_dir, end_kind = entry_models()
         record['entry_model'] = {'dir': str(model_dir) if model_dir else None, 'w': a.entry_model_w,
                                  'v5': a.entry_model_v5, 'end_dir': str(end_dir) if end_dir else None,
                                  'end_w': a.entry_model_end_w, 'end_v5': a.entry_model_end_v5,

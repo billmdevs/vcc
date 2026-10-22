@@ -180,12 +180,16 @@ def dead_subset(targets, frac):
     return [i for i, t in enumerate(targets) if zlib.crc32(t.encode()) % k == 0]
 
 
-def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False):
+def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False, own_zero=False, v7=None, v7_w=0.3):
     """Production's per-cell head construction on the fixture (full axis first, as production, then the fixture genes).
 
     `dead_idx` (DH1 simulation) zeroes those targets' incumbent rows for the CELL BLEND only -- the returned bulk
     (this harness's pooled channel) keeps the real incumbent, as production's separate pooled pipeline would;
-    `fallback` applies `cell_blend_effects.fill_dead_rows` to them."""
+    `fallback` applies `cell_blend_effects.fill_dead_rows` to them.
+    OG1 (10-22): `own_zero` zeroes each target's own-gene entry in the incumbent before the cell blend AND in the returned
+    bulk (this harness's pooled stand-in), as every source's own gene already is in `load_source`.
+    VM1 (10-22): `v7` (targets x full axis, unit rows) is mixed into the cell blend output before control PCA:
+    c' = |c| unit((1 - v7_w) unit(c) + v7_w unit(v7)) where both rows are non-zero."""
     from vcc26.hybrid import HybridPredictor
     from blend_bulk_abc import control_pca_smooth
     from cell_blend_effects import WEIGHTS, blend, fill_dead_rows
@@ -203,6 +207,11 @@ def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False):
     if spec.get('inc_corpora'):
         cfg = dict(cfg, corpora=list(spec['inc_corpora']))
     inc_full = HybridPredictor(cfg, held_out=spec['held_out']).predict(targets, p_full)
+    if own_zero:
+        for r, t in enumerate(targets):
+            j = apos.get(t)
+            if j is not None:
+                inc_full[r, j] = 0.0
     weights = dict(WEIGHTS)
     weights.update(spec['boosts'])
     for name in spec['drop']:
@@ -219,6 +228,16 @@ def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False):
         cpm_full[ix[keep]] = cpm_of(counts)[keep]
         cell_full, filled = fill_dead_rows(cell_full, inc_blend, fused, cpm_full)
         print(f'  dead-head fallback filled {len(filled)} of {len(dead_idx)} silent targets', flush=True)
+    if v7 is not None:
+        nc = np.linalg.norm(cell_full, axis=1)
+        nv = np.linalg.norm(v7, axis=1)
+        both = (nc > 0) & (nv > 0)
+        cos = np.einsum('ij,ij->i', cell_full[both], v7[both]) / (nc[both] * nv[both])
+        mixed = (1 - v7_w) * cell_full[both] / nc[both, None] + v7_w * v7[both] / nv[both, None]
+        cell_full = cell_full.copy()
+        cell_full[both] = mixed / np.maximum(np.linalg.norm(mixed, axis=1, keepdims=True), 1e-12) * nc[both, None]
+        print(f'  VM1: v7 mixed at {v7_w} into {int(both.sum())} of {len(targets)} rows; median cosine(cell, v7) '
+              f'{np.median(cos):.3f}', flush=True)
     c = np.zeros((len(targets), len(genes)))
     c[:, keep] = cell_full[:, ix[keep]]
     inc = np.zeros((len(targets), len(genes)))
@@ -354,7 +373,15 @@ def heads(a):
         targets, genes, counts = fixture(ctx)
         print(f'\n== {ctx}: {len(targets)} targets x {len(genes)} genes, {counts.shape[0]} visible controls', flush=True)
         dead_idx = dead_subset(targets, a.dead_frac)
-        c, inc, weights = raw_head(ctx, targets, genes, counts, dead_idx=dead_idx, fallback=bool(a.fallback))
+        v7 = None
+        if a.v7_dir:
+            with np.load(Path(a.v7_dir) / f'{ctx}.npz') as z:
+                if list(z['targets'].astype(str)) != list(targets) or not np.array_equal(z['genes'].astype(str),
+                                                                                        challenge.axis().astype(str)):
+                    raise ValueError(f'{ctx}: v7 predictions do not match the fixture targets / challenge axis')
+                v7 = z['pred'].astype(np.float64)
+        c, inc, weights = raw_head(ctx, targets, genes, counts, dead_idx=dead_idx, fallback=bool(a.fallback),
+                                   own_zero=bool(a.inc_own_zero), v7=v7, v7_w=a.v7_w)
         print(f'  raw head built ({time.time() - t0:.0f}s); sources {weights}', flush=True)
         cpm = cpm_of(counts)
         tested = cpm > 5.0
@@ -420,6 +447,8 @@ def heads(a):
         dead_mask[list(dead_idx)] = True
         meta['dead_targets'] = [targets[i] for i in dead_idx]
         meta['lineage_generic'] = generic_meta
+        meta['inc_own_zero'] = bool(a.inc_own_zero)
+        meta['v7'] = {'dir': a.v7_dir, 'w': a.v7_w} if a.v7_dir else None
         np.savez_compressed(root / f'heads{a.suffix}.npz', targets=np.array(targets), genes=genes, c=c.astype(np.float32),
                             L_base=L_base.astype(np.float32), L_cand=L_cand.astype(np.float32),
                             call_lfc=C.astype(np.float32), priority=prio.astype(np.float32),
@@ -611,6 +640,10 @@ def main():
     p.add_argument('--generic', default='', choices=['', 'adherent', 'blood'],
                    help='heads: LG1 lineage generic (own family excluded) applied as production applies a shared response')
     p.add_argument('--generic-strength', type=float, default=0.4)
+    p.add_argument('--inc-own-zero', type=int, default=0,
+                   help="heads: OG1, zero each target's own gene in the incumbent (cell blend input and pooled stand-in)")
+    p.add_argument('--v7-dir', default='', help='heads: VM1, <dir>/<ctx>.npz v7 predictions mixed into the cell blend')
+    p.add_argument('--v7-w', type=float, default=0.3)
     a = p.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if a.step == 'tables':

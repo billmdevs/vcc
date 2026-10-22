@@ -50,6 +50,21 @@ def fill_dead_rows(cell, lfc, fused, cpm, min_cpm=0.5):
     return out, np.flatnonzero(dead)
 
 
+def mix_model(cell, pred, w):
+    """VM1 (10-22): the entry model's unit prediction mixed into the per-cell head, row norms kept.
+
+    c' = |c| unit((1 - w) unit(c) + w unit(pred)) on rows where both are non-zero; other rows unchanged. Sign agreement
+    is what the DE head carries, and sign(log2(q/p)) = sign(log1p(TS q) - log1p(TS p)), so the pooled-space model
+    direction can be mixed into the log2-space head as the fused sources already are. Returns (cell, rows mixed)."""
+    nc = np.linalg.norm(cell, axis=1)
+    nm = np.linalg.norm(pred, axis=1)
+    both = (nc > 0) & (nm > 0)
+    out = cell.copy()
+    mixed = (1 - w) * cell[both] / nc[both, None] + w * pred[both] / nm[both, None]
+    out[both] = mixed / np.maximum(np.linalg.norm(mixed, axis=1, keepdims=True), 1e-12) * nc[both, None]
+    return out, np.flatnonzero(both)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--incumbent-dir', type=Path, default=DATA / 'submissions/20260929_cap_grade/effects')
@@ -70,6 +85,9 @@ def main():
                         "journal 10-08: nmae 0.9147 -> 0.9109, reach 0.2273 -> 0.2301 at gamma 1)")
     p.add_argument('--dead-fallback', type=int, default=0,
                    help='1: targets with an all-zero incumbent row get the fused direction (DH1, 10-22); 0 = shipped')
+    p.add_argument('--model-dir', type=Path, default=None,
+                   help='VM1 (10-22): <dir>/<ctx>.npz entry-model predictions (the v7 END model) mixed into the head')
+    p.add_argument('--model-w', type=float, default=0.0, help='VM1 mix weight (0 = shipped; fixtures 0.3)')
     a = p.parse_args()
     weights = dict(WEIGHTS)
     for item in filter(None, a.source_weight.split(',')):
@@ -104,6 +122,14 @@ def main():
             out, filled = fill_dead_rows(out, lfc, fused_cache[key], cpm)
             meta.setdefault('dead_fallback', {})[ctx] = [str(targets[i]) for i in filled]
             print(ctx, 'dead-head fallback filled', [str(targets[i]) for i in filled], flush=True)
+        if a.model_w > 0:
+            with np.load(a.model_dir / f'{ctx}.npz') as f:
+                mt, mg, mp = f['targets'].astype(str), f['genes'].astype(str), f['pred'].astype(np.float64)
+            if not ((mt == targets).all() and (mg == genes).all()):
+                raise ValueError(f'{ctx}: --model-dir targets/genes do not match the incumbent effects')
+            out, rows = mix_model(out, mp, a.model_w)
+            meta.setdefault('model_mix', {})[ctx] = {'dir': str(a.model_dir), 'w': a.model_w, 'rows': int(len(rows))}
+            print(ctx, f'VM1: entry model mixed at {a.model_w} into {len(rows)} rows', flush=True)
         np.savez_compressed(a.out_dir / f'{ctx}.npz', targets=targets, genes=genes, lfc=out)
         cos = [(out[i] @ lfc[i]) / (np.linalg.norm(out[i]) * np.linalg.norm(lfc[i]))
                for i in range(len(lfc)) if np.linalg.norm(lfc[i]) > 0]
