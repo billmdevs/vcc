@@ -264,6 +264,24 @@ def weak_source_blend(direction, source, base, targets, genes, weight=0.5, share
     return out, int(use.sum())
 
 
+def cov_ramp(ncov, k):
+    """CX2 (10-22): per-target multiplier of the entry-model mix weights, clip((ncov - 1) / k, 0, 1) for a target covered
+    by ncov corpus screens (1 everywhere when k <= 0). Held out on the 13-view pooled screen, v3 / v7 rows built from one
+    or two screens hurt the pooled row; k = 3 passed (JOURNAL 10-22 15:48)."""
+    ncov = np.asarray(ncov, dtype=np.float64)
+    if k <= 0:
+        return np.ones_like(ncov)
+    return np.clip((ncov - 1.0) / k, 0.0, 1.0)
+
+
+def corpus_coverage(targets, corpus_dir):
+    """Number of corpus screens measuring each target (every screen counts: the final contexts are new lines)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from xcontext_gate import Corpus
+    c = Corpus(corpus_dir)
+    return np.array([sum(t in c.rows(s) for s in c.screens) for t in targets], dtype=np.int64)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--incumbent-dir', type=Path, default=DATA / 'submissions/20260929_cap_grade/effects')
@@ -317,6 +335,10 @@ def main():
     p.add_argument('--model-end-w', type=float, default=0.0,
                    help='if > 0, mix unit(pred) into each FINAL pooled row (after the weak transform) at this weight, '
                         'row norm kept (v5 end mix)')
+    p.add_argument('--model-cov-ramp-k', type=int, default=0,
+                   help='CX2 (10-22): scale both model mix weights per target by clip((ncov - 1) / k, 0, 1), ncov = corpus '
+                        'screens covering the target; 0 = off (shipped)')
+    p.add_argument('--corpus', type=Path, default=DATA / 'corpus_xctx', help='corpus for --model-cov-ramp-k')
     p.add_argument('--weak-nbr-rel', type=float, default=1.0)
     p.add_argument('--weak-source-blend', type=float, default=0.0,
                    help="if > 0, blend --weak-source's own direction into the weakest --weak-source-share of rows at this "
@@ -383,6 +405,11 @@ def main():
         fused = np.maximum(base[None, :] + fused, 0.0) - base[None, :]
         nI = np.linalg.norm(inc, axis=1, keepdims=True)
         nF = np.linalg.norm(fused, axis=1, keepdims=True)
+        if a.model_cov_ramp_k > 0:
+            ncov = corpus_coverage(list(targets), a.corpus)
+            ramp = cov_ramp(ncov, a.model_cov_ramp_k)
+            meta.setdefault('model_cov_ramp', {'k': a.model_cov_ramp_k, 'corpus': str(a.corpus)})[ctx] = {
+                'targets_below_full': {str(t): float(r) for t, r in zip(targets, ramp) if r < 1.0}}
         u = (1 - a.lam) * inc / np.maximum(nI, 1e-12) + a.lam * fused / np.maximum(nF, 1e-12)
         u = u / np.maximum(np.linalg.norm(u, axis=1, keepdims=True), 1e-12)
         if a.direction_weights:
@@ -402,7 +429,12 @@ def main():
                 raise ValueError(f'{ctx}: --model-dir targets/genes do not match the effects')
             nm = np.linalg.norm(mp, axis=1, keepdims=True)
             has = nm[:, 0] > 0
-            mix = (1 - a.model_w) * u[has] + a.model_w * mp[has] / nm[has]
+            if a.model_cov_ramp_k > 0:
+                wv = a.model_w * ramp
+                has = has & (wv > 0)
+                mix = (1 - wv[has, None]) * u[has] + wv[has, None] * mp[has] / nm[has]
+            else:
+                mix = (1 - a.model_w) * u[has] + a.model_w * mp[has] / nm[has]
             u[has] = mix / np.maximum(np.linalg.norm(mix, axis=1, keepdims=True), 1e-12)
             meta['model_blend'] = {'dir': str(a.model_dir), 'w': a.model_w}
             meta.setdefault('model_rows', {})[ctx] = int(has.sum())
@@ -465,7 +497,12 @@ def main():
             nd = np.linalg.norm(direction, axis=1, keepdims=True)
             nm = np.linalg.norm(mp, axis=1, keepdims=True)
             has = (nd[:, 0] > 0) & (nm[:, 0] > 0)
-            mix = (1 - a.model_end_w) * direction[has] / nd[has] + a.model_end_w * mp[has] / nm[has]
+            if a.model_cov_ramp_k > 0:
+                we = a.model_end_w * ramp
+                has = has & (we > 0)
+                mix = (1 - we[has, None]) * direction[has] / nd[has] + we[has, None] * mp[has] / nm[has]
+            else:
+                mix = (1 - a.model_end_w) * direction[has] / nd[has] + a.model_end_w * mp[has] / nm[has]
             direction[has] = mix / np.maximum(np.linalg.norm(mix, axis=1, keepdims=True), 1e-12) * nd[has]
             meta['model_end'] = {'dir': str(a.model_end_dir or a.model_dir), 'w': a.model_end_w}
             meta.setdefault('model_end_rows', {})[ctx] = int(has.sum())

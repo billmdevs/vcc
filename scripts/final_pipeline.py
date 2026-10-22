@@ -236,6 +236,11 @@ def main():
                         'myeloid/lymphoid line, epithelial otherwise) at --sr-epithelial; \'\' = shipped (none)')
     p.add_argument('--jz-l1opt', type=int, default=0,
                    help='condition l1opt on joint public evidence (`abc_call_consensus.py --joint-z`, H1 nmae -0.0073)')
+    p.add_argument('--model-cov-ramp-k', type=int, default=0,
+                   help='CX2 (10-22): pooled entry-model mix weights scaled per target by clip((ncov - 1) / k, 0, 1) '
+                        '(screen: k 3 passed); 0 = shipped')
+    p.add_argument('--cell-model-mask', type=int, default=0,
+                   help='VM1m (10-22): restrict the DE-head model mix to the head support (no new non-zero genes)')
     p.add_argument('--cell-model-w', type=float, default=0.0,
                    help='VM1 (10-22): mix the END entry model (v7) into the DE head at this weight (fixtures 0.3); '
                         '0 = shipped')
@@ -334,7 +339,9 @@ def main():
     if a.cell_model_w > 0:                  # VM1: the END model mixed into the DE head (entry models trained first)
         _, end_dir_vm, _ = entry_models()
         cell_cmd += ['--model-dir', end_dir_vm, '--model-w', a.cell_model_w]
-        record['cell_model'] = {'dir': str(end_dir_vm), 'w': a.cell_model_w}
+        if a.cell_model_mask:
+            cell_cmd += ['--model-mask-support', 1]
+        record['cell_model'] = {'dir': str(end_dir_vm), 'w': a.cell_model_w, 'mask_support': bool(a.cell_model_mask)}
     extra = [x for x in a.extra_sources.split(',') if x]
     weights_for = {c: ','.join(extra + record['matches'][c]) for c in contexts}
     groups = {}
@@ -400,6 +407,8 @@ def main():
                                  'end_v7': a.entry_model_end_v7, 'end_kind': end_kind}
         bulk_cmd += ['--model-dir', model_dir or end_dir, '--model-w', a.entry_model_w,
                      '--model-end-w', a.entry_model_end_w]
+        if a.model_cov_ramp_k > 0:
+            bulk_cmd += ['--model-cov-ramp-k', a.model_cov_ramp_k]
         if end_dir is not None:
             bulk_cmd += ['--model-end-dir', end_dir]
     if record['depmap_ids']:

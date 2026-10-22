@@ -1,3 +1,57 @@
+## 2026-10-22 (Claude, 17:37 UTC) — VM1m (masked v7) FAILS the pre-registered rule on H1; the unmasked candidate stays
+
+Cached v7, no retraining; support invariant verified on every view (no row gained non-zero genes). Harness-scaled,
+seeds 0-1 (`fixture_compare.py vm1m | vmlgm | mask`):
+| | H1 | HepG2 | Jurkat-20 | Jurkat-32 | RPE1 | K562 |
+|---|---|---|---|---|---|---|
+| VM1m vs default | **-0.00499** | +0.02208 | +0.02046 | | | |
+| VMLGm vs LG1 alone | | +0.01621 | +0.04315 | +0.01470 | +0.01212 | +0.02869 |
+| masked - unmasked, VM1 setting | **-0.00415** | +0.00177 | +0.00166 | | | |
+| masked - unmasked, VMLG setting | | +0.00324 | +0.00252 | +0.00403 | +0.00440 | -0.00159 |
+Rule: (a) masked - unmasked >= -0.002 on H1 -> **-0.00415, FAIL**; >= -0.002 on the VMLG bar views -> +0.00336 OK;
+(b) VM1's bar -> H1 -0.00499 < -0.003, **FAIL** (VMLG's bar +0.02143 passes); (c) support invariant holds. **Masked
+does not replace unmasked; both reported, Bill decides.** Reading: masking concentrates v7's unit norm on the head's
+support, i.e. a larger effective mix weight on expressed genes -- more of what helps the unmatched lines (HepG2 /
+Jurkat / RPE1), more of what H1 (matched stem fixture, VM1 alone -0.0008) does not want. On H1 the unmasked expansion
+(non-zero entries below CPM 0.5, shifted l1opt deciles / DC2 features) measured better than the masked mix.
+**Status:** the staged 10-23 candidate stays the unmasked `final_dh_lg_vm` (sha 8ce5a7f7...6192); a masked build
+(`--cell-model-mask 1`) is one rebuild away (~30 min) if Bill prefers it. Nothing submitted.
+
+## 2026-10-22 (Claude, 17:25 UTC) — CX2 wired (off by default); VM1m support switch wired; commits 721d1fd / bea52f3
+
+Bill: commit the VM1 work (done: 721d1fd; the older journal-referenced analysis scripts in bea52f3; tree clean), and
+wire CX2 as an option.
+- **CX2:** `blend_bulk_abc.py --model-cov-ramp-k K` (default 0): both pooled entry-model mix weights scaled per target
+  by `cov_ramp` = clip((ncov - 1) / K, 0, 1), ncov = corpus_xctx screens measuring the target (all count for a new
+  line); `final_pipeline.py --model-cov-ramp-k` passes it through (not in any recipe). Checks on D (f22b's inputs):
+  ramp off reproduces f22b's bulk/D.npz exactly; ramp forced to 1 everywhere reproduces it exactly; K = 3 lowers
+  LTO1 / STK3 to 1/3 and C5orf22 / LENG1 / RAB26 to 2/3 (ANG / DPY30 have no model rows). Stage diff: only those 5
+  rows differ through every transform; all 300 saved log2 rows differ only because the incumbent-matched global scale
+  moves 19.6156 -> 19.5804 (-0.18%) and the log2 conversion clips at zero expression (so log2 cosines are not a
+  measure here; B/claim calibration absorbs the global scale).
+- **VM1m switch:** `cell_blend_effects.py --model-mask-support 1` / `mix_model(..., mask_support=True)`,
+  `final_pipeline.py --cell-model-mask 1` (default off). Tests: 135 pass (`tests/test_cov_ramp.py`, masked-mix test).
+
+## 2026-10-22 (Claude, 17:13 UTC) — VM1 support expansion confirmed; masked VM1 (VM1m / VMLGm) PRE-REGISTERED
+
+Bill: `mix_model` mixes a DENSE v7 row into a head that is zero off the incumbent's support (control CPM >= 0.5; `blend`
+masks the fused sources to it), so every gene becomes non-zero. **Confirmed on the staged build** (final_dh_lg_vm vs
+f22b): non-zero genes per row, median, D cell_raw 9,929 -> 18,533, after percell_finish 10,299 -> 18,533 (E, F the
+same pattern); the DC2 head carries |lfc| ~0.0096 on ~6,800-7,200 genes with CPM < 0.5 per row (tested genes 0.26).
+**Correction:** the 16:44 drop in the shared response's live sign-flip share (11.6 / 9.7 / 9.5% -> 6.7 / 5.8 / 5.8%)
+is the denominator (`live = cell != 0` grew from ~11k to 18,533 genes; the generic is non-zero on 6,045), NOT
+agreement between v7 and the generic as I told Bill. Knock-on effects of the expansion (not measured separately):
+l1opt's |c| decile edges over non-zero entries, DC2's within-row features (trained on heads that are zero below CPM
+0.5), non-zero lfc on untested genes, and v7's unit norm spread over unexpressed genes on full-axis contexts (H1,
+D/E/F; HepG2 / Jurkat views slice to their own genes after the mix).
+**Test (cached v7 predictions, no retraining):** VM1m = VM1 with pred masked to the head's support before
+normalising (pred = 0 where cell == 0), so the mix never adds support. Arms exactly as VM1 / VMLG: H1, HepG2, Jurkat vs
+the default; HepG2 / Jurkat-20 / Jurkat-32 (DC2) and RPE1 / K562 (l1opt) on the LG1 heads vs LG1 alone; seeds 0-1.
+**Rule (Bill's "improves or holds"):** masked replaces unmasked in the 10-23 candidate if (a) masked minus unmasked >=
+-0.002 on H1 (VM1 setting) AND >= -0.002 target-weighted on the VMLG bar views, (b) masked still passes VM1's bar
+(H1 + HepG2 > 0, neither < -0.003) and VMLG's bar (> 0, HepG2 >= -0.003), and (c) the support invariant holds
+(non-zero count per row unchanged by the mix, checked). Otherwise both are reported and Bill decides.
+
 ## 2026-10-22 (Claude, 17:11 UTC) — Bill: final_dh_lg_vm stays staged; f22b remains the final entry
 
 Bill: "Not yet: keep final_dh_lg_vm staged; f22b stays the final entry for now." Nothing submitted. The candidate

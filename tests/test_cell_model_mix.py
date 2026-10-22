@@ -28,3 +28,16 @@ def test_mix_direction():
     assert np.allclose(out[0], expect)
     same, _ = mix_model(cell, pred, 0.0)
     assert np.allclose(same, cell)
+
+
+def test_mask_support_keeps_the_head_support():
+    rng = np.random.default_rng(1)
+    cell = rng.normal(size=(3, 40))
+    cell[:, 25:] = 0.0                              # genes outside the incumbent's support
+    pred = rng.normal(size=(3, 40))                 # dense model prediction
+    out, rows = mix_model(cell, pred, 0.3, mask_support=True)
+    assert list(rows) == [0, 1, 2]
+    assert np.array_equal(out != 0, cell != 0)
+    assert np.allclose(np.linalg.norm(out, axis=1), np.linalg.norm(cell, axis=1))
+    loose, _ = mix_model(cell, pred, 0.3)           # unmasked: the dense prediction adds support
+    assert (loose[:, 25:] != 0).all()

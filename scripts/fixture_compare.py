@@ -165,5 +165,40 @@ def vmlg():
     show('VMLG additional evidence (production l1opt sizes)', pairs, {'RPE1+K562': ['RPE1', 'K562']})
 
 
+def vm1m():
+    vs_default('vm1m', '_vm1m', 'VM1m: v7 masked to the head support, mixed at 0.3, vs the final default')
+
+
+def vmlgm():
+    lg = res('lg')
+    r = res('vmlgm')
+    pairs = {'HEPG2': [(r.get(f'HEPG2_lgavmm/cand2_nblib{sfx(s)}'), lg.get(f'HEPG2_lga/cand2_nblib{sfx(s)}')) for s in (0, 1)],
+             'JURKAT': [(r.get(f'JURKAT_lgbvmm/cand2_nblib{sfx(s)}'), lg.get(f'JURKAT_lgb/cand2_nblib{sfx(s)}')) for s in (0, 1)],
+             'JURKAT32': [(r.get(f'JURKAT32_lgbvmm/cand2_nblib{sfx(s)}'), lg.get(f'JURKAT32_lgb/cand2_nblib{sfx(s)}'))
+                          for s in (0, 1)]}
+    show('VMLGm: masked v7 on top of LG1 vs LG1 alone (DC2 views = the bar)', pairs,
+         {'bar (HepG2+Jurkat20+Jurkat32)': ['HEPG2', 'JURKAT', 'JURKAT32']})
+    pairs = {'RPE1': [(r.get(f'RPE1_lgavmm/base_nblib{sfx(s)}'), lg.get(f'RPE1_lga/base_nblib{sfx(s)}')) for s in (0, 1)],
+             'K562': [(r.get(f'K562_lgbvmm/base_nblib{sfx(s)}'), lg.get(f'K562_lgb/base_nblib{sfx(s)}')) for s in (0, 1)]}
+    show('VMLGm additional evidence (production l1opt sizes)', pairs, {'RPE1+K562': ['RPE1', 'K562']})
+
+
+def mask():
+    a, b = res('vm1m'), res('vm1')
+    pairs = {ctx: [(a.get(f'{ctx}_vm1m/cand2_nblib{sfx(s)}'), b.get(f'{ctx}_vm1/cand2_nblib{sfx(s)}')) for s in (0, 1)]
+             for ctx in ('H1', 'HEPG2', 'JURKAT')}
+    show('MASKED minus UNMASKED, VM1 setting', pairs, {'H1 (rule a)': ['H1']})
+    a, b = res('vmlgm'), res('vmlg')
+    pairs = {'HEPG2': [(a.get(f'HEPG2_lgavmm/cand2_nblib{sfx(s)}'), b.get(f'HEPG2_lgavm/cand2_nblib{sfx(s)}')) for s in (0, 1)],
+             'JURKAT': [(a.get(f'JURKAT_lgbvmm/cand2_nblib{sfx(s)}'), b.get(f'JURKAT_lgbvm/cand2_nblib{sfx(s)}')) for s in (0, 1)],
+             'JURKAT32': [(a.get(f'JURKAT32_lgbvmm/cand2_nblib{sfx(s)}'), b.get(f'JURKAT32_lgbvm/cand2_nblib{sfx(s)}'))
+                          for s in (0, 1)],
+             'RPE1': [(a.get(f'RPE1_lgavmm/base_nblib{sfx(s)}'), b.get(f'RPE1_lgavm/base_nblib{sfx(s)}')) for s in (0, 1)],
+             'K562': [(a.get(f'K562_lgbvmm/base_nblib{sfx(s)}'), b.get(f'K562_lgbvm/base_nblib{sfx(s)}')) for s in (0, 1)]}
+    show('MASKED minus UNMASKED, VMLG setting', pairs, {'VMLG bar views (rule a)': ['HEPG2', 'JURKAT', 'JURKAT32'],
+                                                        'extra views': ['RPE1', 'K562']})
+
+
 if __name__ == '__main__':
-    {'dh1': dh1, 'lg1': lg1, 'dm4': dm4, 'dm4lg': dm4lg, 'og1': og1, 'vm1': vm1, 'vmlg': vmlg}[sys.argv[1]]()
+    {'dh1': dh1, 'lg1': lg1, 'dm4': dm4, 'dm4lg': dm4lg, 'og1': og1, 'vm1': vm1, 'vmlg': vmlg, 'vm1m': vm1m,
+     'vmlgm': vmlgm, 'mask': mask}[sys.argv[1]]()

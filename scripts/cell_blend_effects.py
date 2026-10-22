@@ -50,12 +50,14 @@ def fill_dead_rows(cell, lfc, fused, cpm, min_cpm=0.5):
     return out, np.flatnonzero(dead)
 
 
-def mix_model(cell, pred, w):
+def mix_model(cell, pred, w, mask_support=False):
     """VM1 (10-22): the entry model's unit prediction mixed into the per-cell head, row norms kept.
 
     c' = |c| unit((1 - w) unit(c) + w unit(pred)) on rows where both are non-zero; other rows unchanged. Sign agreement
     is what the DE head carries, and sign(log2(q/p)) = sign(log1p(TS q) - log1p(TS p)), so the pooled-space model
     direction can be mixed into the log2-space head as the fused sources already are. Returns (cell, rows mixed)."""
+    if mask_support:                        # VM1m: the mix adds no support (pred is 0 where the head is 0)
+        pred = np.where(cell == 0, 0.0, pred)
     nc = np.linalg.norm(cell, axis=1)
     nm = np.linalg.norm(pred, axis=1)
     both = (nc > 0) & (nm > 0)
@@ -88,6 +90,8 @@ def main():
     p.add_argument('--model-dir', type=Path, default=None,
                    help='VM1 (10-22): <dir>/<ctx>.npz entry-model predictions (the v7 END model) mixed into the head')
     p.add_argument('--model-w', type=float, default=0.0, help='VM1 mix weight (0 = shipped; fixtures 0.3)')
+    p.add_argument('--model-mask-support', type=int, default=0,
+                   help='VM1m: mask the model prediction to the head support before mixing (no new non-zero genes)')
     a = p.parse_args()
     weights = dict(WEIGHTS)
     for item in filter(None, a.source_weight.split(',')):
@@ -127,8 +131,12 @@ def main():
                 mt, mg, mp = f['targets'].astype(str), f['genes'].astype(str), f['pred'].astype(np.float64)
             if not ((mt == targets).all() and (mg == genes).all()):
                 raise ValueError(f'{ctx}: --model-dir targets/genes do not match the incumbent effects')
-            out, rows = mix_model(out, mp, a.model_w)
-            meta.setdefault('model_mix', {})[ctx] = {'dir': str(a.model_dir), 'w': a.model_w, 'rows': int(len(rows))}
+            support = (out != 0).sum(axis=1)
+            out, rows = mix_model(out, mp, a.model_w, mask_support=bool(a.model_mask_support))
+            meta.setdefault('model_mix', {})[ctx] = {'dir': str(a.model_dir), 'w': a.model_w, 'rows': int(len(rows)),
+                                                     'mask_support': bool(a.model_mask_support),
+                                                     'support_median_before_after': [float(np.median(support)),
+                                                                                     float(np.median((out != 0).sum(axis=1)))]}
             print(ctx, f'VM1: entry model mixed at {a.model_w} into {len(rows)} rows', flush=True)
         np.savez_compressed(a.out_dir / f'{ctx}.npz', targets=targets, genes=genes, lfc=out)
         cos = [(out[i] @ lfc[i]) / (np.linalg.norm(out[i]) * np.linalg.norm(lfc[i]))

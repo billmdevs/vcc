@@ -180,7 +180,8 @@ def dead_subset(targets, frac):
     return [i for i, t in enumerate(targets) if zlib.crc32(t.encode()) % k == 0]
 
 
-def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False, own_zero=False, v7=None, v7_w=0.3):
+def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False, own_zero=False, v7=None, v7_w=0.3,
+             v7_mask=False):
     """Production's per-cell head construction on the fixture (full axis first, as production, then the fixture genes).
 
     `dead_idx` (DH1 simulation) zeroes those targets' incumbent rows for the CELL BLEND only -- the returned bulk
@@ -229,6 +230,9 @@ def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False, own_zero=
         cell_full, filled = fill_dead_rows(cell_full, inc_blend, fused, cpm_full)
         print(f'  dead-head fallback filled {len(filled)} of {len(dead_idx)} silent targets', flush=True)
     if v7 is not None:
+        support_before = (cell_full != 0).sum(axis=1)
+        if v7_mask:                         # VM1m (10-22): v7 restricted to the head's support before normalising
+            v7 = np.where(cell_full == 0, 0.0, v7)
         nc = np.linalg.norm(cell_full, axis=1)
         nv = np.linalg.norm(v7, axis=1)
         both = (nc > 0) & (nv > 0)
@@ -236,8 +240,11 @@ def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False, own_zero=
         mixed = (1 - v7_w) * cell_full[both] / nc[both, None] + v7_w * v7[both] / nv[both, None]
         cell_full = cell_full.copy()
         cell_full[both] = mixed / np.maximum(np.linalg.norm(mixed, axis=1, keepdims=True), 1e-12) * nc[both, None]
-        print(f'  VM1: v7 mixed at {v7_w} into {int(both.sum())} of {len(targets)} rows; median cosine(cell, v7) '
-              f'{np.median(cos):.3f}', flush=True)
+        support_after = (cell_full != 0).sum(axis=1)
+        print(f'  VM1{"m" if v7_mask else ""}: v7 mixed at {v7_w} into {int(both.sum())} of {len(targets)} rows; '
+              f'median cosine(cell, v7) {np.median(cos):.3f}; support per row median {np.median(support_before):.0f} '
+              f'-> {np.median(support_after):.0f} (rows with grown support: {int((support_after > support_before).sum())})',
+              flush=True)
     c = np.zeros((len(targets), len(genes)))
     c[:, keep] = cell_full[:, ix[keep]]
     inc = np.zeros((len(targets), len(genes)))
@@ -381,7 +388,7 @@ def heads(a):
                     raise ValueError(f'{ctx}: v7 predictions do not match the fixture targets / challenge axis')
                 v7 = z['pred'].astype(np.float64)
         c, inc, weights = raw_head(ctx, targets, genes, counts, dead_idx=dead_idx, fallback=bool(a.fallback),
-                                   own_zero=bool(a.inc_own_zero), v7=v7, v7_w=a.v7_w)
+                                   own_zero=bool(a.inc_own_zero), v7=v7, v7_w=a.v7_w, v7_mask=bool(a.v7_mask))
         print(f'  raw head built ({time.time() - t0:.0f}s); sources {weights}', flush=True)
         cpm = cpm_of(counts)
         tested = cpm > 5.0
@@ -448,7 +455,7 @@ def heads(a):
         meta['dead_targets'] = [targets[i] for i in dead_idx]
         meta['lineage_generic'] = generic_meta
         meta['inc_own_zero'] = bool(a.inc_own_zero)
-        meta['v7'] = {'dir': a.v7_dir, 'w': a.v7_w} if a.v7_dir else None
+        meta['v7'] = {'dir': a.v7_dir, 'w': a.v7_w, 'mask_support': bool(a.v7_mask)} if a.v7_dir else None
         np.savez_compressed(root / f'heads{a.suffix}.npz', targets=np.array(targets), genes=genes, c=c.astype(np.float32),
                             L_base=L_base.astype(np.float32), L_cand=L_cand.astype(np.float32),
                             call_lfc=C.astype(np.float32), priority=prio.astype(np.float32),
@@ -644,6 +651,7 @@ def main():
                    help="heads: OG1, zero each target's own gene in the incumbent (cell blend input and pooled stand-in)")
     p.add_argument('--v7-dir', default='', help='heads: VM1, <dir>/<ctx>.npz v7 predictions mixed into the cell blend')
     p.add_argument('--v7-w', type=float, default=0.3)
+    p.add_argument('--v7-mask', type=int, default=0, help='heads: VM1m, mask v7 to the head support before mixing')
     a = p.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if a.step == 'tables':
