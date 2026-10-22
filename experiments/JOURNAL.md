@@ -1,3 +1,82 @@
+## 2026-10-22 (Claude, 15:07 UTC) — CX1 and LB1 RESULTS: no corpus change, no lineage boosts for 10-23
+
+`scripts/panel_screen_cx_lb.py`, outputs `campaign/20261023/screens/{cx1,lb_htert,lb_blood}.json|log`. scaled =
+dpds/SP - dmse_off/SM, mse at the reference arm's fitted scale; arm minus reference.
+**CX1 -- single-screen corpus coverage HURTS the pooled row (decision: no corpus change).** 'absent' (v3 / v7 rows
+zeroed for the 44 targets with exactly one allowed corpus screen) minus production: on those targets, target-weighted
+**+0.10116** (absent better) -- hct116 panel +0.109 (n 2), hek293t panel +0.336 (n 3), gwps panel -0.003 (n 1), hct116
+top-300 +0.174 (n 7), hek293t top-300 +0.052 (n 21), gwps top-300 +0.103 (n 2), telohaec top-300 -0.014 (n 7), kolf
+top-300 +0.812 (n 1); whole views +0.00121 mean, none below -0.002 (4 views have no such target). The cached v7 rows
+of these targets include v7's co-dependency feature, so "v7 / codep on a one-screen target" is covered by the same
+result. Including ANG / DPY30 (one corpus screen each, kolf2026) would put them in exactly this regime; production's
+current treatment (no model mix) is the better one by this evidence. Not tested: a co-dependency-only prediction for a
+zero-screen target, and kolf2026-only DE-side evidence (joint z, DC2) for them. D/E/F has no other one-screen target
+(LTO1 / STK3 have two).
+**LB1 -- lineage boosts (pooled only): blood FAILS, HTERT passes only formally and is moot for D/E/F.**
+- Blood (tcell x3 at 2 on held-out K562): GWPS panel [leaky] -0.00641 (mse +0.0064), GWPS top-300 -0.00030, VIPerturb
+  panel **-0.02060** (pds -0.0093); mean -0.00910, two views < -0.002 -> FAIL.
+- HTERT (replogle_rpe1 at 2 on held-out TeloHAEC): panel view unchanged to the last digit (RPE1 covers none of its 53
+  targets), top-300 +0.00110 (pds +0.0001, mse -0.0008); mean +0.00055, none < -0.002 -> passes formally. But
+  replogle_rpe1 covers **0 of 300** D/E/F targets (load_source, min_cells 20), so the boost cannot change F. The
+  hTERT source that does cover D/E/F is TeloHAEC (56 targets); a TeloHAEC boost has no held-out hTERT destination in
+  the screen caches (RPE1 caches would need new v3 / v7 training).
+**For 10-23:** neither item yields a change; f22b stands. (Tally of D/E/F target coverage for reference: tcell_rest
+287, viperturb_k562 281, replogle_k562_gwps 275, telohaec 56, replogle_rpe1 0.)
+
+## 2026-10-22 (Claude, 14:56 UTC) — For the 10-23 candidate: ANG/DPY30 diagnosis; CX1 and LB1 PRE-REGISTERED (before any run)
+
+Bill (after f22b): (1) why ANG / DPY30 have 0 corpus_xctx screens and tiny pooled norms, and whether including them
+(min_cells 20) or a codep / median-agreement fallback helps; (2) lineage source boosts on the pooled screen.
+**Diagnosis (measured, not assumed):**
+- ANG / DPY30 are the only D/E/F targets absent from corpus_xctx (18,509 targets; min_cells 40, min_screens 2). Each
+  passes 40 cells in exactly ONE corpus screen (kolf2026: ANG 118+118, DPY30 84+96); ANG's VIPerturb cells (28+25) are
+  in the unfiltered screen the corpus does not use; DPY30's GWPS cells (4+6) fail even min_cells 20. They were dropped
+  because the corpus's "challenge panel rides along with one screen" rule used the A/B/C panel at build time. So the
+  binding rule is min_screens 2 + the A/B/C ride-along, not 40 vs 20 cells.
+- Consequences confirmed in f22b's build: entry-model rows 298 / 300 per context (v3 into u and v7 at the end skip
+  ANG / DPY30); their joint-z public evidence and DC2 evidence features are zero.
+- **The tiny pooled norms are a log2-ratio artifact, not an amplitude crush.** Production's `blend_bulk_abc.py` run
+  for D with stage hooks (reproduces f22b's bulk/D.npz exactly; `campaign/20261023/cx1/decompose_bulk.py`): raw fused
+  norm ANG 4.00 / DPY30 7.92 (median 1.95); agreement ANG -0.006 (2 sources: kolf2026, viperturb_k562), DPY30 undefined
+  (kolf2026 only) -> both floored at 0.02 vs median 0.036 (67 / 300 targets are floored on D); after amplitude and
+  control PCA ANG 0.053 / DPY30 0.113 vs median 0.061 -- normal in the scored log1p(TS p) space; weak transforms leave
+  them unchanged. Only the saved log2 fold-change differs (2.0 / 6.3 vs 69): their pure-source directions (no incumbent,
+  no v3 / v7 component) barely touch the low-expressed genes that dominate log2 norms. So no amplitude fallback is
+  warranted by this; what corpus inclusion would change is their direction (v3 / v7 mixes) and their DE-side evidence.
+**CX1 (pre-registered):** the value of single-screen corpus coverage, held out, on the 13-view pooled screen
+(`scripts/panel_screen_cx_lb.py --test cx1`): reference = production's pooled config (r21a / f22b: BREADTH minus own
+family and lab, incumbent proxy in the select regime, v3 into u 0.3, v7 end 0.3, cached predictions); arm 'absent' =
+the same with the v3 and v7 rows zeroed for every target with exactly ONE allowed corpus screen (44 such targets across
+the views; production's treatment of a corpus-absent target). Metric: scaled = dpds/SP - dmse_off(reference scale)/SM,
+on those targets (target-weighted over views) and per view. **Decision:** if 'absent' is worse than the reference on
+the single-screen targets (target-weighted scaled < 0), the 10-23 candidate includes ANG / DPY30 in the corpus (rebuild
+with the A/B/C + D/E/F panels riding along: all other targets unchanged, only these two added -- to be verified
+row for row); otherwise no corpus change.
+**LB1 (pre-registered), pooled channel only:** source weights 1 -> 2, same screen and config. HTERT (F analog):
+replogle_rpe1 on held-out TeloHAEC (panel / select and top-300 / confirm). Blood (D analog): tcell_rest / 8hr / 48hr
+on held-out K562 (GWPS panel [leaky select], GWPS top-300, VIPerturb panel); the K562 screens are the held-out family,
+so the K562 half of a production blood boost is untestable here. **Bar per lineage:** mean scaled gain over its views
+> 0 AND no view below -0.002. A pass makes it a pooled-only boost candidate for that context (the DE-head half of a
+boost is not measured here). Screens have mis-signed pds for the board before (v7), so a pass is evidence, not proof.
+
+## 2026-10-22 (Claude, 14:55 UTC) — CHECKPOINT FROZEN for f22b; default recipe is now final_dh_lg
+
+Bill: "Yes: freeze a reproducible checkpoint for f22b (commit, tag, archive with model files and hashes, as for f22a)
+and make final_dh_lg the pipeline default, keeping final_nblib_dc2 as the fallback."
+- **Code:** commit `7ff953893f41393306205fed54685a391c3323e2` / tag `final-dh-lg-20261022` (branch exp/vcc-3090):
+  `final_pipeline.py` DEFAULT_RECIPE `final_dh_lg`, FALLBACK_RECIPE `final_nblib_dc2` (RECIPES['final_dh_lg'] equals
+  f22b's recorded pipeline.json args); `scripts/build_candidate.sh` = the exact f22b build script; today's DH1 / LG1 /
+  DM4 harness, DC2 changes, tests and records. 130 tests pass.
+- **Archive** `~/vcc-data/checkpoints/20261022_final_dh_lg/` (198 MB): `code.tar.gz` (91 files = the 57-file static
+  import closure + build_candidate / fixture_compare / dm1_membership / emitted_calls + tests + pyproject + uv.lock;
+  matches the tag byte for byte), `closure.txt` + `closure.py` (closure = f22a's minus dm1_membership.py, which nothing
+  imports now), `models/` (all f22a model copies, byte-identical; the family-mean cache, 16 files identical; NEW: f22a's
+  trained entry models that f22b reused), `env/` (identical to f22a's record), `data_sha256.txt` (1,933 files: all
+  1,867 f22a inputs re-hashed -- **0 changed, 0 missing** -- + the D/E/F bundle, the reused entry models, f22b's run
+  outputs incl. submission.vcc sha 06cf8e58..., the submission records, the release inspection; `sha256sum -c` all OK),
+  `manifest.json`, `README.md` (exact f22b rebuild: `bash scripts/build_candidate.sh final_dh_lg <run> call_priority`).
+- Uncommitted on purpose: unrelated untracked experiment scripts (panel_screen*.py, v6/v7 checks, ...) and this entry.
+
 ## 2026-10-22 (Claude, 14:22 UTC) — SECOND FINAL SUBMISSION authorised and started (override candidate final_dh_lg)
 
 Bill: "Yes: submit ~/vcc-data/submissions/20261022_claude_final_dh_lg/submission.vcc (sha 06cf8e58...) as a final
