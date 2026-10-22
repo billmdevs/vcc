@@ -1,3 +1,76 @@
+## 2026-10-22 (Claude, 19:20 UTC) — f23b results: H1 parity flips the masked/unmasked picture on H1; DC3a passes (small); VM2 w 0.2 / 0.4 fail
+
+**1. H1 parity** (v7 rebuilt with only vcc2025_h1_full out -- whitehead_h1 allowed as host and source, as the head
+allows it; `fixture_v7_predictions.py --ctx H1W`, `campaign/20261023/vm1_h1w`), vs the default, seeds 0 / 1:
+- masked VM1m: **+0.00267** (+0.00353 / +0.00181) -- was -0.00499 with whitehead_h1 banned -> Bill's ">= -0.002" holds.
+- unmasked VM1: **+0.01189** (+0.01269 / +0.01110; nmae +0.042, reach +0.019, fid +0.006) -- was -0.00084.
+- **unmasked minus masked on H1 under parity: +0.0092** (both seeds), the opposite sign from the sliced unmatched
+  fixtures (masked - unmasked: HepG2 +0.0032, Jurkat-20 +0.0025, Jurkat-32 +0.0040, RPE1 +0.0044, K562 -0.0016). H1
+  is the only fixture on (nearly) the full axis (18,080 genes; HepG2 9,024, Jurkat 8,284, RPE1 8,749, K562 8,563);
+  D/E/F are full-axis (18,533). Most of unmasked's H1 edge is nmae, i.e. the size channel: the ~7,000 extra tiny
+  entries per row shift l1opt's |c| decile edges down and enlarge the sizes of expressed genes (an indirect version of
+  what DC3a does on purpose). Not yet measured: that channel's size on D/E/F directly.
+**2. VM2:** w 0.2 before control-PCA: primary -0.00617 vs VMLGm (fail); w 0.4: primary -0.00050 (fail, needs > +0.002;
+K562 +0.0085, H1 -0.0034, RPE1 -0.0015); after control-PCA at 0.3: re-running (GPU error in the scorer at 4 / 12).
+w 0.3 before control-PCA stays.
+**3. DC3a** (DC2 P2 recalibrated leave-one-fixture-out, `scripts/dc3_recalibrate.py`) vs VMLGm: HepG2 +0.00090,
+Jurkat-20 +0.00566, Jurkat-32 +0.00082 -> primary **+0.00189 > 0**, none < -0.003; H1 +0.00008 -> **PASS** (small;
+nmae +0.007, sizes +6-11% on the unmatched fixtures). Production form would be an isotonic map fitted on all four
+fixtures' new heads, applied in `final-sizes`; a full DC2 refit on LG1 + VM1m heads is the larger version.
+**f23a stays scheduled (masked) unless Bill changes it**; the H1 parity result is reported to him before 00:01 UTC.
+
+## 2026-10-22 (Claude, 18:48 UTC) — DC3 measurement: DC2 under-confident on the improved heads; DC3a PRE-REGISTERED
+
+`scripts/dc3_calibration_check.py`: final-head sign accuracy on the fixture's reference-DE genes (p_adj < 0.05, live,
+tested) vs DC2's mean P2 on the same entries (DC2's label is exactly this agreement):
+| fixture | head | entries | accuracy | mean P2 | gap | per-target gap |
+|---|---|---|---|---|---|---|
+| HepG2 | baseline | 22,916 | 0.7158 | 0.7137 | +0.002 | +0.000 |
+| HepG2 | LG1 | | 0.7809 | 0.7418 | +0.039 | +0.025 |
+| HepG2 | LG1 + VM1m | | 0.8002 | 0.7511 | **+0.049** | +0.026 |
+| Jurkat-20 | baseline | 3,162 | 0.7884 | 0.7511 | +0.037 | +0.004 |
+| Jurkat-20 | LG1 + VM1m | | 0.8403 | 0.7756 | **+0.065** | +0.003 |
+| Jurkat-32 | baseline | 3,286 | 0.7112 | 0.6943 | +0.017 | +0.022 |
+| Jurkat-32 | LG1 + VM1m | | 0.7438 | 0.7381 | +0.006 | +0.031 |
+| H1 | baseline | 59,032 | 0.7035 | 0.6599 | +0.044 | +0.048 |
+| H1 | VM1m | | 0.6911 | 0.6632 | +0.028 | +0.038 |
+Accuracy gain vs P2 gain from the baseline: HepG2 +0.084 vs +0.037, Jurkat-20 +0.052 vs +0.025, Jurkat-32 +0.033 vs
++0.044; on H1 VM1m LOWERS sign accuracy (-0.0125; P2 +0.003), consistent with its score. So DC2 tracks under half of
+the improvement on HepG2 / Jurkat-20 and is under-confident on H1 even at baseline.
+**DC3a (pre-registered now):** recalibrate DC2's P2 on the new heads with an isotonic map (P2 -> agreement) fitted
+LEAVE-ONE-FIXTURE-OUT on the other fixtures' new heads (HepG2: Jurkat-20 + Jurkat-32 + H1; Jurkat-20 / Jurkat-32:
+HepG2 + H1 -- the sibling Jurkat view left out too; H1: HepG2 + Jurkat-20 + Jurkat-32), per-target weights 1 / n_conf
+as DC2's; sizes recomputed with l1opt's formula (signs unchanged). Arm vs VMLGm (HepG2 / Jurkat views) and VM1m (H1),
+DC2 sizes as the reference, seeds 0-1. **Bar:** target-weighted HepG2 + Jurkat-20 + Jurkat-32 > 0, none < -0.003, H1
+not below -0.002. A pass makes a full DC2 refit on LG1 + VM1m heads (with a v7-alignment feature) the f23b direction.
+
+## 2026-10-22 (Claude, 18:45 UTC) — f23a AUTHORISED and SCHEDULED (masked final_dh_lg_vmm, 00:01 UTC); f23b items PRE-REGISTERED
+
+**Bill:** "Submit masked: use ~/vcc-data/submissions/20261023_claude_final_dh_lg_vmm/submission.vcc (sha
+1694b2d3ae321bb868d1197be660f5f823a1dfb2bd9b59a0cc87fb8faef29fc6) as our first 10-23 final entry (f23a, opaque model
+name, no description) once the 00:00 UTC quota opens (explicitly overriding the H1 condition, since H1's head had
+whitehead_h1 at 4x while H1's v7 had whitehead_h1 banned, and masked beat unmasked by +0.00336 on the VMLG bar and
++0.00440 on full-axis RPE1 while preserving the DE support invariant). Keep the unmasked package (8ce5a7f7...6192)
+staged on disk as well."
+Scheduled: `submissions/20261023_claude_final_dh_lg_vmm/submit_f23a.sh` (detached, log `submit_f23a.log`) wakes at
+2026-10-23T00:01:00Z, aborts on a CANCEL file or a sha mismatch, requires `vcc whoami` final phase + ready, then
+`vcc submit submission.vcc -m f23a --json --wait`. Clock NTP-synchronised; sha and account re-verified 18:44 UTC.
+**f23b items (pre-registered now, before any run):**
+1. **H1 parity (diagnostic):** v7 for H1 rebuilt with ONLY vcc2025_h1_full out (whitehead_h1 allowed as host and
+   source, as the H1 head allows it), same seeds / steps; masked and unmasked VM1 on H1, DC2 sizes, seeds 0-1, vs the
+   default. Bill's question: does masked VM1m on H1 reach >= -0.002 (from -0.0050)? Not a production change by itself
+   (D/E/F have no same-line screen).
+2. **VM2 (where / how much v7 enters the DE head):** reference = VMLGm (masked v7, w 0.3, mixed BEFORE the harness's
+   control-PCA smoothing, the production order). Arms: masked v7 mixed AFTER control-PCA at w 0.3; before at w 0.2; before
+   at w 0.4. Views: HepG2 / Jurkat-20 / Jurkat-32 on the LG1 heads (DC2; primary), RPE1 / K562 on the LG1 heads (l1opt;
+   guards), H1 in the VM1m setting (guard). **An arm replaces the reference only if** its target-weighted gain over the
+   primary views exceeds +0.002, neither RPE1 nor K562 falls more than 0.003 below the reference, and H1 does not fall
+   more than 0.002 below VM1m's H1; if several pass, the largest primary gain.
+3. **DC3 (DC2 calibration on the new heads):** first a measurement, no decision rule yet: on HepG2, Jurkat-20,
+   Jurkat-32 and H1, actual sign accuracy of the final head on reference-DE genes (live, tested) for the baseline head vs
+   the LG1 + VM1m head, against DC2's mean P2 on the same entries. A retrain / recalibration is pre-registered
+   separately only if DC2 is clearly under-confident on the new heads.
+
 ## 2026-10-22 (Claude, 18:08 UTC) — BOTH 10-23 candidates staged and validated; Bill chooses before 00:00 UTC
 
 | | unmasked `final_dh_lg_vm` | masked `final_dh_lg_vmm` |

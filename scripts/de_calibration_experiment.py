@@ -181,7 +181,7 @@ def dead_subset(targets, frac):
 
 
 def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False, own_zero=False, v7=None, v7_w=0.3,
-             v7_mask=False):
+             v7_mask=False, v7_pos='pre'):
     """Production's per-cell head construction on the fixture (full axis first, as production, then the fixture genes).
 
     `dead_idx` (DH1 simulation) zeroes those targets' incumbent rows for the CELL BLEND only -- the returned bulk
@@ -229,7 +229,7 @@ def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False, own_zero=
         cpm_full[ix[keep]] = cpm_of(counts)[keep]
         cell_full, filled = fill_dead_rows(cell_full, inc_blend, fused, cpm_full)
         print(f'  dead-head fallback filled {len(filled)} of {len(dead_idx)} silent targets', flush=True)
-    if v7 is not None:
+    if v7 is not None and v7_pos == 'pre':
         support_before = (cell_full != 0).sum(axis=1)
         if v7_mask:                         # VM1m (10-22): v7 restricted to the head's support before normalising
             v7 = np.where(cell_full == 0, 0.0, v7)
@@ -250,6 +250,21 @@ def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False, own_zero=
     inc = np.zeros((len(targets), len(genes)))
     inc[:, keep] = inc_full[:, ix[keep]]
     c = control_pca_smooth(c, counts, targets, genes, 100, 0.5, 0.2)
+    if v7 is not None and v7_pos == 'post':
+        # VM2 (10-22): the model mixed AFTER the control-PCA smoothing (where the pooled END mix sits), on the fixture genes
+        vf = np.zeros_like(c)
+        vf[:, keep] = v7[:, ix[keep]]
+        if v7_mask:
+            vf = np.where(c == 0, 0.0, vf)
+        nc = np.linalg.norm(c, axis=1)
+        nv = np.linalg.norm(vf, axis=1)
+        both = (nc > 0) & (nv > 0)
+        support_before = (c != 0).sum(axis=1)
+        mixed = (1 - v7_w) * c[both] / nc[both, None] + v7_w * vf[both] / nv[both, None]
+        c = c.copy()
+        c[both] = mixed / np.maximum(np.linalg.norm(mixed, axis=1, keepdims=True), 1e-12) * nc[both, None]
+        print(f'  VM2 post-cPCA: v7 mixed at {v7_w} into {int(both.sum())} of {len(targets)} rows; support per row median '
+              f'{np.median(support_before):.0f} -> {np.median((c != 0).sum(axis=1)):.0f}', flush=True)
     return c, inc, weights
 
 
@@ -388,7 +403,8 @@ def heads(a):
                     raise ValueError(f'{ctx}: v7 predictions do not match the fixture targets / challenge axis')
                 v7 = z['pred'].astype(np.float64)
         c, inc, weights = raw_head(ctx, targets, genes, counts, dead_idx=dead_idx, fallback=bool(a.fallback),
-                                   own_zero=bool(a.inc_own_zero), v7=v7, v7_w=a.v7_w, v7_mask=bool(a.v7_mask))
+                                   own_zero=bool(a.inc_own_zero), v7=v7, v7_w=a.v7_w, v7_mask=bool(a.v7_mask),
+                                   v7_pos=a.v7_pos)
         print(f'  raw head built ({time.time() - t0:.0f}s); sources {weights}', flush=True)
         cpm = cpm_of(counts)
         tested = cpm > 5.0
@@ -652,6 +668,8 @@ def main():
     p.add_argument('--v7-dir', default='', help='heads: VM1, <dir>/<ctx>.npz v7 predictions mixed into the cell blend')
     p.add_argument('--v7-w', type=float, default=0.3)
     p.add_argument('--v7-mask', type=int, default=0, help='heads: VM1m, mask v7 to the head support before mixing')
+    p.add_argument('--v7-pos', choices=['pre', 'post'], default='pre',
+                   help='heads: VM2, mix v7 before (production order) or after the control-PCA smoothing')
     a = p.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if a.step == 'tables':

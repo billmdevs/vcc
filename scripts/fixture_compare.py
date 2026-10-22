@@ -199,6 +199,44 @@ def mask():
                                                         'extra views': ['RPE1', 'K562']})
 
 
+def vs_vmlgm(tag, tail, title):
+    '''An arm on the LG1 + masked-v7 heads (suffix + tail) vs VMLGm; H1 vs VM1m.'''
+    a, b, h = res(tag), res('vmlgm'), res('vm1m')
+    pairs = {'HEPG2': [(a.get(f'HEPG2_lgavmm{tail}/cand2_nblib{sfx(s)}'), b.get(f'HEPG2_lgavmm/cand2_nblib{sfx(s)}'))
+                       for s in (0, 1)],
+             'JURKAT': [(a.get(f'JURKAT_lgbvmm{tail}/cand2_nblib{sfx(s)}'), b.get(f'JURKAT_lgbvmm/cand2_nblib{sfx(s)}'))
+                        for s in (0, 1)],
+             'JURKAT32': [(a.get(f'JURKAT32_lgbvmm{tail}/cand2_nblib{sfx(s)}'),
+                           b.get(f'JURKAT32_lgbvmm/cand2_nblib{sfx(s)}')) for s in (0, 1)]}
+    show(title + ' -- primary (DC2 views) vs VMLGm', pairs, {'primary (HepG2+Jurkat20+Jurkat32)': ['HEPG2', 'JURKAT', 'JURKAT32']})
+    pairs = {'RPE1': [(a.get(f'RPE1_lgavmm{tail}/base_nblib{sfx(s)}'), b.get(f'RPE1_lgavmm/base_nblib{sfx(s)}'))
+                      for s in (0, 1)],
+             'K562': [(a.get(f'K562_lgbvmm{tail}/base_nblib{sfx(s)}'), b.get(f'K562_lgbvmm/base_nblib{sfx(s)}'))
+                      for s in (0, 1)],
+             'H1': [(a.get(f'H1_vm1m{tail}/cand2_nblib{sfx(s)}'), h.get(f'H1_vm1m/cand2_nblib{sfx(s)}')) for s in (0, 1)]}
+    show(title + ' -- guards (RPE1 / K562 vs VMLGm, H1 vs VM1m)', pairs, {})
+
+
+def vm2():
+    for tail, title in (('P', 'VM2 after control-PCA, w 0.3'), ('2', 'VM2 before, w 0.2'), ('4', 'VM2 before, w 0.4')):
+        vs_vmlgm('vm2', tail, title)
+
+
+def dc3a():
+    vs_vmlgm('dc3a', 'R', 'DC3a leave-one-fixture-out recalibration of DC2')
+
+
+def h1w():
+    a, base, vm1m_, vm1_ = res('h1w'), res('combo'), res('vm1m'), res('vm1')
+    pairs = {'H1 masked': [(a.get(f'H1_vm1mw/cand2_nblib{sfx(s)}'), base.get(f'H1/cand2_nblib{sfx(s)}')) for s in (0, 1)],
+             'H1 unmasked': [(a.get(f'H1_vm1w/cand2_nblib{sfx(s)}'), base.get(f'H1/cand2_nblib{sfx(s)}')) for s in (0, 1)]}
+    N.update({'H1 masked': 97, 'H1 unmasked': 97})
+    show('H1 parity (v7 with whitehead_h1 allowed) vs the default', pairs, {})
+    pairs = {'H1 masked': [(a.get(f'H1_vm1mw/cand2_nblib{sfx(s)}'), vm1m_.get(f'H1_vm1m/cand2_nblib{sfx(s)}')) for s in (0, 1)],
+             'H1 unmasked': [(a.get(f'H1_vm1w/cand2_nblib{sfx(s)}'), vm1_.get(f'H1_vm1/cand2_nblib{sfx(s)}')) for s in (0, 1)]}
+    show('H1 parity minus the original (whitehead_h1 banned) v7', pairs, {})
+
+
 if __name__ == '__main__':
     {'dh1': dh1, 'lg1': lg1, 'dm4': dm4, 'dm4lg': dm4lg, 'og1': og1, 'vm1': vm1, 'vmlg': vmlg, 'vm1m': vm1m,
-     'vmlgm': vmlgm, 'mask': mask}[sys.argv[1]]()
+     'vmlgm': vmlgm, 'mask': mask, 'vm2': vm2, 'dc3a': dc3a, 'h1w': h1w}[sys.argv[1]]()

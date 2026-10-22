@@ -33,7 +33,11 @@ import de_calibration_experiment as dc  # noqa: E402
 
 OUT = Path.home() / 'vcc-data/campaign/20261023/vm1'
 # held-out destination (for build_training's family / lab rule) and every screen kept out of hosts and sources
-HELD = {'H1': ('vcc2025_h1_full', frozenset({'vcc2025_h1_full', 'whitehead_h1'})),
+# 'H1W' (10-22 parity diagnostic): the H1 fixture with ONLY the evaluated screen out -- whitehead_h1 (same line, other lab)
+# allowed as host and source, as the H1 DE head allows it (no held-out family rule: dest None)
+FIXTURE_OF = {'H1W': 'H1'}
+HELD = {'H1W': (None, frozenset({'vcc2025_h1_full'})),
+        'H1': ('vcc2025_h1_full', frozenset({'vcc2025_h1_full', 'whitehead_h1'})),
         'HEPG2': ('nadig_hepg2', frozenset({'nadig_hepg2', 'nadig_jurkat'})),
         'JURKAT': ('nadig_jurkat', frozenset({'nadig_hepg2', 'nadig_jurkat'})),
         'JURKAT32': ('nadig_jurkat', frozenset({'nadig_hepg2', 'nadig_jurkat'})),
@@ -76,7 +80,8 @@ def main():
     for ctx in a.ctx.split(','):
         t0 = time.time()
         dest, forbidden = HELD[ctx]
-        srcs = [s for s in c.allowed_sources(dest) if s not in forbidden]
+        srcs = ([s for s in c.allowed_sources(dest) if s not in forbidden] if dest is not None
+                else [s for s in c.screens if s not in forbidden])
         hosts = [s for s in all_hosts if s not in forbidden]
         key = forbidden
         if key not in models_by_key:                     # same forbidden set -> same hosts and sources (HepG2 / Jurkat)
@@ -86,14 +91,15 @@ def main():
             models_by_key[key] = [train(blocks, 2.0, 0.1, a.steps, 64, 1e-3, dev, s) for s in seeds]
             del blocks
             torch.cuda.empty_cache()
-        targets, counts_axis, n_genes_mapped = fixture_counts_on_axis(ctx)
+        fx = FIXTURE_OF.get(ctx, ctx)
+        targets, counts_axis, n_genes_mapped = fixture_counts_on_axis(fx)
         dst = destination(counts_axis)
         P = predict(c, srcs, targets, np.arange(len(axis)), dst, None, models_by_key[key], dev, codep=True)
         Pm = unit(P.astype(np.float64)).mean(axis=0)
         covered = int((np.linalg.norm(Pm, axis=1) > 0).sum())
         seed_r = [float(np.mean(np.einsum('ij,ij->i', unit(P[0].astype(np.float64)), unit(P[k].astype(np.float64)))))
                   for k in range(1, len(seeds))]
-        np.savez_compressed(a.out / f'{ctx}.npz', targets=np.array(targets).astype(str), genes=np.asarray(axis).astype(str),
+        np.savez_compressed(a.out / f'{fx}.npz', targets=np.array(targets).astype(str), genes=np.asarray(axis).astype(str),
                             pred=Pm.astype(np.float32))
         meta[ctx] = {'held_out_dest': dest, 'forbidden': sorted(forbidden), 'sources': srcs, 'hosts': hosts,
                      'targets': len(targets), 'covered': covered, 'fixture_genes_on_axis': n_genes_mapped,
