@@ -1,3 +1,159 @@
+## 2026-10-23 (Claude, 06:45 UTC) — BOARD AUDIT of all 56 submissions; BINDING RULE for the Final Phase; f23a audited (revert DC2)
+
+Read-only audit (Bill, 10-23) over `experiments/log.csv`, this journal, `~/vcc-data/submissions/` (71 build folders, most
+never uploaded) and `~/vcc-data/campaign/` (the delivery receipts: 37 uploads 10-03..10-21 with exact scaled and raw
+scores). Scripts and outputs: `campaign/20261023/board_audit/` (`harvest.py` -> `harvest.json`, `table.py` -> `table.md`;
+deltas computed from the scores, not copied by hand; `log.csv.before` = the log before the backfill).
+
+### 1. Reconciliation: 56 = 53 validation + 3 final
+- **log.csv lacked six validation uploads, now backfilled from the receipts:** G2 `ne2zEk6PMuXSwe5E27ho` and E7
+  `aLX6ysaMspTitmVrqW8x` (10-12); E5 `wWsCqqQJS9NVRfDh8m5I` and the G4 restore `hXyWZR8Cn0kBkMgu6EL6` (10-15); CLAIM099
+  `demWrHsXXgdGciXPhm63` and CLAIM100 `YIyzMity37E8hK81bVpN` (10-17; their 10-16 "armed" rows now carry entry and scores).
+  Three rows (the two armed rows and the cancelled r21nb row) were one column short, so their notes sat in `reach`;
+  repaired. log.csv now: 53 scored validation rows + 3 FINAL + 1 cancelled (never uploaded) = 57 rows.
+- **Not missing:** there were no uploads 09-14..09-28 (research only; 09-29's 0.16396 improved directly on 09-13's
+  0.15872). "G1" (`submissions/20261005_claude_G1_*`) was built and never uploaded; the 10-12 slots were G2 and E7. NB
+  (10-16) was logged. The two 09-09 entries keep their placeholder IDs (`slot1`, `slot2`); no local receipt exists.
+- The 53 validation uploads = **48 unique changes** + 4 byte-identical restores (`HAhh`, `1rYA`, `eCFV`, `hXyW`) + the
+  09-08 format anchor (`iYFY`, -0.3046). Finals f22a `U5DtKdVo`, f22b `Yjp6E2FQ`, f23a `dQwyCmGv`: scores hidden.
+
+### 2. Every change the validation board measured (scaled board units)
+d = change vs the entry it was built on (members pds / mse / nmae / fid / reach / jac). Transfer = board delta /
+predicted delta. Class: **W** board-proven win, **F** false positive / regression / flat, **P** foundation step or
+probe, **C** compliance cost.
+
+| date | entry | change | board (d vs parent) | d pds / mse / nmae / fid / reach / jac | predicted by | transfer | class |
+|---|---|---|---|---|---|---|---|
+| 09-08 | `bXtuUQKq` | v0 GWPS-only transfer, shrink 0.7 | -0.19960 (+0.1050) | +0.1816 / +0.0000 / +0.0372 / +0.3001 / +0.0330 / +0.0783 | local tier-A +0.195 | 0.54x | P |
+| 09-09 | `slot1` | full-effect GWPS+HCT116 transfer; silence fix (~780 calls/target) | 0.10210 (+0.3017) | +0.3099 / +0.0000 / +0.0617 / +1.3491 / +0.1040 / -0.0149 | local tier-A +0.152 | 2.0x | P |
+| 09-09 | `slot2` | calibrated gamma-Poisson generator | 0.11730 (+0.0152) | +0.0520 / +0.0000 / +0.0009 / +0.0322 / +0.0055 / +0.0007 | local +0.0099 | 1.54x | P |
+| 09-10 | `C7sQcBSb` | effect shrink 0.7 -> 0.9 | 0.12330 (+0.0060) | +0.0170 / +0.0000 / -0.0123 / +0.0209 / +0.0044 / +0.0060 | local +0.0037 | 1.62x | P |
+| 09-11 | `pPvXJvpe` | Feng screen added (exploratory) | 0.11763 (-0.0057) | -0.0079 / +0.0000 / -0.0166 / -0.0019 / -0.0075 / -0.0002 | none (exploratory) | -- | F |
+| 09-11 | `xtnwIjx3` | donor-adjusted T-cell evidence, blend 0.25 | 0.13961 (+0.0163) | +0.0278 / +0.0000 / +0.0368 / +0.0104 / +0.0193 / +0.0037 | local tier-A 0.1031 (new version) | -- | W |
+| 09-12 | `4ek9R9eU` | uncertainty-weighted T-cell transfer | 0.14288 (+0.0033) | +0.0176 / +0.0000 / -0.0090 / +0.0081 / +0.0019 / +0.0010 | local -0.0022 | wrong sign (helped) | P |
+| 09-12 | `SHegW1CJ` | DepMap-weighted sources + deterministic emitter c6000 + scale 0.50 | 0.12511 (-0.0178) | +0.0658 / +0.0000 / -0.0818 / -0.0263 / -0.0561 / -0.0082 | forecast +0.0181 (held-out cosine 0.20) | -0.98x | F |
+| 09-13 | `fUXl3jXG` | deterministic emitter c12000 p0.60 (same effects) | 0.15872 (+0.0158) | +0.0651 / +0.0000 / -0.0004 / -0.0093 / +0.0319 / +0.0078 | forecast +0.0181 | 0.87x (members off) | W |
+| 09-29 | `eZLJHFHo` | trans_cap 3 + emission grade 0.9 | 0.16396 (+0.0052) | -0.0005 / +0.0000 / +0.0200 / +0.0024 / +0.0081 / +0.0014 | forecast +0.0073 (H1 2x2) | 0.71x | W |
+| 09-30 | `p99vVwWM` | global rescale x0.70 (Bill-directed) | 0.16360 (-0.0004) | +0.0029 / +0.0000 / +0.0050 / -0.0052 / -0.0029 / -0.0020 | H1 nmae +0.0326 | nmae 0.15x; flat | F |
+| 10-02 | `v9q9CJbA` | dual-moment pooled alpha 0.55 (probe) | 0.16360 (-0.0004) | +0.0047 / +0.0000 / -0.0001 / -0.0012 / -0.0071 / +0.0016 | probe | -- | P |
+| 10-02 | `qOsdTSJC` | dual-moment pooled alpha 0.25 (mse member activated) | 0.17177 (+0.0078) | +0.0055 / +0.0480 / -0.0001 / -0.0011 / -0.0070 / +0.0016 | probe (curve) | -- | W |
+| 10-03 | `dsW3ezAK` | B2: multi-source pooled fusion 0.35 + cis x4 + agreement amplitude | 0.18780 (+0.0160) | +0.0167 / +0.0795 / -0.0000 / +0.0001 / -0.0001 / +0.0001 | forecast +0.0112; held-out cosine +30-50% | 1.43x (cosine ~3x) | W |
+| 10-03 | `MtGTudQE` | C: per-cell blend 50/50 with multi-source fusion | 0.19630 (+0.0085) | +0.0021 / +0.0010 / +0.0038 / +0.0139 / +0.0286 / +0.0016 | forecast +0.0012 | 7x | W |
+| 10-04 | `1kxtg5n6` | E: essentiality amplitude k2 at 1.24x spread | 0.20358 (+0.0073) | -0.0028 / +0.0462 / -0.0001 / +0.0001 / +0.0002 / +0.0000 | forecast +0.0047 (piecewise mse model) | 1.55x | W |
+| 10-04 | `HIVJI64X` | F2: same at 1.51x spread | 0.17322 (-0.0304) | -0.0076 / -0.1747 / +0.0008 / -0.0001 / -0.0006 / +0.0000 | piecewise model: cliff beyond 1.51x | wrong (mse cliff) | F |
+| 10-05 | `IsSpz4Oh` | R: cis x8 + mu 0.65 + re-expression (bundle) | 0.19712 (-0.0065) | -0.0036 / -0.0285 / -0.0110 / +0.0013 / +0.0028 / +0.0002 | forecast +0.0064 | -1.0x | F |
+| 10-06 | `opdJMNeM` | S2: claim exemption 20 at alpha 1.2 + R pooled direction | 0.21007 (+0.0065) | -0.0142 / +0.0523 / +0.0012 / -0.0001 / -0.0002 / -0.0000 | forecast +0.0064 (claim simulator) | 1.0x | W |
+| 10-06 | `dEbIDS9V` | S3: control-PCA k100 smoothing (pooled) | 0.21420 (+0.0041) | -0.0090 / +0.0337 / -0.0000 / +0.0001 / -0.0000 / +0.0000 | forecast +0.0049; held-out C +15.5%, pds -0.0056 | 0.84x (mse 0.96x, pds 0.73x) | W |
+| 10-07 | `tqFEH8b7` | S4: lam 0.5 + SE shrink + per-cell cPCA + per-ctx alpha | 0.22224 (+0.0080) | +0.0121 / +0.0453 / -0.0083 / +0.0003 / -0.0016 / +0.0005 | forecast +0.0068 (calibrated held-out) | 1.18x | W |
+| 10-07 | `GgdHPKFE` | S5: L1-optimal per-cell sizes | 0.23014 (+0.0079) | +0.0054 / +0.0086 / +0.0433 / -0.0053 / -0.0018 / -0.0027 | H1 +0.0113 (nmae +0.07, pds -0.02) | 0.70x (nmae 0.62x; pds sign wrong) | W |
+| 10-08 | `O1UhfLg4` | S7: weak-target sharpening + PIE generic DE (replacement) | 0.19214 (-0.0380) | +0.0320 / +0.0007 / -0.1063 / -0.0465 / -0.1091 / +0.0011 | forecast +0.0249 (PIE on non-official tables) | -1.5x | F |
+| 10-09 | `6s5mcna4` | S8c: GWPS weak blend + expression fusion + new per-cell | 0.23216 (+0.0020) | +0.0289 / -0.0188 / +0.0003 / -0.0002 / +0.0018 / +0.0001 | forecast +0.0149 (H1 simulator pds +0.017) | 0.14x (-0.0027 vs S6a) | F |
+| 10-09 | `gCTOhjup` | S12 (Codex): Jurkat-trained K562->Jurkat program | 0.20309 (-0.0291) | -0.0708 / -0.0514 / -0.0181 / +0.0041 / -0.0397 / +0.0016 | Jurkat fixture | wrong sign | F |
+| 10-10 | `7PSUYuH0` | S6a: weak-target consensus sharpening (pooled only) | 0.23481 (+0.0047) | +0.0345 / -0.0059 / +0.0000 / -0.0004 / -0.0001 / -0.0001 | held-out +0.0095 (pds +0.032); S7 board half +0.0047 | 0.49x held-out; 1.0x board-read | W |
+| 10-10 | `rvIVbb8z` | E1: carrier spread 0.3 + l1opt kappa 1.15 | 0.24213 (+0.0073) | -0.0007 / +0.0270 / +0.0140 / +0.0013 / +0.0020 / +0.0003 | forecast +0.004 (carrier mse +0.025; H1 kappa flat) | 1.8x (mse 1.08x) | W |
+| 10-11 | `pkOKvckb` | E2: uncentred sources, GWPS x4, lam 0.65 + 4,000 calls | 0.24232 (+0.0002) | -0.0139 / -0.0032 / +0.0023 / +0.0137 / +0.0106 / -0.0082 | forecast +0.003 (Codex held-out pick) | 0.06x (pooled half negative) | F |
+| 10-11 | `H4fs2YgU` | E3: pooled direction from GWPS alone | 0.20839 (-0.0337) | -0.0542 / -0.1476 / -0.0004 / -0.0004 / +0.0006 / -0.0004 | H1 simulator hypothesis (+-0.03) | refuted | F |
+| 10-12 | `ne2zEk6P` | G2: per-cell fusion share mu 0.5 -> 0.75 | 0.24294 (+0.0008) | +0.0007 / +0.0000 / +0.0036 / +0.0003 / +0.0001 / +0.0002 | H1 nmae +0.022, fid +0.22 | nmae 0.16x, fid ~0.001x | W |
+| 10-12 | `aLX6ysaM` | E7: kappa 1.4 + sharper weak transform | 0.24002 (-0.0021) | -0.0056 / -0.0000 / -0.0038 / +0.0000 / -0.0035 / +0.0003 | forecast +0.004..+0.012 | wrong sign | F |
+| 10-13 | `1KVI4dhi` | G3: operator-transferred DE direction | 0.24007 (-0.0021) | -0.0008 / -0.0002 / +0.0037 / +0.0081 / -0.0221 / -0.0011 | H1 pre-flight +0.004 | wrong sign | F |
+| 10-13 | `1Ag0sPF1` | G4: 4,000 calls instead of 12,000 | 0.24550 (+0.0026) | +0.0000 / -0.0000 / +0.0024 / +0.0155 / +0.0045 / -0.0071 | E2's board DE half +0.003 | 0.85x (board-read) | W |
+| 10-14 | `qklwZXPv` | C2000: 2,000 calls | 0.24190 (-0.0036) | +0.0000 / +0.0000 / +0.0004 / -0.0189 / +0.0030 / -0.0060 | my monotone extrapolation (H1 said 5-8k optimum) | wrong sign | F |
+| 10-14 | `MQmTuPey` | C800: 800 calls | 0.22966 (-0.0158) | +0.0000 / +0.0000 / +0.0005 / -0.0748 / -0.0080 / -0.0127 | same | wrong sign | F |
+| 10-15 | `wWsCqqQJ` | E5: sources weighted by own on-target knockdown | 0.24180 (-0.0003) | -0.0048 / +0.0038 / +0.0015 / +0.0002 / -0.0026 / +0.0000 | blog/Discord heuristic, +-0.01 | flat | F |
+| 10-16 | `2VsTSsFV` | NB generator (compliance probe; comparator G2, same 12,000 calls) | 0.24226 (-0.0007) | +0.0000 / +0.0000 / +0.0030 / +0.0012 / -0.0088 / +0.0006 | H1 neutral-to-better (+0.0014) | wrong sign | C |
+| 10-16 | `xicGFf3F` | CLAIM097: B/claim 0.92 -> 0.97 | 0.24704 (+0.0015) | -0.0000 / +0.0093 / -0.0000 / -0.0001 / -0.0000 / +0.0000 | falsifier: only mse moves | mechanism exact | W |
+| 10-17 | `demWrHsX` | CLAIM099: B/claim 0.99 | 0.24767 (+0.0006) | -0.0000 / +0.0039 / +0.0000 / +0.0000 / -0.0001 / +0.0000 | upper bound +0.0007 | 0.96x | W |
+| 10-17 | `YIyzMity` | CLAIM100: B/claim 1.00 (saturated) | 0.24780 (+0.0001) | +0.0002 / +0.0006 / +0.0000 / -0.0000 / +0.0000 / -0.0000 | upper bound +0.0003 | ~0.4x (saturation) | W |
+| 10-18 | `up3x6qSA` | BREADTH: Whitehead H1, VCC2025 H1, TeloHAEC in both heads | 0.25952 (+0.0117) | +0.0164 / +0.0341 / +0.0077 / +0.0029 / +0.0087 / +0.0004 | screen pds +0.0123, mse -0.0020 (4/4, 4/4); forecast -0.006..+0.008 | pds raw 0.59x, mse raw 16x; above range | W |
+| 10-18 | `jNixacAP` | SHR050: sign-only shared response (A Jurkat 0.5, B/C epithelial 0.4) | 0.25157 (+0.0038) | +0.0001 / +0.0003 / +0.0018 / +0.0217 / -0.0024 / +0.0012 | forecast +0.005 (H1 same-line +0.018) | 0.75x (0.21x of H1) | W |
+| 10-19 | `N6fXIX5i` | BRLVSHR: lever k30 (pooled) + SHR (DE) on BREADTH | 0.26408 (+0.0046) | +0.0113 / -0.0016 / +0.0020 / +0.0216 / -0.0074 / +0.0014 | forecast +0.0055 (lever screen pds +0.0089) | 0.83x (lever pds 0.57x) | W |
+| 10-19 | `i9UowyKG` | BRLV3SHR: v3 entry model into pooled u at 0.3 | 0.27039 (+0.0063) | +0.0169 / +0.0214 / +0.0000 / -0.0000 / -0.0005 / +0.0000 | screen 5/5 + 5/5; revised forecast ~+0.002 | ~3x (pds raw 0.67x, mse raw 6x) | W |
+| 10-20 | `BFA4jdHC` | r20a: v5 entry model END mix at 0.3 | 0.28042 (+0.0100) | +0.0321 / +0.0293 / -0.0000 / -0.0012 / +0.0004 / -0.0004 | forecast +0.0076 (6/6 + 6/6 confirmation) | 1.32x (pds raw 1.5x, mse raw 5.4x) | W |
+| 10-20 | `uNJootZs` | r20b: jz-l1opt + calls by abs(lfc) x CPM^0.35 + joint-z order | 0.28340 (+0.0030) | +0.0003 / -0.0008 / +0.0101 / +0.0028 / -0.0024 / +0.0078 | H1 +0.011 (discounted forecast +0.003) | 0.27x of H1 (1.0x forecast) | W |
+| 10-21 | `VWVoqpgH` | r21a: v7 (v5 + DepMap co-dependency) END in place of v5 | 0.28406 (+0.0007) | -0.0061 / +0.0097 / -0.0000 / +0.0000 / +0.0003 / +0.0000 | forecast +0.0025; screen pds +0.0028 raw (bar 2/4 FAILED) | 0.26x; pds wrong sign | W |
+| 10-21 | `QdGTdgk9` | r21b: NB generator on r21a (compliance price) | 0.28291 (-0.0012) | +0.0000 / -0.0010 / +0.0009 / -0.0013 / -0.0048 / -0.0006 | forecast -0.0007 (a cost) | 1.7x of the cost | C |
+
+Totals: 25 W, 15 F, 6 P, 2 C. Corrections to the lists I was given: CLAIM099/100 were scored (now in the log); E2's
+loss is its POOLED half only (its DE half, 4,000 calls, was a win and became G4); C2000/C800 were mispredicted by my
+extrapolation of two board points, not by a fixture (H1 had the optimum right); NB is a compliance probe whose proxy
+(H1) had the sign wrong; F2, E7, E5 and the Feng screen (09-11) are further false positives; 4ek9 (09-12) is the one
+case where the local proxy predicted a loss and the board gained.
+
+### 3. What transferred: the board-proven categories
+| category | board wins (d) | predictor and its transfer |
+|---|---|---|
+| 1. Scorer-exact mechanics, inside measured ranges (pooled amplitude, claim exemption, carrier spread, control-PCA, B/claim) | dual025 +0.0078, E +0.0073, S2 +0.0065, S3 +0.0041, S4 +0.0080, E1 +0.0073, CLAIM097/099/100 +0.0015/+0.0006/+0.0001 (sum +0.043) | claim/carrier/amplitude simulators and held-out C: **0.84-1.55x, sign 8/8** |
+| 2. Multi-source corpus breadth/quality in the pooled direction (a new coherent source, or cross-source consensus) | T-cell source +0.0163, B2 +0.0160, S6a +0.0047, BREADTH +0.0117, lever inside BRLVSHR (sum ~+0.05) | on-panel screen in production's own pipeline: pds 0.5-1.4x, mse ~16x; **sign 5/5** |
+| 3. Representation-learning entry models mixed at 0.3 into the POOLED unit direction | v3 +0.0063, v5 +0.0100, v7 +0.0007 | production-pipeline screens: pds 0.67x / 1.5x / wrong sign (v7 had failed its pds bar 2/4); mse 6x / 5.4x / 9x (own-gene-kept screen's sign right every time) |
+| 4. Sign-only lineage shared response in the DE head (additive, 0.4-0.5, generic from a matched lineage: Jurkat for A, epithelial for the carcinomas B/C) | SHR050 +0.0038; its profile repeated inside BRLVSHR (fid +0.022 both times) | forecast 0.75x (0.21x of H1's same-line arm) |
+| 5. The DE structure exactly as r20b / r21a scored it | C +0.0085, S5 +0.0079, E1's kappa 1.15 (nmae +0.014), G2 +0.0008, G4 +0.0026, r20b +0.0030 | H1 / fixtures 0.001x-0.85x (C 7x): **signs right, magnitudes unpredictable** |
+
+### 4. What misled
+| failure mode | entries (board d) | why the proxy misled |
+|---|---|---|
+| learned or transported DE replacement validated off the scored object | S7 -0.038 (PIE generic replacing 90% of signs), S12 -0.029 (Jurkat-trained program), G3 -0.0021 (transfer operator) | PIE was validated on other labs' split-half abs(z)>3 sets, not official Wilcoxon tables; S12 trained on essential-gene screens while the panel is non-essential regulators; H1 responds to the panel (energy 46.5) where our sources do not (7-12), so the H1 DE fixture measures a regime the board is not in |
+| re-weighting existing sources, or a single source | SHeg -0.018 (DepMap weights + scale 0.5), S8c (+0.002 vs S5, -0.0027 vs S6a), E2 pooled (pds -0.014), E3 -0.034 (GWPS alone), E5 -0.0003 (knockdown weights), Feng screen -0.0057 | every "this source is better" pick came from held-out screens or simulator hypotheses; held-out cosine 0.20 vs board 0.055 (3.6x over); **0 for 6** |
+| a bundle breaking a mechanical coupling | R -0.0065 (mu 0.65 + re-expression shrank the claim ~15%, B/claim 1.01-1.12), S8c's per-cell head (claim/cap 0.88-0.91 -> 0.82-0.85) | each piece was priced alone; the carrier/claim coupling was not in the screens |
+| pushing a lever past its measured points | F2 -0.030 (spread 1.51x), E7 -0.0021 (kappa 1.4), C2000 -0.0036, C800 -0.0158 | extrapolation (piecewise budget model; my monotone reading of E2 + G4); **0 for 4** |
+| a scale tuned for one member | SHeg (scale 0.5 for mse, which scored 0 either way), p99v -0.0004 (H1 nmae +0.033 -> board 15%) | the proxy optimised a member the board was not paying; transfer ratios belong to the change, not the member |
+| generator | NB -0.0007 vs G2; r21b -0.0012 vs r21a (H1 said neutral-to-better) | NB draws every cell at 20k counts: too few zeros where depth varies, spurious calls (fid, reach) |
+| right sign, far too optimistic | G2 (H1 fid +0.22 -> +0.0003, ~700x), r21a (forecast +0.0025 -> +0.0007, pds sign wrong) | DE fixture regime (above); r21a's screen had failed its pre-registered pds bar |
+
+**Transfer by proxy type:** mechanics simulators ~1x (0.84-1.55x), sign 8/8. On-panel pooled screens: pds 0.45-1.5x of
+the screen, mse 5-16x (sign from the own-gene-kept screen 4/4). DE fixtures (H1 and others): 0.001x-0.85x when the
+sign held, and six sign errors (SHeg, S7, G3, NB, E7's forecast, r20b's reach member). Held-out source picks 0/6.
+Extrapolation past measured points 0/4.
+
+### 5. BINDING RULE for the rest of the Final Phase (Bill, 10-23)
+From now until the Nov 5 deadline we ONLY pursue or ship changes from the board-proven categories that consistently
+matched the leaderboard, in the form the board measured:
+1. **Scorer-exact mechanics inside measured ranges:** B/claim calibrated to ~1.00 per context; carrier spread 0.3;
+   claim exemption; control-PCA k100 smoothing; pooled amplitude spread no wider than E's 1.24x.
+2. **Multi-source corpus breadth/quality (pooled):** add a new coherent source, or cross-source consensus, only after it
+   passes the pre-registered on-panel screen in production's own pipeline; standard weights. NOT re-weighting.
+3. **Representation-learning entry models (v3 / v5 / v7) mixed at 0.3 into the pooled unit direction.**
+4. **Sign-only lineage shared responses in the DE head** (additive, strength 0.4-0.5, lineage-matched generic).
+5. **The DE structure as r20b / r21a scored it:** fusion blend mu 0.75, jz-l1opt sizes at kappa 1.15, 4,000 calls by
+   abs(call_lfc) x CPM^0.35 in joint-z order.
+
+**Dropped:** post-hoc GBDT / isotonic recalibration of sizes or confidences (DC2, DC3a, DC3b); learned call-selection
+or membership models (W2, DM1-DM4); generic-replacement heads, transported programs and transfer operators (PIE, S12,
+G3); source re-weighting heuristics (lineage boosts included); generator changes made for score (the generator is a
+compliance decision only); any lever pushed past its measured points.
+**Evidence rules:** screens and fixtures may choose a parameter INSIDE a proven category (which lineage generic, whether
+a new source passes); they never admit a new category, and a DE-fixture gain is never quoted as a board forecast.
+Forecast with this audit's ratios: mechanics ~1x; pooled pds ~0.6x of the on-panel screen; pooled mse sign only
+(5-16x). **Extensions** -- a proven category in a channel or lineage the board never measured (today: VM1, category 3
+in the DE head; LG1 for E/F, category 4 on non-carcinoma lines) -- ship only with Bill's explicit approval, recorded as
+extensions. Any other exception needs Bill's override with the gap it leaves stated.
+
+### 6. f23a (`final_dh_lg_vm`, the counted entry) against r21a (0.28406), piece by piece
+Footprints measured today on f23a's own run dir (`campaign/20261023/final_dh_lg_vm`, D/E/F, tested genes = control
+CPM > 5). D/E/F controls (measured today): median UMI 20,235 / 19,681 / 19,845, CV 0.46-0.47 -- Arc depth, like
+A/B/C (~20.1k) and H1, unlike the HepG2 (12k) and Nadig Jurkat (7-8k, 100-cell) fixtures.
+
+| piece (r21a -> f23a) | footprint on D/E/F | board status | verdict |
+|---|---|---|---|
+| pooled channel | byte-identical across f22a / f22b / f23a (r21a's pooled recipe) | proven (r21a) | keep |
+| generator bootstrap -> nb_lib | every cell | compliance; NB family -0.001 on the board (r21b); nb_lib fixes NB's depth defect | keep (compliance) |
+| per-cell sizes jz-l1opt -> **DC2** | every live tested entry resized (2.86-2.92M per context): mean -0.5% to +0.2%, ratio to jz-l1opt 10th / 50th / 90th pct 0.47 / 1.02 / 1.45; signs, calls and order unchanged | **dropped category; never on the board.** Arc-like fixture H1: +0.0002..+0.0012 (seed noise), reach -0.016..-0.020; its large gains came from the shallow HepG2 / Jurkat references; its confidence is head-specific (DC3a recalibration flipped HepG2 from +0.0009 to -0.0153 between head variants) | **REVERT to jz-l1opt** |
+| **VM1** (v7 in the DE head, unmasked) | 6.5% of live tested signs flipped; 223k-268k newly filled tested entries (+8-10%; median 581-996 per row) | category 3 is proven in the POOLED channel only. DE head: fixtures only -- H1 parity +0.0119, HepG2 +0.020, Jurkat +0.019, with LG1 +0.008..+0.041 on 5 views under both sizings; filled-gene sign accuracy 0.525-0.59, below chance at ncov 0 | extension (Bill approved 10-22) |
+| **LG1** for D (blood generic K562+TCELL+JURKAT, 0.4) | 13.6% of D's live tested signs flipped | category 4, hematopoietic lineage matched; passed its pre-registered bar | keep |
+| **LG1** for E/F (epithelial generic, 0.4) | 11.2% of E's and F's live tested signs flipped | form = category 4, lineage NOT matched: r21a's tested rule gives non-carcinoma lines no generic; failed its pre-registered no-harm condition (HEK293T fid-anchor artifact; Bill override 10-22); every passing view was epithelial -> epithelial; the one unmatched-lineage point (H1, similarity-weighted generic, 10-08) was +0.004 | extension (Bill override); the weakest piece left after DC2 |
+| **DH1** (fused fill of silent rows) | exactly ANG and DPY30 in D, E and F (2 of 300) | the board never saw a silent row, but silence is board-proven bad (09-09: fid -1.42 -> -0.07 once we called genes) and the fill is category-2 fusion | keep |
+
+**Answer.** Revert DC2 to r20b's jz-l1opt for f23b: it is the only piece in a dropped category, the broadest
+unverified footprint (every live tested entry), and costs ~0 on the one Arc-like fixture. f23a's run dir already
+holds that head (`shr/cell` = jz-l1opt + shared response, before DC2), and DC2 never changes signs or calls, so the
+build reruns only call priority, emission, B/claim calibration and packaging: recipe = `final_dh_lg_vm` with `dc2=0`.
+The strict no-extension alternative also drops VM1 and LG1-E/F: `final_dh_lgb` with `dc2=0`.
+**Highest-upside board-proven lever left:** none inside the five categories is worth more than ~+0.001 on D/E/F --
+B/claim is already 0.996-0.999, carrier spread and control-PCA are in, CX2 touches 5 of 300 targets, and kappa (1.15)
+and the call count (4,000) sit at their best board-measured points (going further is the extrapolation this rule bans). The only category with board-scale steps (+0.012..+0.016: T-cell source, B2,
+BREADTH) is corpus breadth: a new public screen covering the D/E/F panel in a lineage near myeloid, glial or
+mesenchymal cells, admitted only through the pre-registered on-panel screen. Nothing of that kind is ready for today.
+Nothing submitted; any final submission needs Bill's approval.
+
 ## 2026-10-23 (Claude, 00:29 UTC) — f23a PUBLISHED: unmasked final_dh_lg_vm is the team's counted final entry
 
 Scheduled job (`submissions/20261023_claude_final_dh_lg_vm/submit_f23a.sh`): woke 00:01:03Z, sha and account
