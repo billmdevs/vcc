@@ -1,3 +1,123 @@
+## 2026-10-23 (Claude, 15:10 UTC) — f23b BUILT and STAGED (not submitted): jz-l1opt, R1 edges; but DC2 beats jz-l1opt on all 8 fixture views of f23a-like heads
+
+### 1. Edge check: R1, per the pre-registered rule
+Harness-scaled, mean of seeds 0 / 1, official scorer, nb_lib (`results_f23b.json`; DC2 rows from `results_h1w` /
+`results_vmlg` / `results_vmlgm`; outputs `campaign/20261023/f23b_check/`):
+
+| view | jz-l1opt as built | jz-l1opt R1 (CPM >= 0.5) | jz-l1opt R2 (support) | DC2 | DC2 - jz-l1opt (nmae / fid / reach) |
+|---|---|---|---|---|---|
+| H1 parity unmasked | 0.20264 | 0.20212 | 0.20182 | 0.20699 | +0.00435 (+0.0195 / +0.0093 / -0.0021) |
+| H1 parity masked | 0.19563 | -- | -- | 0.19776 | +0.00213 (+0.0121 / +0.0117 / -0.0100) |
+| HepG2 unmasked | 0.23421 | -- | -- | 0.28750 | +0.05329 (+0.1220 / +0.0949 / +0.0982) |
+| HepG2 masked | 0.24082 | -- | -- | 0.29075 | +0.04993 (+0.1139 / +0.0935 / +0.0888) |
+| Jurkat-20 unmasked | 0.29031 | -- | -- | 0.31318 | +0.02288 (+0.0705 / +0.0346 / +0.0353) |
+| Jurkat-20 masked | 0.29016 | -- | -- | 0.31570 | +0.02555 (+0.0705 / +0.0366 / +0.0432) |
+| Jurkat-32 unmasked | 0.30119 | -- | -- | 0.32601 | +0.02481 (+0.0470 / +0.0316 / +0.0682) |
+| Jurkat-32 masked | 0.30236 | -- | -- | 0.33004 | +0.02768 (+0.0533 / +0.0319 / +0.0812) |
+
+Rule (a): R1 - as built = **-0.00052** (bar -0.003): no report trigger. Rule (b): R2 - R1 = -0.00030 (bar +0.003):
+R1. **f23b's head takes R1** (`--l1opt-edge-cpm 0.5`). The restricted-edge H1 heads reproduced the stored sizes
+exactly before restriction (max diff 3e-8); on H1, R1 / R2 lower sizes on live tested entries by 1.4% / 2.2%.
+
+### 2. DC2 beats jz-l1opt on all eight views of f23a-like heads; the audit's premise does not hold on these heads
+This was reported with no decision weight under the pre-registration, but it changes a premise of the 10-23 06:45
+recommendation. **That entry's "~0 on the Arc-like fixture" was measured on r21a's head** (10-21: H1 +0.0002 to
++0.0012). On f23a-like heads DC2 leads on every view: H1 parity +0.0044 unmasked and +0.0021 masked, mostly nmae;
+HepG2 +0.050 to +0.053; Jurkat-20 / Jurkat-32 +0.023 to +0.028.
+**Mechanism, measured on f23a's own D/E/F head:**
+- The shared response (LG1) flips 10.1-12.5% of the live tested signs (6-7% of all live entries) AFTER jz-l1opt has
+  sized them for the pre-flip sign.
+- Where joint evidence opposes the emitted sign (jz < -1; 58-73k entries per context), jz-l1opt's sizes are 1.47x
+  DC2's (0.230-0.272 vs 0.158-0.186).
+- Where it supports the emitted sign (jz > 1; 7.5-9.6k), they are 0.36x DC2's (0.087-0.094 vs 0.238-0.263).
+- On unflipped entries the two agree within 0.5% on average.
+DC2 sizes the sign that is emitted. r20b and r21a had the same order (l1opt, then the shared response; A/B/C flips
+9-15%), so the board-tested form carries the same mismatch.
+**Outlook:** size changes measured as clear H1 nmae gains have reached the board with the right sign (S5: 0.6x; r20b:
+0.84x in raw nmae; E1: the board paid where H1 was flat). DC2's H1 nmae edge is +0.0195 scaled, so reverting it
+plausibly costs ~0.001-0.003 on D/E/F. That is a forecast with the usual DE-transfer caveat, not a board measurement.
+
+### 3. f23b built, validated and STAGED (not submitted)
+- **Code** (all default-off): `percell_finish.py --l1opt-edge-cpm` (`l1opt(edge_mask=...)`; test
+  `tests/test_l1opt_edges.py`), `final_pipeline.py --l1opt-edge-cpm` and recipe `final_dh_lg_vm_jz` (= `final_dh_lg_vm`,
+  `dc2=0`, `l1opt_edge_cpm=0.5`), `scripts/build_f23b.sh`. Tests: 138 pass.
+- **Build** (`build_f23b.sh`, `campaign/20261023/final_dh_lg_vm_jz`): f23a's effects, pooled bulk, cell blend and
+  joint z were copied and checked byte-identical. The per-cell finish, shared response, joint-z call priority,
+  emission and package were redone.
+- **Per-cell head:** median |lfc| on tested genes 0.2199 / 0.2298 / 0.2265, against:
+  - jz-l1opt with unrestricted edges: 0.2265 / 0.2348 / 0.2286;
+  - the masked twin: 0.2156 / 0.2276 / 0.2221;
+  - f22b: 0.2113 / 0.2243 / 0.2156.
+- **Identical to f23a** in D, E and F: the per-cell non-zero pattern, every sign, `call_lfc` (the call set) and the
+  joint-z call priority. Only the per-cell sizes differ:
+  - vs f23a (DC2): mean 0.978 / 0.985 / 0.985; 10th / 50th / 90th pct 0.66-0.68 / 0.96 / 1.99-2.06;
+  - vs the masked twin on shared entries: mean 1.004-1.006, percentiles 1.000.
+- **Emission:** f23a's alphas; B/claim 0.9987 / 0.9963 / 0.9988 in the first round (f23a 0.9990 / 0.9962 / 0.9991).
+  Prediction 360,000 x 18,533.
+- **`vcc prep`:** D/E/F 120,000 cells each, targets verified against the official list, counts preserved.
+  **sha256 `485604479e8dfa2d86bf66bf4ba0efa5e321c062bdc7ddcafc1860374a2fd575`**, 3,191,408,640 bytes.
+- **Staged** in `submissions/20261023_claude_final_dh_lg_vm_jz/` (hard link, configs, `sha256.txt`, README). Nothing
+  was submitted. f23a remains the counted entry; the 10-23 quota is 1 of 2 used.
+- **Call-volume gate** (`emitted_calls.py`, 40 targets per context): median calls per target 3139 / 3240 / 3296
+  (f23a 3208 / 3269 / 3335); no silent target. Pass.
+
+### 4. Recommendation (Bill decides; nothing submitted)
+**Keep f23a (with DC2) as the counted entry, as an explicit, recorded exception to the 10-23 rule for DC2**, unless Bill
+wants the rule applied strictly. Reasons:
+1. The rule dropped DC2 on the premise that it gains nothing on the Arc-like fixture. That was measured on r21a's head.
+   On f23a's heads DC2 gains +0.0044 on H1 parity and wins all eight views.
+2. Part of the gap has a measured mechanism: DC2 sizes the emitted sign after LG1's flips; jz-l1opt sizes the pre-flip
+   sign. That does not explain why the H1 gap grew with VM1 (+0.0005 on r21a's head, +0.0021 masked, +0.0044
+   unmasked); this is not yet measured.
+3. Clear H1 nmae gains from size changes have reached the board with the right sign (S5, r20b, E1).
+
+The gap the exception leaves: DC2 is a GBDT / isotonic model the board never scored. f23b (sha `485604479e8d...`) is
+the strict-rule alternative, staged and validated.
+**Breadth search** (side session; report `campaign/20261023/breadth_search/report.md`):
+- No lineage-matched public screen covers more than 33 of the 300 D/E/F targets (HCASMC-hTERT 33, the U87MG kinome
+  screen 21, THP-1 18).
+- The HCASMC bar is drafted, not run; at most ~+0.003 even if it passed.
+- Unmatched coverage route: DLD-1 (75) + iPSC-cardiomyocyte TFs (71) = 128 targets.
+- Side finding (category 4, needs its own pre-registration): the glioma and HCASMC screens could give E and F
+  lineage-matched generics in place of the epithelial one.
+
+## 2026-10-23 (Claude, 14:32 UTC) — f23b (DC2 -> jz-l1opt): l1opt's decile edges on the unmasked VM1 head; check PRE-REGISTERED (before any fixture run)
+
+Bill approved f23b = `final_dh_lg_vm` with `dc2=0` (DH1, LG1, VM1 kept; nothing submitted) and asked for one check
+before emission. With dc2=0, `percell_finish.l1opt`'s sizes are the emitted sizes. l1opt takes its |c| decile edges
+over ALL non-zero entries of a context's head. Unmasked VM1 makes the head nearly dense, so the edges fall and tested
+entries climb the deciles of the H1 table. That table was calibrated on heads whose non-zero set was the incumbent
+support (plus control-PCA's dense top-20% rows), and so were the board-tested r20b/r21a heads. In f23a, DC2 replaced
+l1opt's sizes, which hid this.
+
+**Measured, read-only, on f23a's own D/E/F head** (the saved jz-l1opt sizes reproduce exactly, max diff 0):
+- non-zero share 99.7% (5.54M entries, 2.0-2.2M of them CPM < 0.5) vs the incumbent support's 3.23-3.35M;
+- decile edges fall ~4x at the bottom (D: 0.0023 ... 0.2393 vs 0.0115 ... 0.3204 over the support); common live
+  tested entries climb +1.6-1.7 deciles;
+- sizes vs the masked twin (`final_dh_lg_vmm`): mean +2.0-2.2%, 10th/50th/90th pct ratio 0.98 / 1.013 / 1.10-1.14;
+  vs f22b +3.4-3.5% (masked twin vs f22b +1.35%). config.json `median_abs_lfc_tested`: f22b 0.2113 / 0.2243 /
+  0.2156, masked twin 0.2156 / 0.2276 / 0.2221, f23a `cell/` 0.2265 / 0.2348 / 0.2286;
+- restricted edges: **R1** (entries with control CPM >= 0.5; Bill's proposal) -> vs masked twin mean +0.4-0.6%, 10th /
+  50th / 90th pct ratio 1.000, residual decile shift +0.16-0.20; **R2** (the incumbent support = the masked twin's
+  post-control-PCA non-zero set) -> mean 1.000-1.001 (exact);
+- newly filled tested entries (179k-213k per context) sit at mean decile 3.4 as built vs 1.2-1.3 under R2; median
+  |lfc| 0.31-0.35 as built vs 0.29-0.31 under R1/R2.
+
+**Fixture arms** (official scorer, nb_lib, seeds 0 / 1, harness-scaled; base = jz-l1opt sizes, cand2 = DC2):
+- H1 parity unmasked `_vm1w`: base (as built) | base R1 (`_vm1wE1`) | base R2 (`_vm1wE2`, edges over `_vm1mw`'s
+  non-zero set) | cand2 (exists: 0.20738 / 0.20660);
+- H1 parity masked `_vm1mw`: base | cand2 (exists: 0.19822 / 0.19731);
+- HepG2 `_lgavm` / `_lgavmm`, Jurkat-20 and Jurkat-32 `_lgbvm` / `_lgbvmm`: base | cand2 (exist). These axes are
+  99.9-100% tested, so R1 equals as-built there.
+The E1/E2 heads are copies of `_vm1w` with only `L_base`'s magnitudes recomputed (the shared response flips signs
+only); the script must first reproduce the stored `L_base` magnitudes from the stored head.
+
+**Decision, fixed now.** The f23b head takes restricted edges, using R1 (self-contained), because the board-measured
+form of jz-l1opt computes its deciles over the incumbent support and the 10-23 rule ships the measured form. Exceptions:
+(a) if base R1 is below base as built by more than 0.003 on H1 parity unmasked (mean of the seeds), I report to Bill
+before any build; (b) if R2 beats R1 by more than 0.003 there, R2. The base vs cand2 rows are reported with no decision
+weight, because the rule drops DC2 and fixtures do not decide categories.
+
 ## 2026-10-23 (Claude, 06:45 UTC) — BOARD AUDIT of all 56 submissions; BINDING RULE for the Final Phase; f23a audited (revert DC2)
 
 Read-only audit (Bill, 10-23) over `experiments/log.csv`, this journal, `~/vcc-data/submissions/` (71 build folders, most
