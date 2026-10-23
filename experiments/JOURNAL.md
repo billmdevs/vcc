@@ -1,3 +1,14 @@
+## 2026-10-23 (Claude, 00:29 UTC) — f23a PUBLISHED: unmasked final_dh_lg_vm is the team's counted final entry
+
+Scheduled job (`submissions/20261023_claude_final_dh_lg_vm/submit_f23a.sh`): woke 00:01:03Z, sha and account
+verified, `vcc submit -m f23a --json --wait` exited 0 at 00:18:51Z. **RESULT: entry `dQwyCmGvietAwU0CXVid`, model f23a,
+is_final true, 3,195,525,120 bytes (= the unmasked package; the masked one is 3,195,269,120), md5 verified,
+final_status published, partition test, panel vcc2026-test-1, anchor vcc2026-testD-r1+testE-r1+testF-r1; `vcc
+status`: published, "FINAL (counts toward final scoring)", submitted 2026-10-23T00:01:04Z; scores hidden.**
+f23a replaces f22b (`Yjp6E2FQY60W4HQJLgoh`) as the counted entry. Recipe `final_dh_lg_vm` = f22b + v7 END model mixed
+into the DE head at 0.3 (unmasked); pooled channel byte-identical to f22b. 10-23 quota: 1 of 2 used. The masked
+package stays staged (sha 1694b2d3...), unused.
+
 ## 2026-10-22 (Claude, 21:26 UTC) — Bill: skip the DC3 refit; f23a stays; read-only check of the filled genes' coverage and evidence
 
 Bill: "Skip the refit ... f23a (unmasked 8ce5a7f7...6192) stays scheduled for 00:01 UTC"; before choosing f23b's mask
