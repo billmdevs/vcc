@@ -6,6 +6,8 @@ host (destination family and lab excluded), 400 steps x 3 seeds, as v5's cached 
 
     python scripts/v6_heldout.py --tag v6a            # production rows + reliability weighting
     python scripts/v6_heldout.py --tag v6b --codep    # + DepMap co-dependency feature
+    python scripts/v6_heldout.py --tag v8 --codep --no-prod --no-weight --rsd-platform --views kolf2026:panel,...
+                                                      # v8 (10-31): v7 with the platform-centred, standardised rsd
 """
 from __future__ import annotations
 
@@ -38,7 +40,12 @@ def main():
     p.add_argument('--kinds', default='panel,resp', help="'panel', 'resp' or both")
     p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
     p.add_argument('--only', default='', help='comma-separated destinations (default: all of the screen)')
+    p.add_argument('--views', default='', help="comma-separated d:kind (kind 'panel' or 'resp'); overrides --only/--kinds")
+    p.add_argument('--rsd-platform', action='store_true', help="v8: xcontext_entry_model_v5.RSD_MODE = 'platform'")
     a = p.parse_args()
+    if a.rsd_platform:
+        import xcontext_entry_model_v5 as v5
+        v5.RSD_MODE = 'platform'
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     c = Corpus(a.corpus)
     pset = set(challenge.panel())
@@ -48,6 +55,10 @@ def main():
         keep = set(a.only.split(','))
         plan = [x for x in plan if x[0] in keep]
     plan = [x for x in plan if x[1] in a.kinds.split(',')]
+    if a.views:
+        want = [tuple(v.split(':')) for v in a.views.split(',')]
+        plan = [x for x in [(d, 'panel') for d in CLEAN + LEAKY] + list(CONFIRM) if x in want]
+        assert len(plan) == len(want), (plan, want)
     for d, kind in plan:
         pre = '' if kind == 'panel' else '_resp300'
         out = CACHE / f'{d}{pre}_{a.tag}_lam2_s012.npz'

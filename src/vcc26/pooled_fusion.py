@@ -41,6 +41,27 @@ class Source:
 
 
 SPACE = {'kind': 'pooled', 'eps_cpm': 1.0}
+# Sources whose name starts with KO_PREFIX are Cas9-knockout screens (10-31, item 6): their rows are trans-only -- the own
+# gene (as every source) and every gene within KO_CIS_WINDOW bp of the target's TSS are zeroed. No production source has
+# the prefix, so production is unchanged.
+KO_PREFIX = 'ko_'
+KO_CIS_WINDOW = 10_000
+TSS_ANNOTATION = Path.home() / 'vcc-data/raw/annotation/ensembl110_genes.tsv'
+
+
+def cis_window(targets, genes, window):
+    """(len(targets), len(genes)) bool: genes on the target's chromosome with TSS within `window` bp of the target's TSS,
+    the target itself excluded (`cis_boost_effects.neighbours`, same annotation)."""
+    ann = pd.read_csv(TSS_ANNOTATION, sep='\t').drop_duplicates('gene_name').set_index('gene_name')
+    chrom = ann.chrom.astype(str).reindex(genes).to_numpy()
+    tss = ann.tss.reindex(genes).to_numpy(dtype=np.float64)
+    mask = np.zeros((len(targets), len(genes)), dtype=bool)
+    for r, t in enumerate(targets):
+        if t not in ann.index:
+            continue
+        dist = np.abs(tss - float(ann.at[t, 'tss']))
+        mask[r] = (chrom == str(ann.at[t, 'chrom'])) & np.isfinite(dist) & (dist <= window) & (genes != t)
+    return mask
 
 
 def _delta(sums, umis, control, prior):
@@ -107,6 +128,13 @@ def load_source(name, panel, genes, *, prior=1e5, min_cells=20, center=True, chu
         g = gi.get(panel[r])
         if g is not None:
             d[j, g] = da[j, g] = db[j, g] = 0.0
+    if name.startswith(KO_PREFIX) and len(rows):
+        # 10-31 (Bill, item 6): a Cas9-knockout source contributes TRANS responses only. CRISPRi silences genes near the
+        # target's TSS and a knockout does not, so those entries (and the own gene, above) stay production's CRISPRi
+        # prediction instead of being diluted by the knockout's.
+        cis = cis_window(np.asarray(panel)[rows], np.asarray(genes).astype(str), KO_CIS_WINDOW)
+        for m in (d, da, db):
+            m[cis] = 0.0
     return Source(name, np.asarray(panel)[rows], rows, d.astype(np.float32), da.astype(np.float32),
                   db.astype(np.float32), measured, control, common, ontarget)
 

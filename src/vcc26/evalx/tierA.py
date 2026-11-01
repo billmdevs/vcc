@@ -45,7 +45,19 @@ def _cli() -> str:
     return str(exe) if exe.exists() else "cell-eval2"
 
 
+# 10-31: the scorer runs on the GPU (cupy, ~6 GB per run); concurrent campaign jobs ran it out of memory. Every scorer
+# subprocess takes this machine-wide lock first, so runs queue instead of failing. Results are unchanged (timing only).
+GPU_SCORE_LOCK = Path.home() / "vcc-data" / ".gpu_score.lock"
+
+
 def _run(args: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
+    import fcntl
+    with open(GPU_SCORE_LOCK, "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _run_locked(args, cwd)
+
+
+def _run_locked(args: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
     started = time.time()
     print(f"[scorer] {args[0]} started", flush=True)
     if "-o" in args:

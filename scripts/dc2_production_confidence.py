@@ -32,6 +32,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
+import os
 import argparse
 import hashlib
 import json
@@ -52,7 +53,8 @@ DATA = Path.home() / 'vcc-data'
 OUT = DATA / 'campaign/20261021/dc2'
 DE_CAL = DATA / 'campaign/20261021/de_cal'
 PROD_EFFECTS_CFG = DATA / 'submissions/20260929_cap_grade/effects/config.json'
-CORPUS = DATA / 'corpus_xctx'
+# VCC_CORPUS_DIR (10-31, item 6): a corpus overlay for source-addition experiments; unset = production's corpus
+CORPUS = Path(os.environ.get('VCC_CORPUS_DIR', DATA / 'corpus_xctx'))
 # outer contexts: the screens whose data may not reach any training input (family/lab expansion applied)
 FORBIDDEN = {'H1': {'vcc2025_h1_full', 'whitehead_h1'},
              'HEPG2': {'nadig_hepg2', 'nadig_jurkat'},
@@ -272,6 +274,12 @@ def table(c, dest, outer, extra_banned=frozenset(), n_targets=300, min_sig=10):
 
 
 TABLE_ALIAS = {'JURKAT': 'HEPG2', 'JURKAT32': 'HEPG2'}        # identical forbidden sets -> identical tables
+# 10-24 (Bill): leak-free outer fold for the K562 fixture -- every K562 screen out (expand() adds family / lab); never FINAL
+FORBIDDEN['K562'] = {'replogle_k562_gwps', 'replogle_k562_essential', 'viperturb_k562'}
+# SR-EF (10-23): U-87 MG fixtures are new data no DC2 fit has seen -> production's FINAL model, nothing forbidden
+for _c in ('U87MG_F0', 'U87MG_F1', 'THP1_R1', 'THP1_R2'):        # new data: FINAL saw none of it
+    TABLE_ALIAS[_c] = 'FINAL'
+    FORBIDDEN[_c] = set()
 
 
 def table_key(dest, outer, extra):

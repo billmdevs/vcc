@@ -102,15 +102,18 @@ def h1_calibration():
 
 
 def l1opt(c_rows, ex_log10cpm_genes, cal, kappa=1.0, eps=0.01, tested=None, generic=None, generic_p=0.65, own_top=0.9,
-          jz=None, acc_jz=None):
+          jz=None, acc_jz=None, edge_mask=None):
     """Per-cell lfc at the L1-optimal size; |c| deciles are taken within `c_rows` (rank-based).
 
     With `generic` (a per-gene direction for the context, e.g. PIE's mean predicted lfc over the panel), the sign of every
     entry outside our own top (1 - own_top) by |c| is taken from it, at direction confidence `generic_p` instead of the |c|
-    decile's. Returns (lfc, sign) so the call set can follow the same directions."""
+    decile's. With `edge_mask` (bool, broadcastable to `c_rows`) the |c| decile edges are taken over the non-zero entries
+    inside it only (default: every non-zero entry); sizes are still assigned to every non-zero entry. Returns (lfc, sign)
+    so the call set can follow the same directions."""
     nb = int(cal['nbins'])
     nz = c_rows != 0
-    cedges = np.quantile(np.abs(c_rows[nz]), np.linspace(0, 1, nb + 1))
+    pop = nz if edge_mask is None else (nz & edge_mask)
+    cedges = np.quantile(np.abs(c_rows[pop]), np.linspace(0, 1, nb + 1))
     cb = np.clip(np.digitize(np.abs(c_rows), cedges[1:-1]), 0, nb - 1)
     p = cal['acc'][cb]
     if jz is not None and acc_jz is not None:
@@ -149,6 +152,11 @@ def main():
                         "per-cell signs outside our own top decile follow the context-wide response (journal 10-07)")
     p.add_argument('--generic-p', type=float, default=0.65)
     p.add_argument('--own-top', type=float, default=0.9)
+    p.add_argument('--l1opt-edge-cpm', type=float, default=0.0,
+                   help="l1opt's |c| decile edges over non-zero entries of genes with control CPM >= this only (0 = all "
+                        "non-zero entries, as every board-tested head). For heads made dense by an unmasked model mix "
+                        "(VM1): the H1 table was calibrated, and r20b/r21a were scored, with deciles over the incumbent "
+                        "support; journal 10-23 14:32")
     p.add_argument('--jz-file', type=Path, default=None,
                    help="`abc_call_consensus.py --joint-z`'s panel_zsum.npz: condition l1opt's sign confidence on joint "
                         "public evidence for our sign (|c| decile x joint-z bin, calibrated on H1)")
@@ -184,9 +192,12 @@ def main():
                     jz = np.sign(lfc) * zf['zsum'] / np.sqrt(np.maximum(zf['ncov'], 1.0))
                 acc_jz = h1_jz_table()
                 meta['l1opt_jz'] = {'file': str(a.jz_file), 'edges': JZ_EDGES}
+            edge_mask = (cpm >= a.l1opt_edge_cpm)[None, :] if a.l1opt_edge_cpm > 0 else None
             out['lfc'], sign = l1opt(lfc, np.log10(cpm + 1e-9), cal, kappa=a.kappa, tested=tested, generic=generic,
-                                     generic_p=a.generic_p, own_top=a.own_top, jz=jz, acc_jz=acc_jz)
+                                     generic_p=a.generic_p, own_top=a.own_top, jz=jz, acc_jz=acc_jz, edge_mask=edge_mask)
             out['call_lfc'] = sign * np.abs(lfc)      # call set and p-value order by our |c|, directions as the means
+            if a.l1opt_edge_cpm > 0:
+                meta['l1opt_edge_cpm'] = a.l1opt_edge_cpm
             meta['contexts'][ctx] = {'tested_genes': int(tested.sum()),
                                      'median_abs_lfc_tested': float(np.median(np.abs(out['lfc'][:, tested][out['lfc'][:, tested] != 0])))}
         else:

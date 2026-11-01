@@ -94,6 +94,21 @@ CONTEXTS['HEK293T'] = dict(fixture=None, held_out='HEK293T', w2_test=None, boost
 _K562_SCREENS = {'replogle_k562_gwps', 'replogle_k562_essential', 'viperturb_k562'}
 CONTEXTS['K562'] = dict(fixture=None, held_out='K562', w2_test=None, boosts={}, drop=set(_K562_SCREENS),
                         jz_exclude=set(_K562_SCREENS), shr=None, family='K562', inc_corpora=['xatlas_hct116'])
+# SR-EF (10-23): U-87 MG vehicle fixtures from the authors' verified assignments (GSE225775), 2 target-family folds;
+# U-87 MG is in no corpus screen, so nothing is dropped; E-like (unmatched glioma line): no production shared response
+SREF_U87 = DATA / 'campaign/20261023/srEF/u87_v2/fixtures'
+for _f in (0, 1):
+    CONTEXTS[f'U87MG_F{_f}'] = dict(fixture=SREF_U87 / f'U87MG-fold{_f}', held_out='U87MG', w2_test=None, boosts={},
+                                   drop=set(), jz_exclude=set(), shr=None, family='U87MG')
+# THP-1 D proxy (10-24, pre-registered 15:00): one fixture per biological run (GSE221321 conventional CRISPRi, LPS 3 h);
+# THP-1 is in no corpus / atlas / DC2 / v7 source (asserted by build_thp1_fixtures.py), so nothing is dropped
+THP1_FX = DATA / 'campaign/20261024/thp1/fixtures'
+for _r in ('R1', 'R2'):
+    CONTEXTS[f'THP1_{_r}'] = dict(fixture=THP1_FX / f'THP1-{_r}', held_out='THP1', w2_test=None, boosts={},
+                                  drop=set(), jz_exclude=set(), shr=None, family='THP1')
+# Full- vs restricted-axis twins (10-24, pre-registered 15:00): same cells / targets / heads, genes restricted to the
+# K562 fixture's gene set (`campaign/20261024/thp1/make_rx.py`); registered after the parents exist (see below)
+RX_ROOT = DATA / 'campaign/20261024/axis_rx'
 LG1_FIXTURES = DATA / 'campaign/20261022/lg1/fixtures'
 # HEK293T: the view restricted to the official challenge axis (`restrict_fixture_axis.py`, 87 targets x 18,106 genes);
 # the full 38,584-gene view's scorer baseline ran out of memory (10-22)
@@ -103,6 +118,9 @@ for _name, _pattern in (('RPE1', 'RPE1-*'), ('HEK293T', 'HEK293T-*-panel-*'), ('
         CONTEXTS[_name]['fixture'] = _found[0].parent
 # LG1: lineage generic for an UNMATCHED line = mean of its lineage group's family means (control_generic_bench screen
 # cache, the form of production's 'epithelial'), the evaluated context's own family excluded.
+for _parent in ('H1', 'HEK293T', 'THP1_R1', 'THP1_R2'):
+    if (RX_ROOT / f'{_parent}_RX' / 'complete.json').exists() and CONTEXTS[_parent].get('fixture') is not None:
+        CONTEXTS[f'{_parent}_RX'] = dict(CONTEXTS[_parent], fixture=RX_ROOT / f'{_parent}_RX')
 LINEAGE_GROUPS = {'adherent': ('HCT116', 'HEK293T', 'HEPG2', 'RPE1', 'TELOHAEC'),
                   'blood': ('K562', 'TCELL', 'JURKAT')}
 KAPPA = 1.15
@@ -180,8 +198,27 @@ def dead_subset(targets, frac):
     return [i for i, t in enumerate(targets) if zlib.crc32(t.encode()) % k == 0]
 
 
+F23A_PIPELINE = DATA / 'campaign/20261023/final_dh_lg_vm/pipeline.json'
+
+
+def source_weights(spec, breadth=False):
+    """Per-cell fusion source weights for a fixture: the 8 base WEIGHTS; with `breadth` (production parity, 10-24) also f23a's
+    recorded `--extra-sources` (both heads in production); then the context's boosts; then its leak-free `drop` set."""
+    from cell_blend_effects import WEIGHTS
+    weights = dict(WEIGHTS)
+    if breadth:
+        extra = json.loads(F23A_PIPELINE.read_text())['args']['extra_sources']
+        for item in filter(None, extra.split(',')):
+            name, _, w = item.partition(':')
+            weights[name] = float(w)
+    weights.update(spec['boosts'])
+    for name in spec['drop']:
+        weights.pop(name, None)
+    return weights
+
+
 def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False, own_zero=False, v7=None, v7_w=0.3,
-             v7_mask=False, v7_pos='pre', fill_tested=False):
+             v7_mask=False, v7_pos='pre', fill_tested=False, breadth=False):
     """Production's per-cell head construction on the fixture (full axis first, as production, then the fixture genes).
 
     `dead_idx` (DH1 simulation) zeroes those targets' incumbent rows for the CELL BLEND only -- the returned bulk
@@ -213,10 +250,7 @@ def raw_head(ctx, targets, genes, counts, dead_idx=(), fallback=False, own_zero=
             j = apos.get(t)
             if j is not None:
                 inc_full[r, j] = 0.0
-    weights = dict(WEIGHTS)
-    weights.update(spec['boosts'])
-    for name in spec['drop']:
-        weights.pop(name, None)
+    weights = source_weights(spec, breadth)
     pf.SPACE.update(kind='ratio', eps_cpm=5.0)
     sources = [se_shrink(load_source(n, targets, axis, center=True), 2.0) for n in weights if weights[n] > 0]
     fused = fuse(sources, weights, len(targets), len(axis))[0]
@@ -413,7 +447,8 @@ def heads(a):
                 v7 = z['pred'].astype(np.float64)
         c, inc, weights = raw_head(ctx, targets, genes, counts, dead_idx=dead_idx, fallback=bool(a.fallback),
                                    own_zero=bool(a.inc_own_zero), v7=v7, v7_w=a.v7_w, v7_mask=int(a.v7_mask),
-                                   v7_pos=a.v7_pos, fill_tested=bool(a.fill_tested))
+                                   v7_pos=a.v7_pos, fill_tested=bool(a.fill_tested),
+                                   breadth=bool(a.breadth))
         print(f'  raw head built ({time.time() - t0:.0f}s); sources {weights}', flush=True)
         cpm = cpm_of(counts)
         tested = cpm > 5.0
@@ -450,6 +485,26 @@ def heads(a):
             L_base, L_cand, C = Lb, Lc, Cb
             print(f'  shared response {name} @ {strength}: sign flips {info_b["sign_flip_fraction_live"]:.4f}', flush=True)
         generic_meta = None
+        if a.generic and a.generic_file:
+            raise SystemExit('--generic and --generic-file are exclusive')
+        if a.generic_file:
+            # SR-EF (10-23): an externally estimated shared-response direction, applied as LG1 applies a lineage generic
+            if spec['shr'] is not None:
+                raise SystemExit(f'{ctx}: production already applies a shared response here')
+            with np.load(a.generic_file) as zf:
+                gg, vec = zf['genes'].astype(str), zf[a.generic_key].astype(np.float64)
+            gpos = {g: i for i, g in enumerate(gg)}
+            direction = np.array([vec[gpos[g]] if g in gpos else 0.0 for g in genes])
+            Lb, Cb, info_b = add_generic(L_base, C, direction, a.generic_strength, np.array(targets), genes)
+            Lc, Cc, _ = add_generic(L_cand, C, direction, a.generic_strength, np.array(targets), genes)
+            assert np.array_equal(Cb, Cc)
+            if np.abs(np.abs(Lb) - np.abs(L_base)).max() > 1e-9:
+                raise AssertionError('the generic must flip signs only')
+            L_base, L_cand, C = Lb, Lc, Cb
+            generic_meta = {'file': str(a.generic_file), 'key': a.generic_key, 'strength': a.generic_strength,
+                            'genes_mapped': int(sum(g in gpos for g in genes)), **info_b}
+            print(f'  generic from {a.generic_file.name}[{a.generic_key}] @ {a.generic_strength}: sign flips on live '
+                  f'entries {info_b["sign_flip_fraction_live"]:.4f}', flush=True)
         if a.generic:
             if spec['shr'] is not None:
                 raise SystemExit(f'{ctx}: production already applies a shared response here; LG1 is for unmatched lines')
@@ -480,6 +535,7 @@ def heads(a):
         meta['dead_targets'] = [targets[i] for i in dead_idx]
         meta['lineage_generic'] = generic_meta
         meta['inc_own_zero'] = bool(a.inc_own_zero)
+        meta['breadth'] = bool(a.breadth)
         meta['v7'] = {'dir': a.v7_dir, 'w': a.v7_w, 'mask_support': bool(a.v7_mask)} if a.v7_dir else None
         np.savez_compressed(root / f'heads{a.suffix}.npz', targets=np.array(targets), genes=genes, c=c.astype(np.float32),
                             L_base=L_base.astype(np.float32), L_cand=L_cand.astype(np.float32),
@@ -502,8 +558,10 @@ def emit(ctx, arm, h, counts, genes, seed=0):
     from vcc26.emit import Emitter
     base = 'bootstrap' if arm.endswith('_boot') else ('nb_lib' if arm.endswith('_nblib') else 'nb')
     # dm1 arms: DC2 sizes (the current final default) with calls chosen by the DM1 membership model
-    lfc = h['L_cand2'] if (arm.startswith('cand2') or arm[:3] in ('dm1', 'dm2', 'dm3', 'dm4')) else \
-        (h['L_cand'] if arm.startswith('cand') else h['L_base'])
+    # cand3 (10-31, item 7a): DC3 sizes (`dc3_production_confidence.py heads`); everything else as cand2
+    lfc = h['L_cand3'] if arm.startswith('cand3') else (
+        h['L_cand2'] if (arm.startswith('cand2') or arm[:3] in ('dm1', 'dm2', 'dm3', 'dm4')) else
+        (h['L_cand'] if arm.startswith('cand') else h['L_base']))
     gen = Emitter.from_counts(sp.csr_matrix(counts, dtype=np.int32), push=0.6, grade=0.9, base=base, carrier_spread=0.3)
     cpm = cpm_of(counts)
     tested = cpm > 5.0
@@ -615,13 +673,17 @@ def score(a):
             h.update(dict(np.load(OUT / ctx / f'heads{a.heads_suffix}_dc2.npz')))
         elif not a.heads_suffix and (OUT / ctx / 'heads_dc2.npz').exists():
             h.update(dict(np.load(OUT / ctx / 'heads_dc2.npz')))
+        if (OUT / ctx / f'heads{a.heads_suffix}_dc3.npz').exists():
+            h.update(dict(np.load(OUT / ctx / f'heads{a.heads_suffix}_dc3.npz')))
         if (OUT / ctx / 'heads_dm1.npz').exists():
             h.update(dict(np.load(OUT / ctx / 'heads_dm1.npz')))
         if (OUT / ctx / 'heads_dm3.npz').exists():
             h.update(dict(np.load(OUT / ctx / 'heads_dm3.npz')))
         targets, genes, counts = fixture(ctx)
         assert list(h['targets'].astype(str)) == targets and (h['genes'].astype(str) == genes).all()
-        bundle = build_bundle(fx / 'evaluation.h5ad', scorer, cache_real=scorer / 'real_cache')
+        # --raw-only (10-24): fixtures whose anchor bundle the scorer refuses (THP-1: fid replicate below baseline) are
+        # scored raw only -- no fixture scaling; results carry 'raw' and 'raw_only': True (no 'overall')
+        bundle = None if a.raw_only else build_bundle(fx / 'evaluation.h5ad', scorer, cache_real=scorer / 'real_cache')
         for arm in a.arms.split(','):
             key = f'{ctx}{a.heads_suffix}/{arm}' + (f'@s{a.seed}' if a.seed else '')
             if key in results and not a.force:
@@ -636,7 +698,7 @@ def score(a):
             bridge_controls(work / 'prediction.h5ad', fx / 'evaluation.h5ad', work / 'scoring.h5ad')
             run_dir = run_pred(work / 'scoring.h5ad', fx / 'evaluation.h5ad', work / 'score',
                                cache_real=scorer / 'real_cache')
-            scaled = scale_scores(run_dir, bundle, work / 'scaled.csv')
+            scaled = {'raw_only': True} if a.raw_only else scale_scores(run_dir, bundle, work / 'scaled.csv')
             value = {**scaled, 'raw': raw_values(run_dir), 'calls': n_calls, 'seconds': round(time.time() - t0)}
             (work / 'scoring.h5ad').unlink(missing_ok=True)
             (work / 'prediction.h5ad').unlink(missing_ok=True)
@@ -663,6 +725,7 @@ def main():
     p.add_argument('--arms', default='base_nb,cand_nb,base_boot')
     p.add_argument('--force', action='store_true')
     p.add_argument('--tag', default='dc2', help="results file results_<tag>.json (DC1 is frozen in dc1_results.json)")
+    p.add_argument('--raw-only', action='store_true', help='score: skip the anchor bundle and fixture scaling (raw members only)')
     p.add_argument('--seed', type=int, default=0, help='emission seed (0 = DC1\'s)')
     p.add_argument('--dead-frac', type=float, default=0.0, help='heads: DH1 simulation, share of incumbent-silent targets')
     p.add_argument('--fallback', type=int, default=0, help='heads: apply the DH1 dead-head fallback')
@@ -672,6 +735,12 @@ def main():
     p.add_argument('--generic', default='', choices=['', 'adherent', 'blood'],
                    help='heads: LG1 lineage generic (own family excluded) applied as production applies a shared response')
     p.add_argument('--generic-strength', type=float, default=0.4)
+    p.add_argument('--breadth', type=int, default=0,
+                   help="heads: 1 = production parity (10-24): add f23a's recorded BREADTH --extra-sources to the per-cell fusion, "
+                        "then the context's boosts and leak-free drop set; 0 = the 8 base sources (every earlier fixture result)")
+    p.add_argument('--generic-file', type=Path, default=None,
+                   help='heads: npz with genes + a direction (SR-EF), applied as LG1 applies a lineage generic')
+    p.add_argument('--generic-key', default='gen_all')
     p.add_argument('--inc-own-zero', type=int, default=0,
                    help="heads: OG1, zero each target's own gene in the incumbent (cell blend input and pooled stand-in)")
     p.add_argument('--v7-dir', default='', help='heads: VM1, <dir>/<ctx>.npz v7 predictions mixed into the cell blend')

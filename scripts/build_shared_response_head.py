@@ -66,7 +66,8 @@ def main():
         fam_genes, fam = None, None
         plan = {}
         for item in a.plan.split(','):
-            ctx, label, strength = item.split(':')
+            ctx, rest = item.split(':', 1)
+            label, strength = rest.rsplit(':', 1)
             if label == 'nadig_jurkat':
                 vec = nadig
             elif label == 'epithelial':
@@ -88,6 +89,18 @@ def main():
                 vec = np.zeros(len(genes))
                 src = np.mean([fam[name] for name in label.split('=', 1)[1].split('+')], axis=0)
                 for g, v in zip(fam_genes, src):
+                    if g in pos:
+                        vec[pos[g]] = v
+            elif label.startswith('file='):
+                # 10-31 (fixture evaluation): a generic direction from a file, 'file=<npz>[#key]' with 'genes' and
+                # the vector under <key> (default 'generic'); genes the file lacks are 0. Default plans never use it.
+                spec = label.split('=', 1)[1]
+                path_, _, key = spec.partition('#')
+                with np.load(path_) as fz:
+                    fg, fv = fz['genes'].astype(str), fz[key or 'generic'].astype(np.float64)
+                pos = {g: i for i, g in enumerate(genes)}
+                vec = np.zeros(len(genes))
+                for g, v in zip(fg, fv):
                     if g in pos:
                         vec[pos[g]] = v
             elif label == 'none':

@@ -98,6 +98,11 @@ RECIPES['final_dh_lg_vm'] = dict(RECIPES['final_dh_lg'], cell_model_w=0.3)
 # The same with the model mix restricted to the head's support (VM1m; JOURNAL 10-22 17:37: helps the unmatched fixtures
 # +0.003, costs H1 -0.004 -- failed its rule on H1; built at Bill's request to stand next to the unmasked candidate).
 RECIPES['final_dh_lg_vmm'] = dict(RECIPES['final_dh_lg_vm'], cell_model_mask=1)
+# f23b candidate (10-23, Bill): f23a with DC2 reverted to r20b's board-tested jz-l1opt sizes (the 10-23 board audit
+# drops post-hoc GBDT / isotonic recalibration), l1opt's |c| decile edges taken over genes at control CPM >= 0.5:
+# unmasked VM1 makes the head ~dense, which would lower the edges ~4x (+1.6 deciles, sizes +2% vs the masked twin;
+# JOURNAL 10-23 14:32). DH1, LG1 and VM1 as f23a; pooled channel byte-identical.
+RECIPES['final_dh_lg_vm_jz'] = dict(RECIPES['final_dh_lg_vm'], dc2=0, l1opt_edge_cpm=0.5)
 # THE FINAL DEFAULT = f22b, the counted final entry (entry Yjp6E2FQY60W4HQJLgoh, published FINAL 10-22 14:40 UTC). Bill,
 # 10-22: "make final_dh_lg the pipeline default, keeping final_nblib_dc2 as the fallback". f22b itself reused f22a's
 # trained entry models (`--entry-model-dir/--entry-model-end-dir`); its exact rebuild is `scripts/build_candidate.sh`
@@ -237,6 +242,11 @@ def main():
     p.add_argument('--sr-unmatched', choices=['', 'adherent', 'blood', 'both'], default='',
                    help='LG1 (10-22): lineage generic for unmatched non-carcinoma lines (blood families for a '
                         'myeloid/lymphoid line, epithelial otherwise) at --sr-epithelial; \'\' = shipped (none)')
+    p.add_argument('--sr-plan', default='',
+                   help='10-31: explicit build_shared_response_head --plan (fixture bundles); default: the identified plan')
+    p.add_argument('--l1opt-edge-cpm', type=float, default=0.0,
+                   help="l1opt's |c| decile edges over genes with control CPM >= this only (0 = every non-zero entry, as "
+                        "every board-tested head); for the unmasked VM1 head without DC2 (journal 10-23 14:32)")
     p.add_argument('--jz-l1opt', type=int, default=0,
                    help='condition l1opt on joint public evidence (`abc_call_consensus.py --joint-z`, H1 nmae -0.0073)')
     p.add_argument('--model-cov-ramp-k', type=int, default=0,
@@ -369,6 +379,8 @@ def main():
         finish += ['--cpca-k', 0]
     if a.l1opt:
         finish += ['--l1opt', '--kappa', a.kappa]
+        if a.l1opt_edge_cpm > 0:
+            finish += ['--l1opt-edge-cpm', a.l1opt_edge_cpm]
         if a.pie:
             # PIE's context-wide response sets the per-cell directions outside our top decile (S7, journal 10-07)
             run([py, 'scripts/pie_generic.py', run_dir / 'pie', '--lines', record['depmap_lines']], log)
@@ -377,6 +389,9 @@ def main():
     cell_dir = run_dir / 'cell'
     if a.shared_response:
         plan, why = shared_response_plan(record, contexts, a.sr_same_line, a.sr_epithelial, a.sr_unmatched)
+        if a.sr_plan:                       # 10-31: explicit plan for fixture bundles (default off: identified plan)
+            why = {'override': a.sr_plan, 'identified_plan': plan, 'identified_why': why}
+            plan = a.sr_plan
         record['shared_response'] = why
         run([py, 'scripts/build_shared_response_head.py', '--base-cell', cell_dir, '--out', run_dir / 'shr',
              '--plan', plan], log)
@@ -391,7 +406,8 @@ def main():
         run([py, 'scripts/abc_call_consensus.py', '--joint-z', '--cell-dir', cell_dir, '--out-dir',
              run_dir / 'call_priority'], log)
         build_calls += ['--call-priority-dir', run_dir / 'call_priority']
-    record['de_head'] = {'cell_dir': str(cell_dir), 'jz_l1opt': a.jz_l1opt, 'call_cpm_alpha': a.call_cpm_alpha,
+    record['de_head'] = {'cell_dir': str(cell_dir), 'jz_l1opt': a.jz_l1opt, 'l1opt_edge_cpm': a.l1opt_edge_cpm,
+                         'call_cpm_alpha': a.call_cpm_alpha,
                          'call_priority': a.call_priority, 'dc2': a.dc2}
     bulk_cmd = [py, 'scripts/blend_bulk_abc.py', '--incumbent-dir', run_dir / 'effects', '--out-dir', run_dir / 'bulk',
                 '--lam', a.lam, '--cis-boost', a.cis_boost, '--amp-beta', 0.5, '--amp-gamma', 1.0,

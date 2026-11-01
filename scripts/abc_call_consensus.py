@@ -8,6 +8,7 @@ context has no sibling to exclude). Written as `priority` for `build_streaming.p
 from __future__ import annotations
 
 from pathlib import Path
+import os
 import argparse
 import sys
 
@@ -24,7 +25,7 @@ def main():
     p.add_argument('--cell-dir', type=Path, default=None,
                    help='per-cell head whose emitted signs are scored (omit with --joint-z: write panel_zsum.npz only)')
     p.add_argument('--out-dir', type=Path, required=True)
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=Path(os.environ.get('VCC_CORPUS_DIR', Path.home() / 'vcc-data/corpus_xctx')))
     p.add_argument('--joint-z', action='store_true',
                    help='priority = continuous joint evidence (Stouffer: sign-aligned sum of clipped z over covering '
                         'screens / sqrt(count)) instead of the |z| > 2 vote count (H1: reach +0.026 vs +0.016 scaled); '

@@ -47,6 +47,18 @@ from xcontext_rank_ceiling import responsive  # noqa: E402
 _SRC = {}
 SE_C = 1.5
 N_PCS = 30
+# v8 (10-31, Bill): the source-destination control correlation `rsd` mostly measures platform chemistry -- control
+# profiles of Flex vs 10x screens correlate ~0.3-0.5, within a platform ~0.7-0.8 (`platform` clustering, JOURNAL 10-31
+# 17:04) -- and zscore() leaves it raw. RSD_MODE 'platform' correlates log expression after centring each side on its
+# platform's family-averaged control profile, then standardises by the mean / sd of that correlation over all corpus
+# screen pairs. 'raw' (the default) is v5 / v7 byte for byte.
+RSD_MODE = 'raw'
+PLATFORM = {'tcell_rest': 'flex', 'tcell_stim8hr': 'flex', 'tcell_stim48hr': 'flex', 'vcc2025_h1_full': 'flex',
+            'viperturb_k562': 'flex', 'viperturb_k562_filtered': 'flex',
+            'replogle_k562_gwps': '10x', 'replogle_k562_essential': '10x', 'replogle_rpe1': '10x', 'nadig_hepg2': '10x',
+            'nadig_jurkat': '10x', 'orion_hct116': '10x', 'orion_hek293t': '10x', 'kolf2026': '10x',
+            'telohaec_schnitzler': '10x', 'whitehead_h1': '10x'}
+_PLATFORM_FIT = {}
 
 
 def source_profile(name):
@@ -82,7 +94,47 @@ def atlas_destination(name):
     if name not in _DST:
         z = np.load(ATLAS / name / 'controls.npz')
         _DST[name] = destination(sp.csr_matrix((z['data'], z['indices'], z['indptr']), shape=tuple(z['shape'])))
+        _DST[name]['platform'] = PLATFORM.get(name)
     return _DST[name]
+
+
+def platform_fit(c):
+    """(mu, mean, sd) for RSD_MODE 'platform': per platform, the mean over families of each family's mean log control
+    expression (genes a screen measures and expresses; NaN where no family has the gene), and the mean / sd of the
+    centred correlation over all ordered pairs of corpus screens. Control profiles only (no perturbation data)."""
+    if 'fit' in _PLATFORM_FIT:
+        return _PLATFORM_FIT['fit']
+    axis = challenge.axis()
+    expr, ok = {}, {}
+    for s in c.screens:
+        share, _ = source_profile(s)
+        expr[s] = np.log1p(5e4 * share)
+        ok[s] = c.mask(s) & (share > 0)
+    mu = {}
+    for plat in ('flex', '10x'):
+        fams = sorted({c.screens[s]['family'] for s in c.screens if PLATFORM[s] == plat})
+        fam_means = []
+        for f in fams:
+            members = [s for s in c.screens if PLATFORM[s] == plat and c.screens[s]['family'] == f]
+            num = np.sum([np.where(ok[s], expr[s], 0.0) for s in members], axis=0)
+            den = np.sum([ok[s] for s in members], axis=0)
+            fam_means.append(np.where(den > 0, num / np.maximum(den, 1), np.nan))
+        F = np.array(fam_means)
+        cnt = np.isfinite(F).sum(axis=0)
+        mu[plat] = np.where(cnt > 0, np.nansum(F, axis=0) / np.maximum(cnt, 1), np.nan)
+    vals = []
+    for d in c.screens:
+        for s in c.screens:
+            if s == d:
+                continue
+            both = ok[s] & ok[d] & np.isfinite(mu[PLATFORM[s]]) & np.isfinite(mu[PLATFORM[d]])
+            if both.sum() > 100:
+                ed = expr[d][both] - mu[PLATFORM[d]][both]
+                es = expr[s][both] - mu[PLATFORM[s]][both]
+                vals.append(np.corrcoef(ed, es)[0, 1])
+    _PLATFORM_FIT['fit'] = (mu, float(np.mean(vals)), float(np.std(vals)))
+    assert len(axis) == len(mu['flex'])
+    return _PLATFORM_FIT['fit']
 
 
 def zscore(X, ns):
@@ -156,7 +208,14 @@ def features(c, srcs, targets, genes, dst, block=()):
         e_src = np.log1p(5e4 * p_src)
         compat[si] = np.abs(e_dst - e_src)
         both = sm & (p_src > 0) & (p_dst > 0)
-        if both.sum() > 100:
+        if RSD_MODE == 'platform':
+            mu, m_r, s_r = platform_fit(c)
+            mu_d, mu_s = mu[dst.get('platform') or 'flex'][genes], mu[PLATFORM[s]][genes]
+            okp = both & np.isfinite(mu_d) & np.isfinite(mu_s)
+            if okp.sum() > 100:
+                r = np.corrcoef(e_dst[okp] - mu_d[okp], e_src[okp] - mu_s[okp])[0, 1]
+                rsd[si] = (r - m_r) / s_r
+        elif both.sum() > 100:
             rsd[si] = np.corrcoef(e_dst[both], e_src[both])[0, 1]
     keep = cov.sum(axis=0) > 0
     ti = np.flatnonzero(keep)

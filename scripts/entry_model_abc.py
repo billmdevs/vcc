@@ -10,6 +10,7 @@ predictions; rows no source covers are 0) on the challenge gene axis.
 from __future__ import annotations
 
 from pathlib import Path
+import os
 import argparse
 import json
 import sys
@@ -64,7 +65,7 @@ def main():
     p.add_argument('--incumbent-dir', type=Path, required=True, help='effects dir: <ctx>.npz with targets and genes')
     p.add_argument('--out-dir', type=Path, required=True)
     p.add_argument('--contexts', default='')
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=Path(os.environ.get('VCC_CORPUS_DIR', Path.home() / 'vcc-data/corpus_xctx')))
     p.add_argument('--lam', type=float, default=2.0)
     p.add_argument('--tau', type=float, default=0.1)
     p.add_argument('--steps', type=int, default=400)

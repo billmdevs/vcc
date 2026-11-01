@@ -9,6 +9,7 @@ reads, with each context's global amplitude chosen so its across-perturbation sp
 (scripts/board_mse_budget.py).
 """
 from pathlib import Path
+import os
 import argparse
 import json
 import sys
@@ -31,7 +32,8 @@ WEIGHTS = {'replogle_k562_gwps': 1, 'viperturb_k562': 1, 'orion_hct116': 2, 'ori
 
 def claim_estimate(counts, cols, n_targets, n_genes, groups=40, seed=7):
     rng = np.random.default_rng(seed)
-    rows = np.concatenate([rng.choice(counts.shape[0], 400, replace=False) for _ in range(groups)])
+    # Fewer than 400 controls (fixture bundles only, 10-31): draw with replacement; otherwise the call is unchanged.
+    rows = np.concatenate([rng.choice(counts.shape[0], 400, replace=counts.shape[0] < 400) for _ in range(groups)])
     c = jackknife_correction(counts[rows], np.repeat(np.arange(groups), 400), groups, TS)
     w = _row_weights(n_targets, n_genes, cols)
     return float(w.mean() * c.mean() * n_targets)
@@ -338,7 +340,8 @@ def main():
     p.add_argument('--model-cov-ramp-k', type=int, default=0,
                    help='CX2 (10-22): scale both model mix weights per target by clip((ncov - 1) / k, 0, 1), ncov = corpus '
                         'screens covering the target; 0 = off (shipped)')
-    p.add_argument('--corpus', type=Path, default=DATA / 'corpus_xctx', help='corpus for --model-cov-ramp-k')
+    p.add_argument('--corpus', type=Path, default=Path(os.environ.get('VCC_CORPUS_DIR', DATA / 'corpus_xctx')),
+                   help='corpus for --model-cov-ramp-k')
     p.add_argument('--weak-nbr-rel', type=float, default=1.0)
     p.add_argument('--weak-source-blend', type=float, default=0.0,
                    help="if > 0, blend --weak-source's own direction into the weakest --weak-source-share of rows at this "

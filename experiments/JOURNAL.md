@@ -1,3 +1,2958 @@
+## 2026-11-01 (Claude, 02:50 UTC) — independent audit CONFIRMED (48/53 verified here); "exposure is excluded" WITHDRAWN; the tolerance-vs-enforcement lesson
+
+Bill, 02:46 UTC, forwarding an independent check of both the experiment and the server. Its four corrections are the
+ones already applied at 02:35; three items are new, and one of them lands on wording I wrote.
+
+### 1. The independent findings, checked here rather than taken on trust
+
+**"Fidelity improves on 48 of 53 targets" — CONFIRMED exactly.** Recomputed from the six `results.csv` files
+(per-target values averaged over seeds 0-2, P10 vs P5): `de_wilcoxon_direction_fidelity_yield_raw` improves on **48**
+targets, worsens on **5**, no ties, no NaN. The reproduction of +0.02754 with [+0.01462, +0.04233], the drop-top-5
++0.01435, the drop-RBBP5 +0.02795, the six converged builds and the score-after-build timestamp ordering all match
+what is in the 01:12 and 02:35 entries and in `check_arm_gate.py`'s 115 passing checks.
+
+**The same breakdown sharpens "broader than a few targets", so it is recorded rather than left as a headline.**
+Per-target direction, P10 vs P5, seeds averaged:
+
+| member | targets | improves | worsens | ties | NaN | board~ contribution |
+|---|---|---|---|---|---|---|
+| fid | 53 | **48** | 5 | 0 | 0 | +0.00730 |
+| nmae | **19** | 16 | 3 | 0 | 0 | +0.00783 |
+| reach | 53 | 18 | 2 | **25** | **8** | **+0.01222** |
+| jac | 53 | 17 | 19 | 17 | 0 | +0.00015 |
+| pds | 53 | 1 | 0 | **52** | 0 | +0.00004 |
+| mse (`expr_mse_unbiased`) | 53 | **47** | 6 | 0 | 0 | **+0.00000** |
+
+Two things follow that the summary figure alone would hide. **Breadth is real for fid and only for fid**: it is the
+one member that both moves on all 53 targets and improves on nearly all of them. **Reach, the largest contributor at
+44% of the effect, moves on only 20 of 53 targets** — 25 exact ties and 8 undefined — so its aggregate rests on the
+narrowest base of any member, which is the same thin-reference problem that leaves nmae defined on 19. And raw
+**mse improves on 47 of 53 targets yet contributes exactly 0.00000**, because raw 3.87 clamps to 0.0000 on both arms:
+a favourable per-target direction that the board~ scale cannot express. None of this changes the sign or the
+robustness; it means fid carries the trustworthy part of the claim, as recorded at 01:12.
+
+**Server status, independently seen:** one submission in flight, zero completed submissions charged against the
+current allowance, f23a still published, and the new entry's id and publication state not verifiable from that side
+either. That matches this session's finding at 02:35 exactly, from a different vantage point. Bill made no changes,
+uploads or cancellations.
+
+### 2. CORRECTION: "exposure is excluded" goes beyond the evidence — withdrawn
+
+Two phrases of mine overstate what two measurements can do, and both are withdrawn:
+
+- 01:00 entry: "The mapping error that would matter — lane 1 being an exposed population — **is excluded** by both
+  measurements above."
+- 02:35 entry, correction (c): "...and **rule out** the IFN-positive exposed-bystander population Bill excluded."
+
+Replace both with: near-zero viral RNA (90.2% of lane-1 cells with exactly zero HCMV UMIs, lane max 0.275%) and a
+flat interferon profile (ISG sum 3,029 CPM vs 8,789 in lane 2) **support** the interpretation that lane-1 cells were
+unexposed, and are inconsistent with the IFN-positive exposed-bystander population. They do not **prove** it and
+exclude nothing: there is no author metadata mapping gemgroup to time point, the 5% condition barcodes are absent
+from the deposit, and absence of two markers is not proof of provenance. **The lane assignment stays labelled
+INFERRED everywhere it is used**, including in any later reading of this fixture.
+
+### 3. Better framing for the cosine, adopted
+
+Bill's formulation is sharper than mine and replaces it: the useful finding is that removing the epithelial generic
+helps in **two different study-and-target-panel settings** — not that the two fibroblast lines have fundamentally
+different shared responses, which the −0.014 cosine cannot establish (HFF and FIB share **zero** of their 53 and 151
+targets, so cell line, panel, library, lab and protocol all differ at once). The 01:12 "essentially orthogonal"
+reading stays withdrawn.
+
+### 4. The engineering lesson, stated generally
+
+Bill: the calibration failure was caught, "but this was a recurring engineering weakness: specifying a tolerance was
+mistaken for enforcing it." That is the right generalization and is broader than calibration. `--tolerance 0.008`
+read like a guarantee while the shipped two-round loop merely *stopped* at the last round and wrote the block
+regardless; the declared threshold had no enforcement behind it. The same shape has appeared before in this campaign
+(a leakage-invariance check that "passed" with `inf <= inf`). The rule: **a declared threshold is not an enforced
+one** — every tolerance, bound or invariant needs a code path that fails when it is violated, and that path must be
+demonstrated failing. Hard convergence is now the default in `build_streaming.py` with the failure printing the
+alpha that would converge, and `check_arm_gate.py` ships a `--self-test` that proves the gate rejects what it is
+supposed to reject (12 FAILs on deliberately wrong inputs vs 115 PASS on the real arms).
+
+### Standing
+
+No production change, no model change, no expansion of the experiment, nothing rebuilt, no second submission and no
+cancellation. f23c_F remains the approved package in flight; f23a `dQwyCmGvietAwU0CXVid` remains the counted entry;
+`analysis.json` is useful additional support for the f23c_F choice and is **not** a prediction of the final
+leaderboard gain. The organizer-support message stays drafted and unsent; Bill said to keep waiting. Client pid
+532876 still polling at 02:28+; background task `be6s50yrd` will report on exit.
+
+## 2026-11-01 (Claude, 02:35 UTC) — f23cf: RECEIVED, NOT COUNTED, entry id unobtainable; four HFF interpretation corrections (Bill); arms pinned; three process fixes
+
+Bill, 02:22 UTC: keep the approved f23c_F submission in progress, prioritise publication verification, no duplicate
+and no cancellation, and if the delay persists without actionable status prepare an organizer-support message for
+review rather than retrying blindly. Plus four corrections to the HFF reading, retention of the six runs, hard
+calibration convergence as standard, a stale-output gate that checks association and freshness, and entry-id capture
+for future uploads. No production change and no new submission; nothing was rebuilt.
+
+### 1. f23cf verification: server receipt YES, entry id NO, counted status NO
+
+| | |
+|---|---|
+| upload started | 2026-11-01T00:17:21Z (`vcc submit ... -m f23cf --json --wait --poll-interval 10`) |
+| transfer completed | ~00:22:10Z (state.json `pending_uploads` cleared, file closed, no socket held) |
+| client at 02:34Z | still alive, pid 532876, etime 02:16:42, `wchan=hrtimer_nanosleep` — sleeping between polls |
+| local log | still only `START`; `--json` prints on a terminal state only |
+| entry id | **UNKNOWN and not recoverable locally** |
+| counted entry | still **f23a `dQwyCmGvietAwU0CXVid`** |
+
+**Counted status is now established from the server side, not inferred.** The Member Area leaderboard (Final Phase)
+shows "Latest Submission — Oct 22, 2026 8:01:04 PM GMT-4, Model f23a". That renders as **2026-10-23T00:01:04Z**,
+which matches `log.csv` row 58 (`dQwyCmGvietAwU0CXVid`, "Submitted 00:01:0...") and the package directory
+`20261023_claude_final_dh_lg_vm` (mtime 2026-10-23T00:01Z) exactly. So f23cf has **not** published, has not been
+scored, and has not displaced f23a. This is slot 1 of 2 for 2026-11-01 and nothing is charged: only a successfully
+scored submission spends a slot.
+
+**Why the entry id cannot be obtained, checked exhaustively rather than assumed:**
+- `~/.config/vcc/state.json`: `pending_uploads` is `{}` — the CLI records a new entry there before transferring
+  (`auth.save_pending_upload`) and clears it on success (`clear_pending_upload`), so the id was there between about
+  00:17 and 00:22 and is now gone. Nothing else in the file holds an entry.
+- `~/.config/vcc/locks/submit-default.lock` holds only `{"pid": 532876, "created_at": ..., "label": "vcc submit"}`.
+- No other state location exists (`~/.cache/vcc`, `~/.local/state/vcc`, `~/.local/share/vcc`, `/tmp/vcc*`: none).
+- The client's open fds are `/dev/null`, `/dev/urandom`, its own interpreter and the log — the package is no longer
+  open or mapped.
+- CLI surface (read from the installed 0.3.0 source, not guessed): `vcc status` takes a **required** ENTRY_ID; there
+  is no list command and no list endpoint (only `/api/cli/me`, `/api/cli/submissions`, `.../{id}`, `.../{id}/launch`,
+  `.../{id}/status`, `.../{id}/cancel`, `.../submissions/limits`, `/api/cli/datasets`). `get_limits` is called only
+  from inside `vcc submit`, so there is no way to read the allowance without starting a submission.
+- A bare `vcc cancel` would **not** discover it: `cli.py` resolves its target from `auth.list_pending_uploads`, the
+  same local record that is already empty, and it shares submit's lock so it would refuse while the client is live.
+- The Member Area has no per-submission view (`/app`, `/app/leaderboard`, `/app/team`, `/app/credentials`,
+  `/app/rules`, `/app/faq`, `/app/datasets` — checked; `/submissions` is a 404).
+
+So the id exists only in the running client's memory. **I did not ptrace, attach a debugger or scan
+`/proc/532876/mem`** — that is the only live handle on an in-flight final submission and stopping it mid-poll to read
+a string out of it is not worth the risk. No retry, no cancel, no second submission.
+
+**Useful fact from the Member Area, recorded because it changes how much the delay matters:** "A submission still
+waiting to be scored at the deadline keeps its place in the queue and is scored afterward." A queue wait is therefore
+not fatal even close to Nov 5 23:59 UTC.
+
+**Organizer-support message: DRAFTED, NOT SENT**, at
+`/tmp/claude-1000/-home-billmdevs-devs-opus-dei-R-D-ai4science-vicells-vcc/052bcec8-b3ec-4c1a-b75d-68272b1e6ab3/scratchpad/support_draft_f23cf.md`
+for Bill's review. It asks for the entry id, the server-side status, whether to cancel/resubmit, and confirmation
+that nothing is charged. It carries the team id and Bill's email for identification and **no** model internals, no
+cell-line identifications and no mention of the f23c_F configuration or GSE165291 — so sending it discloses nothing
+being held until Nov 6.
+
+### 2. Four corrections to the HFF reading (Bill, 02:22 UTC) — all accepted, and one supersedes my own wording
+
+**(a) The HFF-vs-FIB cosine does not isolate cell-line differences.** Verified directly from the two fixtures'
+`obs/target_gene` categories: HFF has 53 targets, FIB has 151, and the **overlap is exactly 0**. The −0.014 cosine
+therefore compares mean responses measured over two *disjoint* perturbation panels, in different labs, libraries and
+protocols. It cannot separate cell-line biology from panel and condition differences, and the 01:12 entry's reading —
+"the two fibroblast lines' shared responses are **essentially orthogonal to each other**... there is no one
+'fibroblast shared response' that FIB and HFF both sample" — is **not supported** by that number and is withdrawn.
+What survives is weaker and still enough for the conclusion: the two studies are not replicates of one another, so
+agreement between them is agreement of two differently-designed experiments, not a reproduction. The same
+qualification applies to the HFF-vs-generic (−0.162) and FIB-vs-generic (+0.096) cosines: those compare each study's
+own panel-averaged response against a fixed epithelial direction, so they are not panel-matched either.
+
+**(b) The interval conditions on the control reference.** The paired bootstrap resamples **targets only** (4,000
+draws, seed 1031). Every draw reuses the same 132 visible / 145 reference control cells, so
+`+0.02754 [+0.01462, +0.04233]` is conditional on that one split and the interval contains **no** control-reference
+uncertainty. Control-reference noise can move the **direction**, not merely the magnitude: with 145 reference cells,
+nmae exists for only 19 of 53 targets and reach for 45, and both of those members are set by which genes clear
+significance against that reference — a different split changes the membership, not just the size. So "RESOLVED
+POSITIVE" in the 01:12 entry overstates what was measured. The honest statement is: **positive on this fixture with
+this control reference, with reference uncertainty unquantified.** The 132/145 resampling sensitivity is the
+prerequisite for any stronger claim, and per Bill it has **not** been run (the ranking did not change).
+
+**(c) The gemgroup-1 assignment is supported, not proven.** Near-zero viral RNA (90.2% of lane-1 cells with exactly
+zero HCMV UMIs, lane max 0.275%) and a flat interferon profile (ISG sum 3,029 CPM vs 8,789 in lane 2) are
+**consistent with** an unexposed baseline and rule out the IFN-positive exposed-bystander population Bill excluded.
+They do not *prove* the lane is the authored 0 h sample: there is no author metadata mapping gemgroup to time point,
+the 5% condition barcodes are not in the deposit, and two measurements of "no virus, no interferon" cannot exclude
+every alternative provenance for that lane. Stated as inference throughout, as Bill asked.
+
+**(d) +0.02754 is an approximate fixture comparison, not an expected final-score gain.** It is measured on a
+53-target, 10,000-cell HFF fixture in **board~** units (raw-only: the scorer refused the fixture-scaled bundle, and
+mse clamps to 0.0000 on both arms), against F's 300 targets and 18,400 control cells where mse carries real weight.
+It is not a forecast, not a bound, and not on the board's scale. Any "expected gain on F" framing is withdrawn.
+
+**Unchanged by all four:** every one of the six members is neutral-or-positive, the sign is stable across three
+emission seeds, and the result survives dropping the five most favourable targets (+0.01435 [+0.00635, +0.02215]),
+the seven weak-knockdown targets (+0.02799) and RBBP5 (+0.02795, influence −0.00041). HFF **supports** the F
+decision in sign on a second fibroblast line. It does not replicate FIB and it does not size the effect on F.
+
+### 3. The six arms are retained and their provenance is pinned
+
+Pinned at 02:28:45Z to `~/vcc-data/campaign/20261101/gse165291/provenance/` **before** `build_streaming.py` was
+edited, so no later change can erase what produced the contrast: `provenance.json` + `MANIFEST.txt` (per-arm alpha0,
+every round's B/claim, `require_tolerance`, seed, base, input sha256s, score `created_utc`, fixture fingerprint,
+sha256+mtime of every build and score artefact), verbatim copies of all 13 scripts in `provenance/scripts/`, and
+`repo_worktree_at_pin.patch` (257,983 bytes) with HEAD `4f1caea` on `exp/vcc-3090`. All six arms confirm alpha0
+2.0008, `require_tolerance: true`, one fixture fingerprint `9a3d53e1...`, six distinct `results.csv` hashes.
+
+### 4. Hard calibration convergence is now the DEFAULT (`scripts/build_streaming.py`)
+
+`--require-tolerance` was opt-in and the shipped `--max-rounds 2` loop stops at the last round even outside
+tolerance — which is exactly how the discarded HFF pair shipped at B/claim 1.1593/1.1635. It now defaults to **on**
+(`argparse.BooleanOptionalAction`), with `--no-require-tolerance` as the only way to reproduce a pre-11-01 build that
+ended outside tolerance; a build that converged is byte-identical either way. The failure now also prints the start
+value that would have converged, from the loop's own update rule — `Re-run with --alpha F:2.0008` — so recovery is
+mechanical instead of hand-computed.
+
+**Consequences, stated rather than discovered later:** every call site becomes strict by default
+(`build_f23b.sh`, `build_f23c.sh`, `build_candidate.sh`, `prodpath/run_arm.sh`, `run_p8.sh`, `hff_run.sh`), which
+is the intent — a mis-sized candidate should fail loudly, not ship. `--max-rounds` is left at the shipped 2 so
+nothing silently re-calibrates. Because `build_f23c.sh` hashes `build_streaming.py` into its config hash, a *future*
+rebuild of f23c would carry a different config hash; the already-built, already-approved f23c_F package on disk is
+untouched and was not rebuilt.
+
+### 5. The stale-output gate now checks association and freshness, not existence (`scripts/check_arm_gate.py`)
+
+The old `check_arms.sh` asked only whether `results.csv` existed, which could not distinguish a fresh score from one
+left behind by the killed 01:00 run. (The stale `P5_s2` artefacts happened to be overwritten — nothing in the gate
+would have caught it if they had not been.) The replacement checks, per arm: built with hard tolerance on, from the
+expected alpha0, target and tolerance, and **ended** inside tolerance; the score's `outdir` is that arm's own
+directory; the extracted `<arm>.score.results.csv` is byte-identical to the score's `results.csv`; the metric summary
+is newer than `results.csv`; the score is newer than the build report it scores and newer than the restart cutoff;
+and the build log predates its score. Across arms: one fixture fingerprint, one scoring `config_digest`, one anchor
+identity, one evaluation source; every arm a distinct `results.csv`; within each plan one shared set of build-input
+hashes and distinct seeds; **between** plans the build inputs must actually differ and the seed sets must match.
+Plus: the fixture must not have been touched since the earliest score.
+
+Result on the six retained arms: **115 checks, all PASS**. `--self-test` re-runs the same arms with a wrong alpha0
+and a future cutoff and gets 12 FAILs, so the pass is meaningful rather than asserted. One real bug found and fixed
+while testing: the first version converted the scorer's `created_utc` with `time.mktime`/`time.timezone`, which is an
+hour out under DST and rejected scores that were plainly newer than their builds; it now parses timezone-aware.
+
+### 6. Future uploads capture the entry id immediately (`scripts/vcc_submit_tracked.sh`)
+
+The id *is* knowable early: the CLI creates the entry server-side **before** transferring and records it in
+`pending_uploads` at that moment. The wrapper verifies the package's sha256 against an expected value before touching
+the network, refuses to start while a live submit holds the lock, runs `vcc submit` **without** `--wait`, polls
+`state.json` for the new entry id during the upload (deadline-bounded; waits on the PID it started, never
+`pgrep -f`), writes it to `entry_<model>.txt` the moment it appears, and hands it to a **separate**
+`vcc status --wait --poll-interval 30 --json` monitor with its own log. Falls back to parsing the client's JSON if
+the id is missed, and exits 2 with explicit advice to ask the organizers rather than resubmit if no id appears.
+
+Verified against a stub `vcc` on a temporary HOME (no network, no submission possible): a wrong hash aborts before
+upload; a live lock blocks a duplicate; on the happy path the id was captured and written **while the client was
+still running**, with the monitor started separately. **The current f23cf upload was NOT restarted to adopt this** —
+per Bill.
+
+### Standing
+
+f23cf is in flight and uncharged; f23a `dQwyCmGvietAwU0CXVid` remains the counted entry; both preserved packages
+verified present (f23c_A 3,206,369,280 bytes; f23a 3,195,525,120 bytes). Background task `be6s50yrd` still holds the
+client and will report on exit. No production change, no rebuild, no second submission, nothing committed.
+
+## 2026-11-01 (Claude, 01:12 UTC) — HFF RESULT: removing the epithelial generic is RESOLVED POSITIVE on a second, independent fibroblast line (+0.0275 board~)
+
+**Gate first.** All six arms were built from `alpha_start` 2.0008 and all **ended inside** the pre-registered size
+tolerance: P5 1.0029 / 1.0025 / 1.0024, P10 1.0052 / 1.0048 / 1.0046 (`check_arms.sh`, run before the contrast was
+read). `--require-tolerance` was in force, so a non-converged build would have failed instead of being scored.
+Scoring is raw-only on this fixture (the scorer refused the fixture-scaled bundle: the fid anchor leaves no headroom
+over the baseline), exactly as on FIB, so the units are board~.
+
+### The result
+
+| | board~ |
+|---|---|
+| P5 (epithelial generic + bootstrap) | 0.30954 |
+| P10 (no generic + bootstrap) | 0.33708 |
+| **P10 - P5** | **+0.02754 [+0.01462, +0.04233]**, p(<=0) = 0.000 |
+| per seed | +0.02792 / +0.02688 / +0.02783 |
+| without reach | +0.01839 [+0.01113, +0.02718] |
+
+**The 95% CI excludes zero, so under the symmetric rule recorded at 01:00 this is RESOLVED, not merely directional.**
+The 00:35 power note said a FIB-sized effect (+0.0105) would not resolve at 53 targets; this effect is **2.6x FIB's**,
+which is why it did. FIB, for comparison: +0.0105 [+0.0022, +0.0194] over 151 targets.
+
+### All six members, and what actually carries the effect
+
+| member | raw P5 | raw P10 | raw delta [95% CI] | board~ delta | share of +0.02754 | valid targets |
+|---|---|---|---|---|---|---|
+| pds | 0.6012 | 0.6014 | +0.000121 [0.00000, +0.00036] | +0.0003 | +0.00004 | 53 |
+| mse | 3.8744 | 3.8756 | +0.001272 [-0.00942, +0.01619] | +0.0000 | **+0.00000** | 53 |
+| nmae | 0.7448 | 0.7162 | **-0.028636 [-0.05298, -0.00943]** | +0.0470 | +0.00783 | **19** |
+| fid | 0.7180 | 0.7310 | **+0.012983 [+0.01019, +0.01570]** | +0.0438 | +0.00730 | 53 |
+| reach | 0.5811 | 0.6461 | **+0.065045 [+0.01636, +0.12277]** | +0.0733 | **+0.01222** | **45** |
+| jac | 0.0138 | 0.0142 | +0.000338 [+0.00003, +0.00075] | +0.0009 | +0.00015 | 53 |
+
+- **No member moves against the change** — all six board~ deltas are >= 0. (nmae is an error, so its negative raw
+  delta is the improvement.)
+- But three members are numerically inert: pds +0.00004, jac +0.00015, and **mse contributes exactly 0** — raw mse is
+  3.87 on both arms, far outside the board scale, so it clamps to 0.0000 for both. This fixture effectively scores on
+  three members: reach (44% of the effect), nmae (28%), fid (27%).
+- **nmae is defined on only 19 of 53 targets and reach on 45.** With 145 reference control cells and ~172 cells per
+  target, most targets have too few significant real DE calls for nmae to exist. So the two largest contributors rest
+  on partial subsets, and **fid is the single most trustworthy member here**: all 53 targets, +0.0130 raw with a tight
+  [+0.0102, +0.0157].
+
+### Robustness, with every target reported
+
+- Leave-one-out range: **[+0.02388, +0.03086]** — no single target changes the conclusion.
+- Five most favourable targets: KIRREL1 +0.00366, SEC62 +0.00323, BCL2L1 +0.00182, SLC35B2 +0.00177,
+  LAMTOR2 +0.00141. **Dropping all five: +0.01435 [+0.00635, +0.02215], still resolved positive.**
+- Most *unfavourable* single target: COG2 -0.00332. The per-target influences run both ways and sum to about zero
+  (-1e-05) by construction, so the "top-5 share" statistic (0.432) is a concentration measure, **not** a decomposition
+  of the effect — the honest robustness number is the drop-top-5 line above. (The same caveat applies to the "top 5
+  carry ~70%" wording used for FIB on 10-31.)
+- Seven weak-knockdown targets (RAB6A, CUL3, WDR81, WDR26, LARGE1, FAM126A, KXD1) kept in the primary as
+  pre-registered; dropping them gives **+0.02799**, unchanged.
+- **RBBP5 (Bill's item 3): not a driver, and slightly against.** Its influence is **-0.00041** (-1.5% of the effect);
+  the 52-target result without it is **+0.02795 [+0.01464, +0.04298]**, i.e. indistinguishable from the 53-target
+  primary. Its own member deltas: pds 0.0, nmae -0.0127, fid +0.0143, reach +0.0113, jac +0.0063. So the
+  differentiation phenotype the paper highlights does not carry this result.
+- All 53 per-target contributions are in `analysis.json` (`per_target_influence`) and printed by `analyze_hff.py`.
+
+### Reading: this SUPPORTS the F decision, on sign only
+
+- Removing the epithelial generic helps on a second fibroblast CRISPRi line, resolved away from zero, with every
+  member neutral or positive and the result robust to dropping the five best targets, the weak knockdowns, and RBBP5.
+- **The magnitude does not transfer to F**, for three reasons: the control reference is 132/145 cells against F's
+  18,400, which is what leaves nmae on 19 targets; mse is inert here but carries real weight on the board; and the
+  effect is 2.6x FIB's on a line whose own shared response is nearly orthogonal to FIB's.
+- **This is independent biology agreeing in sign, not a replication.** HFF's shared response vs FIB's is cos **-0.014**
+  (-0.059 on the generic's support). The pre-recorded prediction at 01:00 — that removing the generic should help at
+  least as much on HFF, because the generic is anti-aligned with HFF's response (-0.162) and weakly aligned with
+  FIB's (+0.096) — came out in the right direction, which is the mechanism one would want, but two lines this
+  dissimilar cannot replicate each other's magnitude.
+- It says nothing about panel relevance: 1 of the 300 panel targets (IFNAR2) is in this library, and IFNAR2's own
+  contribution is -0.00018.
+- The gemgroup-1 mapping remains inferred rather than author-labelled (01:00 entry), though "unexposed" is measured
+  twice (no viral transcripts, no interferon induction).
+
+**Ranking: unchanged.** f23c_F was already ranked first and is already the approved upload, so HFF corroborates the
+existing order rather than materially changing it. Per Bill's instruction, the experiment is therefore **not
+expanded** and the control-reference sensitivity was **not** run. If anyone later wanted to lean on HFF's
+*magnitude* (rather than its sign), that sensitivity is the prerequisite: re-draw the 132/145 control split under
+several seeds and re-score, to separate the effect from the thin reference. Nothing is proposed here; no production
+change and no submission follows from this result.
+
+## 2026-11-01 (Claude, 01:10 UTC) — HFF: size calibration did NOT converge; builds discarded and restarted with the calibrated alpha
+
+**The defect.** `build_streaming.py` ships with `--max-rounds 2` and stops at the last round *even when it is outside
+the tolerance* (the 10-31 note in its own source says so, which is why Bill added `--require-tolerance`). With no
+`alpha_start` file, `run_arm.sh` starts at alpha 1.5, and on this fixture two rounds are not enough:
+
+| arm | round 0 | round 1 | ended |
+|---|---|---|---|
+| HFF P0 (generic) | alpha 1.5 -> B/claim 0.4848 | alpha 2.1543 -> **1.1593** | outside 1.000 +/- 0.008 |
+| HFF P1 (none) | alpha 1.5 -> B/claim 0.4797 | alpha 2.1658 -> **1.1635** | outside |
+| FIB P5 s0, for comparison | alpha 2.3105 -> **1.0016** | not needed | inside, round 0 |
+
+FIB converged immediately because its `alpha_start` held FIB's own calibrated 2.3105, which is what `run_arm.sh`'s
+comment intends ("P0's calibrated value once known"). HFF had no such file, so both arms were built about 16%
+oversized.
+
+**This corrects my 00:40 entry**, which said the missing `alpha_start` was harmless because "build_streaming targets
+size 1.0 +/- 0.008 regardless". That is wrong: the two-round loop does not reach the tolerance from a start that far
+off.
+
+**The fix.** `alpha_start` = **2.0008** for HFF, i.e. P0's round-1 alpha 2.1543 rescaled by the loop's own update
+rule sqrt(target / ratio) = sqrt(1 / 1.1593). Both arms start from this one shared value, as FIB's two arms shared
+FIB's. `hff_run.sh` now also passes **`--require-tolerance`**, so any build that still ends outside 1.000 +/- 0.008
+fails loudly instead of being scored quietly.
+
+**Outcome independence.** The fix is determined by the size-calibration ratio alone; it was decided from P0's and
+P1's calibration lines, and **no P5 or P10 score, contrast or per-target value had been computed or seen.** The two
+builds that were running (P5 seeds 0 and 1, started 00:57:18Z on the wrong alpha) were killed by PID and their run
+directories and score files deleted, so nothing from them can enter the analysis. The `vcc submit` client was
+untouched. P0's and P1's pipeline outputs (`dc2/cell`, `call_priority`, `bulk`) do not depend on alpha and are
+reused unchanged, so only the six seeded builds are redone.
+
+Everything else in the 00:35 pre-registration stands: same arms, same seeds 0-2, same 53 targets, same disjoint
+control roles, same contrast and the same symmetric reading rule recorded at 01:00.
+
+## 2026-11-01 (Claude, 01:00 UTC) — f23cf UPLOAD ACCEPTED, NOT YET PUBLISHED; and the HFF pre-result audit Bill asked for
+
+### 1. Submission state: uploaded, awaiting a terminal state. NOT published, NOT counted.
+
+`vcc submit submission.vcc -m f23cf --json --wait --poll-interval 10` started 00:17:21Z and is still running at
+~40 min. `--json` prints only on a terminal state, so `submit_f23cf.log` still holds just the START line.
+
+**What is established:**
+- The file transfer itself finished, at about 00:22Z (4m49s for 3.2 GB, ~11 MB/s). Evidence: `~/.config/vcc/state.json`
+  (mtime 00:22:10Z) has `"pending_uploads": {}`; the client holds **no socket**, and no longer has `submission.vcc`
+  open or mapped; `wchan` is `hrtimer_nanosleep` and CPU advanced 1 tick in 24 s, i.e. it sleeps between its 10 s
+  status polls.
+- So the entry exists server-side and is in a non-terminal state (`launching` / `scoring` in the CLI's own state
+  machine), 35+ minutes after upload. f23a's whole submit took 17m47s, so this is about 2x that precedent.
+
+**What is NOT established: the entry id and the counted status.** The client holds the id and has not printed it.
+There is no way to look it up: `vcc status` requires an ENTRY_ID, the CLI has no list command (its endpoints are
+`/api/cli/submissions`, `/api/cli/submissions/{entry_id}/launch`, `/api/cli/submissions/limits`), and the final-phase
+board shows no final entries. The token stays inside the CLI, so no direct API call was made.
+
+**No retry, and no cancel.** Per Bill: check server status before any retry — which cannot be done without the id.
+A second `vcc submit` could create a duplicate entry, and the team is allowed one submission in progress at a time.
+Noted from `vcc cancel --help`: **only a successfully scored submission counts against the daily limit**, so an entry
+that ultimately fails costs nothing; and an entry already in `launching`/`scoring` can be cancelled only while its
+scoring job is live. Nothing was cancelled.
+
+**Counted entry right now: f23a `dQwyCmGvietAwU0CXVid`.** It stays counted until f23cf publishes. This is slot 1 of 2
+for 2026-11-01. `log.csv` carries a `FINAL-pending` row with an empty entry_id for exactly this state; it will be
+completed (or marked failed) when the client reports.
+
+### 2. The gemgroup 1 -> 0 h mapping: INFERRED, not author-labelled — but the property we rely on is measured.
+
+**There is no explicit author metadata mapping gemgroup to time point.** GEO documents the processed archive as
+(1) cell barcodes, (2) genes, (3) the matrix, (4) cell identities "i.e. sgRNA expressed in each cell". The `gemgroup`
+column exists in `cell_identities.csv` but is nowhere documented as the time point, and the condition barcodes that
+the protocol says were spiked in at 5% are **not** in the deposit. The paper states cells were harvested "in the
+uninfected state (designated as 0 h) and at 24, 48 and 72 h.p.i.", and the protocol says one 10x lane per condition
+with roughly equal cell numbers — but it does not say which lane is which.
+
+The mapping is therefore **inferred**, from three agreeing observations:
+1. four gemgroups for four time points, with roughly equal cells (9,970 / 8,104 / 9,097 / 8,491);
+2. monotone HCMV content in control cells: 0.0008% / 0.908% / 7.07% / 16.41%;
+3. monotone interferon induction in control cells (ISG sum, CPM): 3,029 / 8,789 / 18,761 / 19,725.
+
+**What the experiment actually rests on is not the "0 h" label but that lane-1 cells were never exposed, and two
+independent measurements support that:**
+- No viral transcripts: 90.2% of lane-1 cells have exactly zero HCMV UMIs; the lane's maximum viral fraction is
+  0.275% and only 2.6% of cells exceed 0.01%.
+- No interferon response: the inducible ISGs are near baseline in lane 1 and 12-36x higher already in lane 2 —
+  IFIT1 24 -> 429, IFIT2 7 -> 251, IFIT3 36 -> 432, MX1 23 -> 218, OAS1 8 -> 82, IFI44L 1.1 -> 26, RSAD2 0 -> 17,
+  HERC5 2.3 -> 56, OASL 2.3 -> 51 CPM. (ISG15, IFI6 and IFITM3 have real fibroblast baselines and are the only
+  lane-1 ISGs above ~100 CPM.)
+- This is the discriminating check for Bill's constraint: in this study the exposed-but-uninfected cells are the
+  **IFN-positive bystander** population. Lane 1 is IFN-negative, so it is not a bystander pool, and no cell anywhere
+  was selected on its viral content.
+- Residual risk, stated plainly: if the lane order differed from our inference and lane 1 were, say, a mock-infected
+  control harvested later, it would still be unexposed and still valid here. The mapping error that would matter —
+  lane 1 being an exposed population — is excluded by both measurements above.
+
+### 3. Split-half reproducibility: the own perturbed gene WAS included in the 52/53 figure. Corrected both ways.
+
+The 10-31 00:35 pre-registration reported "52 of 53 above the matched null, median r +0.061" with each target's own
+gene **included** in the 7,133-gene window. Recomputed with each target's own gene removed from the window:
+- median r **+0.0610 unchanged**; **51 of 53** above the matched-size control null (90th pct +0.0113).
+- The two that fall to the null are B4GALT7 (+0.016 -> +0.010) and CASP2 (+0.009 -> +0.007).
+- The largest single drop is SLC35B2 (-0.014), then DDA1 (-0.012); 14 targets are unchanged to three decimals, and
+  two targets (C17orf59, KIAA1432) have no own-gene row under the study's hg19 symbol.
+- So the measure was **not** an artefact of own-gene knockdown: the shared signal is in trans. The corrected headline
+  is **51 of 53**.
+
+### 4. Cross-study cosines: the two fibroblast lines are not the same biology.
+
+Shared response = the mean per-target log1p-CPM difference from that fixture's own reference controls, over the
+18,533-gene axis; the epithelial generic is `build_s12_effects.epithelial_direction` (6,045 non-zero genes). All three
+numbers below are computed the same way as each other.
+
+| cosine | all axis genes | on the generic's support |
+|---|---|---|
+| HFF shared response vs epithelial generic | **-0.162** | -0.220 |
+| FIB shared response vs epithelial generic | **+0.096** | +0.138 |
+| HFF shared response vs FIB shared response | **-0.014** | -0.059 |
+
+- The two fibroblast lines' shared responses are **essentially orthogonal to each other** (-0.014). This matches the
+  10-30 finding that generics are cell-line specific, and it is the single most important caveat for reading the HFF
+  result: there is no one "fibroblast shared response" that FIB and HFF both sample.
+- The epithelial generic leans weakly **with** FIB's shared response (+0.096) and weakly **against** HFF's (-0.162).
+  If the generic's value tracked that alignment, removing it should help at least as much on HFF as on FIB. That is a
+  prediction, not a result, and it is recorded here before the scores exist.
+- PC1 of the per-target responses gives -0.446 (HFF) and +0.663 (FIB) against the generic, but PC1 explains only 7.3%
+  and 9.9% of variance, so it is a weak summary and is not used for the reading.
+- These are not the "cos 0.00 / -0.07" figures quoted on 10-31: that was a different, DE-restricted definition. Only
+  the three numbers in this table are mutually comparable.
+
+### 5. Symmetric reading rule, replacing the pre-registered wording.
+
+The pre-registration read a consistent three-seed sign as "supports" or "contradicts". **That is now corrected, per
+Bill, and applied symmetrically:** the three emission seeds are re-draws of the same build, not independent
+biological replications, so a consistent sign with a 95% CI spanning zero is **directional and inconclusive** —
+positive or negative alike. Only a CI excluding zero resolves anything, and the power note in the pre-registration
+says that is unlikely at 53 targets. The reading will therefore be one of: directional-positive but inconclusive,
+directional-negative but inconclusive, resolved (CI excludes zero), or uninformative (seeds disagree, or
+|P10-P5| < 0.002).
+
+### 6. Run status
+
+P0 (epithelial generic) finished 00:53:03Z, raw_only true. P1 (no generic) pipeline done, building at 00:55:43Z.
+The six seeded bootstrap builds follow, two at a time. Noted for the record: the pipeline runs this fixture with F's
+production identity, including `--depmap-ids F:ACH-000284`, exactly as the FIB fixture was run — so the two fixtures
+stay comparable and the contrast is paired, but the model's co-dependency prior is F's, not HFF's.
+
+Nothing is scored yet. No production change or submission follows from this without a separate decision from Bill.
+
+## 2026-11-01 (Claude, 00:40 UTC) — HFF fixture BUILT to the pre-registration; arms running
+
+`campaign/20261101/gse165291/build_hff_fixture.py` -> `campaign/20261031/prodpath/HFF` (the 10-31 prodpath dir, so
+`run_arm.sh` is used unchanged as pre-registered).
+- Lane 1 only, 9,970 singlet good-coverage cells; QC (n_genes >= 800, mito <= 20%) passes 9,968.
+- 53 targets, median 172 cells (min 67 COG8, max 339 RBBP5). The 13 cells whose guide identity is `*` (no confident
+  call) are dropped: they are neither a target nor a control.
+- Controls split by crc32(barcode) parity into disjoint roles: **132 visible** (the predictor's reference input,
+  `bundle/context_F.h5ad`) and **145 evaluation** (the scorer's controls). No cell is in both.
+- 17,746 of the 18,533 axis genes are measured, after the five pre-registered renames (the pre-registration's 17,743
+  was the count before renaming).
+- `bundle_from_fixture.py HFF/fixture F HFF` reports targets 53, visible_controls 132, reference_controls 145,
+  axis_genes_missing 0.
+- `alpha_start` is absent, so both arms start from `run_arm.sh`'s default 1.5 (FIB used its own calibrated 2.3105).
+  The value is shared by both arms and build_streaming targets size 1.0 +/- 0.008 regardless, so the contrast stays
+  paired.
+
+**How close this line is to F** (control pseudobulk, log1p CPM at 5e4, Spearman over genes expressed in either):
+- HFF vs F **+0.747**, FIB vs F **+0.802**, HFF vs FIB **+0.851**.
+- So HFF is a slightly weaker proxy for F than FIB is, and the two fibroblast lines agree more with each other than
+  either does with F. (This is not the 0.38 figure quoted on 10-31: that was a different, DE-restricted definition.
+  These three numbers are computed the same way as each other.)
+- Markers (CPM, HFF / FIB / F): COL1A1 1049 / 1071 / 1946, COL1A2 1246 / 689 / 679, THY1 662 / 482 / 551,
+  EPCAM 0.0 / 1.2 / 0.8, CDH1 0.0 / 0.0 / 0.4, KRT19 153 / 210 / 20. All three are mesenchymal with no epithelial
+  identity, which is the premise of the F change. HFF is the most activated of the three (S100A4 5946, TAGLN 2368,
+  LUM 454, DCN 227).
+
+**Running** (`drive_hff.sh`, pid 536380): `run_arm.sh HFF F P0` (epithelial generic) then `P1` (no generic), then the
+six seeded bootstrap builds P5/P10 x seeds 0-2 two at a time, each scored under the fixture's score lock.
+`analyze_hff.py` is in place and reports every target's contribution plus the seven weak-knockdown flags.
+Nothing is scored yet.
+
+## 2026-11-01 (Claude, 00:35 UTC) — GSE165291 (HFF CRISPRi Perturb-seq, 0 h arm): FEASIBILITY and PRE-REGISTERED generic-vs-none comparison
+
+**Why.** The F decision (remove the epithelial shared-response generic on F) rests on one non-epithelial line, FIB. Bill
+approved investigating GSE165291 as a second, independent fibroblast CRISPRi fixture, including the ~448 MB processed
+download and supporting metadata.
+
+**Source.** GSE165291, Hein & Weissman, "Functional single-cell genomics of human cytomegalovirus infection"
+(PMID 34697476). Sample GSM5029519 `CRISPRi_perturb_host`: primary human foreskin fibroblasts (HFF, ATCC CRL-1634)
+expressing dCas9-BFP-KRAB, host-targeting CRISPRi Perturb-seq library, 10x 3' v2, cellranger 2.0.1, hg19 + HCMV Merlin.
+- `GSM5029519_CRISPRi_perturb_host_processed.tar.gz`, 469,909,334 bytes (448.1 MiB),
+  sha256 `eb33061c48778dafdff1aabe9346245b52a716de981e53b159e8cd4bf80341c7`, in
+  `/mnt/scidrive/vcc-external/GSE165291/dl`. Members: cell_identities.csv, matrix.mtx (34,057 x 46,364,
+  149,895,358 nnz), genes.tsv, barcodes.tsv. Human rows 1-33,694 (ENSG), HCMV rows 33,695-34,057 (363 viral).
+- Series metadata from `ftp.ncbi.nlm.nih.gov/geo/series/GSE165nnn/GSE165291/soft/`. NCBI's web pages are behind a
+  browser check; the FTP metadata and the data file were used instead, and no check was circumvented.
+
+**Naïve cells: established, and they are a whole unexposed lane — not virus-exposed cells with low viral RNA.**
+The experiment has four GEM groups; the paper harvests "in the uninfected state (designated as 0 h) and at 24, 48 and
+72 h.p.i." Measured HCMV content per lane (singlet, good-coverage cells):
+
+| lane | cells | median UMI | median viral % | mean viral % | > 1% viral | zero viral UMIs |
+|---|---|---|---|---|---|---|
+| 1 | 9,970 | 11,964 | 0.0000 | 0.001 | 0.0% | 90.2% |
+| 2 | 8,104 | 12,277 | 0.0174 | 0.471 | 7.8% | 13.1% |
+| 3 | 9,097 | 10,528 | 0.1731 | 2.412 | 11.7% | 0.0% |
+| 4 | 8,491 | 9,729 | 0.4817 | 5.590 | 17.7% | 0.0% |
+
+- Lane 1 is the 0 h arm: 90.2% of its cells carry exactly zero HCMV UMIs, the lane's maximum viral fraction is
+  0.275%, and only 2.6% of its cells exceed 0.01%. Lanes 2-4 rise monotonically. So gemgroup = time point, and
+  lane-1 cells were never exposed to virus.
+- **Lanes 2-4 are discarded entirely.** No cell is selected on its viral content; the lane-1 trace counts are ambient
+  / index hopping, not infection. The substitution Bill ruled out is not used anywhere.
+
+**Checks (lane 1 only).**
+- Guide assignments: per-cell `guide_identity` (113 constructs), read and UMI counts, coverage, `good_coverage`,
+  `number_of_cells`. Singlet + good coverage gives 35,662 cells across the four lanes (the paper reports 35,601) and
+  9,970 in lane 1.
+- Library: 53 host target genes, two guides each, plus 6 GFP control constructs.
+- Cells per target in lane 1: median 172, min 67 (COG8), max 339 (RBBP5); 51 of 53 have >= 100.
+- **Controls: 277 GFP cells in lane 1.** This is the binding limitation — FIB has 927 NT cells.
+- Depth: median 11,964 UMI per cell (FIB: 22,066).
+- Knockdown (own-gene CPM in its guide's cells vs GFP cells): median about 86%. Strong: UBA3 98%, SLC35B2 97%,
+  DDA1 95%, NAE1 95%, STAT2 95%, HCCS 94%. Weak: RAB6A 24%, CUL3 29%, WDR81 37%, WDR26 49%, LARGE 53%,
+  FAM126A 54%, KXD1 59%. Six targets read 100% only because their control expression is 3-16 CPM.
+- **Trans effects: reproducible for 52 of 53 targets.** Each target's lane-1 cells are split by crc32 parity and each
+  half is scored against its own disjoint control quarter; r is the Pearson correlation of the two halves'
+  log-ratio vectors over the 7,133 genes above control CPM 10. Matched-size control null (quarter vs quarter):
+  median r -0.000, 90th percentile +0.011, max +0.011 (the no-signal spread, about 1/sqrt(7133)).
+  - Median half r **+0.061**; 52 of 53 targets exceed the null's 90th percentile. FIB on the same measure: median
+    r 0.06 with 36% above its null. So per-target reproducibility here is comparable to FIB's and cleaner against
+    the null.
+  - Largest: RBBP5 +0.458, NAE1 +0.285, UBA3 +0.265, LAMTOR3 +0.235, NEDD8 +0.225 — neddylation and the Ragulator
+    complex. Weakest: CASP2 +0.009, the only target at the null.
+  - A DE-gene count (|log2 FC| > 1) is deliberately NOT the adequacy measure: with 138-cell control halves it is
+    dominated by shot noise at low expression, and its control-vs-control null (46 genes) exceeds the median
+    target (24). The correlation measure is the one FIB was judged on.
+- Gene mapping: 17,743 of our 18,533 axis genes are present in this matrix. All 53 targets map to the axis, 48
+  directly and 5 through renames, each verified present: ASNA1 -> GET3, C17orf59 -> BORCS6, KIAA1432 -> RIC1,
+  KIRREL -> KIRREL1, LARGE -> LARGE1.
+- **Challenge-target overlap: 1 of 300 (IFNAR2).** This fixture cannot test panel relevance; FIB's 8 of 300 was
+  already a limitation and this is weaker.
+- **Exclusion from training and calibration: already satisfied, with nothing to rebuild.** `corpus_xctx/corpus.json`
+  lists 12 screens (replogle_k562_gwps, replogle_k562_essential, viperturb_k562_filtered, replogle_rpe1,
+  nadig_hepg2, nadig_jurkat, orion_hct116, orion_hek293t, kolf2026, tcell_rest, tcell_stim8hr, tcell_stim48hr),
+  and the generics plus v5/v7 draw on these and telohaec_schnitzler, vcc2025_h1_full, whitehead_h1. GSE165291, HFF
+  and HCMV appear nowhere; the single "165291" string hit in `transfer_operator.csv` is the number
+  0.028165291994810104.
+
+**Power, stated before any scoring.** FIB's P10-P5 contrast is +0.0105 [+0.00218, +0.01944] over 151 scored targets,
+i.e. SE 0.0044. With 53 targets and the same per-target variance, SE is 0.0074 and the 95% CI half-width is 0.0146;
+the 277-cell control reference (against FIB's 927) will widen it further. **A FIB-sized effect would therefore not be
+resolved away from 0 on this fixture.** It can test the sign and the rough size on a second independent fibroblast
+biology; it cannot confirm a magnitude, and a CI spanning 0 is the expected outcome even if the effect is real.
+
+**PRE-REGISTRATION (written before any fixture is built or scored).**
+
+Fixture `HFF`, letter F, so the production plan is the epithelial generic:
+1. Lane 1 (gemgroup 1) only, singlet and `good_coverage`. No cell from lanes 2-4 enters anything.
+2. Perturbed cells: all 53 host targets. Every target is kept and reported, weak responders included. No target is
+   dropped for weak knockdown or weak reproducibility, and none may be added or removed once any score is seen.
+3. Controls: the 277 GFP cells, split by crc32(barcode) parity into two disjoint roles — `visible.h5ad` (the
+   predictor's reference input) and the scorer's evaluation controls. The two roles never share a cell.
+4. Axis: raw counts on the 18,533-gene challenge axis, unmeasured genes 0, through
+   `prodpath/bundle_from_fixture.py`; target symbols mapped with the five renames above.
+5. Cell QC as `fibro_cri.py`: n_genes >= 800, mito <= 20%.
+
+Arms (`prodpath/run_arm.sh` unchanged; seeds 0, 1, 2):
+- **P5** = production with the epithelial generic (`F:epithelial:0.4`) and the bootstrap generator — f23c_A's
+  configuration on F.
+- **P10** = the same with no generic (`F:none:0`) and the bootstrap generator — f23c_F's configuration on F.
+- Contrast **P10 - P5** in board~ units (raw-only, mse clamped), paired bootstrap over targets, 4,000 draws, seed
+  1031, per-target member values averaged over the three seeds — the FIB item 2 analysis, unchanged.
+
+Reading rule, fixed now:
+- **Supports** the F decision: P10 - P5 > 0 on the seed average AND positive in all three seeds.
+- **Contradicts** it: P10 - P5 < 0 on the seed average AND negative in all three seeds.
+- **Uninformative**: the seeds disagree in sign, or |P10 - P5| < 0.002 (under a fifth of the FIB effect).
+- The CI is reported but is not the criterion, because the power calculation above says it will span 0.
+- Every one of the 53 targets is reported with its contribution; the seven weakest-knockdown targets are flagged and
+  kept.
+- This fixture votes on sign only. It cannot by itself confirm or overturn f23c_F, and it says nothing about panel
+  relevance (1 target of 300).
+
+**Status.** Nothing is scored yet. No production change and no submission follows from this without a separate
+decision from Bill.
+
+## 2026-11-01 (Claude, 00:17 UTC) — FINAL SUBMISSION authorised and starting: f23c_F (model name `f23cf`)
+
+**Bill's approval (verbatim, trimmed):** "Submit the existing staged `f23c_F` package as our current Final entry. Use
+exactly `~/vcc-data/submissions/20261031_claude_f23c_F/submission.vcc`. Expected SHA-256
+`db9754c2ec7ebdf6b0badebdaeffa043e822b6263a59dfcb264d15511e9250b6`. Verify the hash before uploading, then confirm
+successful publication and the counted entry ID. Preserve `f23a` and `f23c_A`. This approval covers this exact package
+only; do not rebuild it or add `DC3`, `v8`, pooled changes, or `MOLM-13` sources."
+
+**Pre-upload verification (00:16 UTC).**
+- sha256 `db9754c2ec7ebdf6b0badebdaeffa043e822b6263a59dfcb264d15511e9250b6` — exact match to Bill's expected value and
+  to the package's own `sha256.txt`. 3,208,253,440 bytes, unmodified since 11:01 UTC 10-31.
+- `package_check.json`: `validate_vcc` ok; members meta.json + pred.h5ad.zst; meta contexts D/E/F, panel
+  `vcc2026-test-1`, 360,000 x 18,533, CLI 0.3.0, perts fingerprint `sha256:36d3995...e537`; meta equals f23a's except
+  nnz.
+- `vcc whoami`: team `Bill M` (2mQW33v9MRErnlHcEuiF), approved, active, can_submit true, blockers none, final_phase
+  true, contexts D/E/F, panel `vcc2026-test-1`, accepting, deadline 2026-11-06T00:00:00Z.
+- **The UTC day has rolled over**: it is 2026-11-01, so this is submission 1 of 2 for 11-01. Five UTC days remain
+  (11-01..11-05).
+- Nothing is rebuilt. The file uploaded is the one staged by `scripts/build_f23c.sh` (EF=f_none BASE=bootstrap
+  PRIO_D=jz) at 11:01 UTC on 10-31. No DC3, no v8, no pooled change, no MOLM-13 source. f23a's and f23c_A's packages
+  are untouched.
+
+**Model name `f23cf`, no description** (memory: no-public-descriptions). `f23cf` = package
+`submissions/20261031_claude_f23c_F`, recipe f23a + bootstrap generator + `F:none:0` shared-response plan.
+
+**Forecast — conditional scenarios, not a calibrated forecast and not bounds.** Final scores are hidden until the
+winners are announced, and no final entry of ours has ever returned a number, so there is nothing to calibrate a
+forecast against. What the evidence supports is a pair of scenarios whose assumptions are not themselves measured:
+- If F's shared response behaves like the fibroblast proxy (FIB), the change is positive, of order +0.002 to +0.0035
+  overall. This scales FIB's +0.0105 board~ by F's one-third weight in the final score and by the share of the FIB
+  gain that is not carried by the five most favourable targets.
+- If F's shared response behaves like the epithelial lines that supported LG1 (HepG2, RPE1), the change is negative,
+  of order -0.007 overall. Nothing measured points this way, but there is no F fixture, so it is not excluded.
+- The sign of the change on F is therefore the open question; the generator component (bootstrap, also in f23c_A) has
+  never been resolved negative on 8 independent biologies.
+These two numbers are arithmetic projections of proxy measurements onto an unmeasured context. They are not
+confidence intervals, not bounds, and not comparable with validation-board units.
+
+**Record corrections Bill asked for (and that this entry adopts).**
+1. The hybrid (direction vs membership) experiment's **direction** component includes **call priority** alongside
+   signs and post-sign DC2 sizes. Earlier entries that wrote "signs and post-sign sizes" understate it: the arm that
+   produced +0.0090 [+0.0019, +0.0173] carried the emitted sign, the post-sign DC2 magnitude **and** the joint-z x
+   sign priority order, holding call membership at P5's. Membership alone gave +0.0015 [-0.0006, +0.0035].
+2. The **20 reference halves measure sampling sensitivity within one biological dataset** — how much the P10 - P5
+   difference depends on which of FIB's reference/control cells were drawn. They are not 20 independent biological
+   replicates and do not add independent biology. The count "18 of 20 positive" is a statement about one study.
+3. The projected final gains and losses above (+0.002..+0.0035, -0.007) are **conditional scenarios, not calibrated
+   forecasts or bounds**.
+
+## 2026-10-31 (Claude, 21:30 UTC) — SYNTHESIS of the evening program (items 1-7) and RANKED RECOMMENDATION: f23a, f23c_A, f23c_F
+
+[Corrected 2026-11-01 00:17 UTC per Bill: the hybrid experiment's "direction" component includes call
+priority alongside signs and post-sign DC2 sizes; the 20 reference halves measure sampling sensitivity within
+one biological dataset; the projected final gains and losses are conditional scenarios, not calibrated
+forecasts or bounds. f23c_F was submitted on 2026-11-01 -- see that day's entries.]
+
+**What the program settled.**
+1. **F footprint (item 1).** f23c_F changes four things on F:
+   - call membership: a median of 681 of 4,000 calls per target;
+   - call order;
+   - signs;
+   - post-sign DC2 sizes.
+   A README is in the staged folder.
+2. **FIB, F's proxy (items 2, 2b, 3).**
+   - P10 - P5 is confirmed on three emission seeds: +0.0105 [+0.0022, +0.0194].
+   - It is positive in 18 of 20 half references (median +0.0069). The halves resample FIB's own reference cells,
+     so this is sampling sensitivity within one biological dataset, not independent biological replication.
+   - It is chiefly direction -- the emitted signs, the call priority they imply, and the post-sign DC2 sizes,
+     measured together: +0.0090 [+0.0019, +0.0173]. Call membership alone gives +0.0015 [-0.0006, +0.0035].
+   - Only SOX2 is robust as a driver. HOXA6 and SIRT1 depend on the reference sample.
+3. **Panel relevance (item 4).** About 0 on the 8 FIB targets in the D/E/F panel. This is a limitation of the proxy.
+4. **Uncertainty wording and pooled screens (item 5).** The wording is corrected. Pooled: no arm passes on the 10
+   non-leaky views by context.
+   - cx2k3 is closest: +0.0015 [-0.0032, +0.0064], 5 of 6 contexts > 0.
+5. **MOLM-13 sources (item 6).** Not recommended: about +0.0006 overall at the within-study bound, and the
+   cross-study effect is unresolved.
+6. **DC3 (item 7a) and v8 (item 7b)** fail. DC2 and v7 stay as shipped.
+
+So no new piece enters production. The choice is among the three existing packages.
+
+**Ranked recommendation** (Bill decides; nothing submitted):
+
+**1. f23c_F** (Candidate A's generator, plus no shared response on F). **Recommended.**
+- **Why the F change.**
+  - F's epithelial generic never had support from a non-epithelial line. It entered on 10-22 by Bill's override,
+    after failing its no-harm bar, with support from epithelial lines only (HepG2, RPE1).
+  - F (ABMT0009, an hTERT-immortalised disc endplate stem cell line) is not epithelial. Its DepMap neighbours are all
+    non-epithelial.
+  - The only non-epithelial evidence, FIB, favours none. That now holds on three seeds and in 18 of 20 half
+    references, through the expected mechanism (direction on the same calls).
+  - The epithelial generic is orthogonal to the fibroblast's own shared response (cosine 0.00 / -0.07). H1's generic
+    matches no other screen's either (cosine ~0.0-0.3, 10-1x).
+- **Conditional scenario, not a calibrated forecast and not a bound -- if F responds like FIB:** about +0.002
+  overall (half-reference median, +0.0069 on F) to +0.0035 overall (full fixture, +0.0105 on F). F is one of
+  three contexts.
+- **The opposite conditional scenario, equally uncalibrated:** if F's shared response resembled the epithelial
+  lines', removing the generic would cost about -0.007 overall. On 10-22 the generic gained +0.022 in board spans on both HepG2 and RPE1.
+  - Nothing measured points to this scenario. Nothing can rule it out, because no F fixture exists.
+- **Remaining uncertainty:**
+  - FIB is one proxy line, not F (control Spearman ~0.38);
+  - the gain is concentrated: the top 5 targets carry ~70%, and after dropping them it is +0.0029
+    [-0.0028, +0.0078];
+  - only SOX2 is robust to reference sampling;
+  - about 0 on the 8 panel-overlap targets;
+  - DE-fixture evidence has reached the board at 0.001-0.85x, with sign errors (10-23 audit).
+
+**2. f23c_A** (bootstrap generator only). The best-supported change, with a small expected effect.
+- Never resolved negative on 8 independent biologies.
+- Beneficial where depth or batch differ: HepG2 (both layers), K562, M13B.
+- Unresolved at about 0 on Arc-like H1 (L1 +0.0002, L2 -0.0003) and on RPE1.
+- It removes nb_lib's measured spurious DE on D's own controls (45-127 genes per zero-effect group, vs 0-1).
+- D/E/F calibration is identical to f23a's, and all build checks pass.
+- Its effect on D/E/F is unknown, and near 0 on the closest analogue. It is a robustness change, not a demonstrated
+  gain.
+- Choose A over F if every change must be supported by more than one independent biology.
+
+**3. f23a** (counted). Keep it only if neither change should rest on proxy evidence.
+- This evening's alignment checks (DC3, v8) and the pooled screens found nothing better for its components.
+- Its measured nb_lib defect remains.
+
+**Confidence runs the other way.** A's change has the broadest support. F's change has the larger expected effect,
+but rests on one proxy line.
+- Nothing can firm up F without new data: no F-line fixture exists, and HCASMC and U-87 MG are unscorable.
+- One experiment could change this ranking: a second mesenchymal CRISPRi screen at scorable depth. It needs a data
+  search and download approval.
+- **Logistics:**
+  - both candidates are staged with DO_NOT_SUBMIT markers (f23c_A sha256 1c9cb7cb..., f23c_F db9754c2...);
+  - 2 final submissions per UTC day, and the last one counts;
+  - deadline Nov 5, 23:59 UTC.
+
+## 2026-10-31 (Claude, 21:29 UTC) — RESULTS: FIB reference resampling (item 2b), MOLM-13 source addition (item 6), DC3 (item 7a)
+
+[Corrected 2026-11-01 00:17 UTC per Bill: the hybrid experiment's "direction" component includes call
+priority alongside signs and post-sign DC2 sizes; the 20 reference halves measure sampling sensitivity within
+one biological dataset; the projected final gains and losses are conditional scenarios, not calibrated
+forecasts or bounds. f23c_F was submitted on 2026-11-01 -- see that day's entries.]
+
+**Item 2b -- FIB reference / control sampling** (`campaign/20261031/fib_prog/halves`, halves_analysis.json).
+- Method:
+  - 10 random half-splits (seeds 1031-1040);
+  - each target's reference cells and the reference controls are halved (~3,335 cells and ~231 controls per half);
+  - P5 / P10 predictions of seeds 0-2, official scorer, raw-only, board~, members averaged over seeds.
+- Overall P10 - P5 per half:
+  - **median +0.0069**;
+  - **18 of 20 halves > 0** (range -0.0025 .. +0.0272);
+  - both halves > 0 in **8 of 10** splits. The two negatives are s8B -0.0005 and s9B -0.0025.
+- Drivers. Pre-registered reading: a driver is robust if both halves are > 0 in >= 8 of 10 splits.
+
+| driver | full-fixture influence | median half contribution | halves > 0 | splits with both halves > 0 | robust |
+|---|---|---|---|---|---|
+| SOX2 | +0.0011 | +0.0002 | 20 / 20 | 10 | **yes** |
+| LCOR | +0.0013 | +0.0001 | 16 / 20 | 6 | no |
+| ARID5A | +0.0007 | +0.0001 | 14 / 20 | 4 | no |
+| HOXA6 | +0.0022 | +0.0000 | 11 / 20 | 2 | no |
+| SIRT1 | +0.0021 | -0.0001 | 0 / 20 | 0 | no |
+
+- **Reading.** The aggregate gain survives halving the reference, but only SOX2 is robust as a driver.
+  - The half median (+0.0069) is about the full-fixture +0.0105 minus HOXA6's and SIRT1's +0.0043.
+  - SIRT1's full-fixture gain is a reach flip on a near-empty reference DE set. In every half the flip is gone and its
+    fid loss remains, so its contribution is negative.
+  - HOXA6 is about 0 at the median.
+  - So the two largest full-fixture drivers are properties of this reference sample.
+  - Halves hold half the cells of one dataset. This measures sampling sensitivity within one biological dataset,
+    not biological replication; it adds no independent biology.
+
+**Item 6 -- MOLM-13 source addition** (`campaign/20261031/m13src`: analysis.json; post-hoc null_reading.json).
+- board~ units (both fixtures are raw-only); paired bootstrap over targets (4,000 draws, seed 1031).
+- All 7 arms ran on the production path (f23a recipe, nb_lib, seed 0).
+
+| arm (view, targets) | vs P0 [95% CI] | vs S0n, post-hoc [95% CI] | main raw members vs P0 |
+|---|---|---|---|
+| (i) S1f, fusion only (M13A h_even, 28) | +0.0372 [+0.0240, +0.0643] | +0.0393 [+0.0253, +0.0665] | pds +0.028, nmae -0.047, fid +0.012, reach +0.036 |
+| (i) S1, full addition (h_even, 28) | **+0.1066** [+0.0749, +0.1560] | +0.1087 [+0.0773, +0.1570] | pds +0.042, nmae -0.105, fid +0.027, reach +0.236 |
+| (ii) S2, held-out co-dependency (h_even, 28) | **+0.0082** [+0.0027, +0.0124] | **+0.0103** [+0.0053, +0.0150] | nmae -0.022, fid +0.005, mse +0.006 |
+| (iii) S3a, GSE294098 -> M13A (28) | +0.0056 [+0.0002, +0.0153] | +0.0069 [-0.0008, +0.0176] | reach +0.025 (DPF1 +0.5) |
+| (iii) S3b, GSE200201 -> M13B (22) | +0.0020 [-0.0030, +0.0071] | +0.0227 [-0.0070, +0.0738] | nmae -0.004, pds +0.002 |
+| null S0n: M13A h_even / M13A / M13B | -0.0021 [-0.0074, +0.0018] / -0.0013 [-0.0115, +0.0071] / -0.0207 [-0.0722, +0.0075] | | M13B: reach -1.0 on JADE2 |
+
+- "vs S0n" is a post-hoc paired reading; the pre-registration says only "read against". It uses one null draw per
+  view, so it does not estimate the retraining spread.
+- (ii) is broad within one complex:
+  - nmae improves on BRD9 (-0.051), DPF2, SMARCD2, SMARCA4 and SMARCB1;
+  - fid moves on 26 of 28 targets.
+- (iii) rests on single targets:
+  - S3a's reach gain is DPF1 alone;
+  - S3b's "vs S0n" value is the null's own reach loss on JADE2.
+- D's direct targets present in M13A (S1 vs P0, h_even):
+  - SMARCD1: pds +0.148, nmae -0.148, fid +0.103, reach +0.81, jac +0.022;
+  - SMARCC2: fid +0.011 only (its nmae and reach are undefined);
+  - S0n moves both by <= 0.003.
+- **Reading (as pre-registered):**
+  - (i) The direct benefit within one study is large: +0.107 per target. Most of it comes from v3 / v7 retrained on
+    the same targets (fusion alone gives +0.037).
+  - (ii) The within-study held-out co-dependency effect is beyond the null.
+  - (iii) Cross-study, the case closest to D (a third study), is not resolved beyond the null on either study.
+  - So the necessary condition for a production addition is met, through (ii) alone.
+  - Implied D effect at the within-study bound:
+    - direct: 5 / 300 x 0.1066 = +0.0018 on D;
+    - the 4 co-dependency-only targets: 4 / 300 x 0.0082 = +0.0001;
+    - about **+0.0006 overall**.
+  - The co-dependency in (ii) is within one complex (BRD9-SMARCD1 r 0.71). D's co-dependency-only targets reach the
+    screened genes at r 0.15-0.21.
+  - Knockout -> CRISPRi remains untested.
+- A production addition would also redraw v3 / v7. Retraining alone moved M13B by -0.021, one reach flip on 22
+  targets.
+- **Not recommended:** about +0.0006 overall, with the D-like cross-study test unresolved. Nothing built; Bill
+  decides.
+
+**Item 7a -- DC3 (DC2 refit on f23a's head) vs DC2** (`campaign/20261031/dc3/analysis.json`).
+- The 10-24 2x2 heads, official fixture-scaled, paired target CIs, seeds 0 / 1.
+
+| view (targets) | nb_lib s0 / s1 | nb_lib seed avg [95% CI] | bootstrap seed avg [95% CI] |
+|---|---|---|---|
+| H1 _bm0 (97) | +0.0051 / +0.0041 | **+0.0046** [+0.0019, +0.0076] | +0.0036 [+0.0011, +0.0060] |
+| HepG2 (42) | -0.0038 / -0.0107 | **-0.0072** [-0.0145, -0.0018] | -0.0097 [-0.0220, -0.0017] |
+| RPE1 (128) | -0.0024 / -0.0037 | -0.0030 [-0.0075, +0.0015] | -0.0012 [-0.0048, +0.0024] |
+| Jurkat-20 (20) | -0.0048 / -0.0025 | -0.0036 [-0.0095, +0.0013] | +0.0002 [-0.0044, +0.0045] |
+| Jurkat-32 (32) | -0.0064 / -0.0120 | **-0.0092** [-0.0203, -0.0012] | -0.0088 [-0.0154, -0.0032] |
+| K562 (128) | -0.0069 / -0.0076 | **-0.0072** [-0.0100, -0.0042] | -0.0056 [-0.0084, -0.0024] |
+| mean of 6 views | | -0.0043 (1 of 6 > 0) | -0.0036 (2 of 6 > 0) |
+
+- **The bar fails under both generators.**
+  - The mean is < 0, and only 1-2 of 6 views are positive.
+  - Three views are resolved negative: HepG2, Jurkat-32 and K562.
+  - H1 is not resolved negative; it is resolved positive.
+- By independent biology: H1 positive; HepG2, Jurkat and K562 resolved negative; RPE1 unresolved negative.
+- Members:
+  - the losses are nmae (+0.001 to +0.005) and reach (-0.003 to -0.028);
+  - the H1 gain is nmae -0.008 and reach +0.004 / +0.009.
+- **DC2 stays; DC3 is not a candidate.**
+
+## 2026-10-31 (Claude, 18:16 UTC) — RESULTS: FIB seed confirmation (item 2), what produces the F gain (item 3), pooled summaries without leaky views (item 5), v8 (item 7b)
+
+**Item 2 -- FIB P5 vs P10, emission seeds 0-2** (`campaign/20261031/fib_prog`, analysis.json; board~ units, FIB is
+raw-only). Seed 0 rebuilt first: it reproduces the stored P5 score (every member equal; nmae differs in the 16th
+digit, scorer summation order).
+
+| | P10 - P5 [95% CI] |
+|---|---|
+| seed 0 / 1 / 2 | +0.0091 / +0.0110 / +0.0114 |
+| **3-seed average** | **+0.0105 [+0.0022, +0.0194]** |
+| w/o reach | +0.0050 |
+| leave-one-target-out range | +0.0083 .. +0.0123 |
+| after dropping the 5 most favourable targets | +0.0029 [-0.0028, +0.0078] |
+
+- Raw members (seed average): nmae -0.0100 [-0.0217, +0.0014] (better), fid +0.0028, reach +0.0339
+  [-0.0017, +0.0748], mse +0.0008 (worse), pds -0.0004, jac -0.00005. No member's own CI excludes 0.
+- Valid targets (both arms, every seed): pds / fid / jac 151, reach 83, nmae 19.
+- Calibration: P5 one round, B/claim 1.0009-1.0016 at alpha 2.3105; P10 two rounds, B/claim 1.0002 at alpha
+  2.297-2.298 (0.6% lower pooled amplitude).
+- The same five targets favour it most (HOXA6 +0.0022, SIRT1 +0.0021, LCOR +0.0013, SOX2 +0.0011, ARID5A +0.0007):
+  ~70% of the difference (85% on seed 0 alone).
+  - HOXA6 and SIRT1 each gain a full +1.0 in reach on every seed. On these targets the reference has very few DE
+    genes, so reach flips 0 -> 1 on a single call. SIRT1's fid is worse (-0.037) on every seed.
+- **Pre-registered criterion met** (CI excludes 0; positive after the top-5 drop).
+- But emission seeds replicate the emission, not the biology. The reference-resampling check (item 2b) is still
+  running. [done: 10-31 21:29 entry]
+
+**Item 3 -- what produces the F gain** (H_A / H_B hybrids, seeds 0-2, board~, paired over targets):
+
+| contrast | seed average [95% CI] | s0 / s1 / s2 |
+|---|---|---|
+| P10 - P5 (total) | +0.0105 [+0.0022, +0.0194] | +0.0091 / +0.0110 / +0.0114 |
+| **direction** (call priority + signs + post-sign DC2 sizes) | **+0.0090 [+0.0019, +0.0173]** | +0.0085 / +0.0093 / +0.0092 |
+| membership (which 4,000 genes; tie-break order) | +0.0015 [-0.0006, +0.0035] | +0.0006 / +0.0017 / +0.0022 |
+| interaction | -0.0014 [-0.0027, -0.0002] | |
+| H_B - P5 (P10's directions on P5's call set) | +0.0097 [+0.0024, +0.0181] | |
+| P10 - H_A (directions at P10's call set) | +0.0083 [+0.0013, +0.0164] | |
+| H_A - P5 (P10's call set, P5's directions) | +0.0022 [-0.0002, +0.0044] | |
+| P10 - H_B | +0.0008 [-0.0013, +0.0029] | |
+
+- **Chiefly direction** (pre-registered reading: 86% of the total, CI excludes 0; membership's CI includes 0).
+- The direction effect is nmae -0.0096 and reach +0.0329 (raw); membership is fid +0.0023.
+- So on FIB the gain comes from correcting the epithelial direction (signs and sizes) on essentially the same call set,
+  not from changing which genes are called. No hybrid is promoted.
+
+**Item 5 -- pooled summaries corrected** (`pooled_screen2/`).
+- The rerun reproduces the 15:19 screen exactly, per view and in summary (check passed). `scripts/pooled_view_summary.py`
+  then rebuilds every summary from the per-target components.
+
+| arm | 13 views (old) | 10 non-leaky | panel (5) | responder (5) | 6 contexts [CI] | contexts > 0 / < -0.002 |
+|---|---|---|---|---|---|---|
+| codep50 | -0.0016 | -0.0037 | -0.0070 | -0.0004 | -0.0023 [-0.0082, +0.0038] | 2 / 3 |
+| codep75 | +0.0003 | -0.0003 | -0.0028 | +0.0021 | +0.0005 [-0.0044, +0.0053] | 2 / 2 |
+| cx2k3 | +0.0020 | +0.0017 | +0.0010 [+0.0000, +0.0023] | +0.0025 | +0.0015 [-0.0032, +0.0064] | 5 / 0 |
+| weakfam | +0.0005 | -0.0011 | -0.0003 | -0.0018 | -0.0010 [-0.0044, +0.0025] | 2 / 2 |
+
+- Per context, cx2k3: H1 +0.0001, HCT116 +0.0025, HEK293T -0.0016, K562 +0.0016, KOLF +0.0046, TeloHAEC +0.0020.
+- The leaky views flattered co-dependency denoising: K562 GWPS and HCT116 panel views were +0.014 each.
+- **No pooled arm passes**; none goes to production. CX2 stays the closest (5 of 6 contexts positive), still unresolved.
+
+**Item 7b -- v8 and the whole-gene u-mix** (10 non-leaky views; `v8/v8_summary.json`). v8 trained for all 10 views.
+
+| arm | 6 contexts [95% CI] | contexts > 0 / < -0.002 | panel (5) | responder (5) | bar |
+|---|---|---|---|---|---|
+| cx2k3 | +0.0015 [-0.0032, +0.0064] | 5 / 0 | +0.0010 | +0.0025 | fail (CI) |
+| u7cx (whole-gene v7 u-mix + CX2) | +0.0028 [-0.0045, +0.0105] | 3 / 2 | +0.0021 | +0.0049 | fail |
+| u5cx (whole-gene v5 u-mix + CX2) | +0.0030 [-0.0045, +0.0104] | 5 / 1 | +0.0063 | +0.0025 | fail (CI) |
+| r8 (END v8: platform-centred rsd) | **-0.0051** [-0.0134, +0.0030] | 2 / 4 | -0.0079 | +0.0007 | fail |
+| u8r8cx (combined proposal) | -0.0025 [-0.0122, +0.0072] | 4 / 2 | -0.0014 | +0.0023 | fail |
+
+- r8 per context: H1 +0.0005, HCT116 -0.0147, HEK293T -0.0100, K562 -0.0022, KOLF -0.0040, TeloHAEC +0.0000. Its
+  TeloHAEC views disagree: panel -0.026, resp300 +0.026.
+- **Platform-centring rsd makes the END model worse, not better.** Why is not measured here. One untested hypothesis:
+  the raw similarity's platform component is itself predictive, since same-platform sources transfer better
+  ("platform beats lineage", September: Jurkat <- K562 GWPS C 0.26 vs CD4 T 0.07-0.10). Centring removes that.
+- The whole-gene u-mix (v5 or v7 in place of block-zscored v3) is positive on average but unresolved, with contexts
+  disagreeing (u5cx HEK293T -0.0081, KOLF +0.0135).
+- None passes; production unchanged.
+
+## 2026-10-31 (Claude, 17:14 UTC) — PRE-REGISTERED (before any run): MOLM-13 source addition (item 6) and DC3 (item 7a)
+
+**Item 6 -- MOLM-13 source addition (GSE200201 + GSE294098).**
+- **Sources.** New atlas entries plus corpus overlays; the production atlas and corpus files are never modified.
+  - Built from the QC'd single-guide cells (`campaign/20261031/molm13/gse200201_single_qc.h5ad`,
+    `gse294098_single_qc.h5ad`), halves by sha256(barcode) parity, NT cells as controls, symbols on the challenge axis.
+  - Family MOLM13; labs GSE200201 / GSE294098. Weight 2 in both heads (production's matched-line convention,
+    DEPMAP_LINE_SOURCES; no weight search).
+  - **Knockout trans responses are kept separate from CRISPRi own-gene predictions.** In every KO source row the target's
+    own gene and every gene within 10 kb of its TSS are zeroed (in `load_source` and in the corpus halves, for names
+    with the `ko_` prefix). The source then contributes trans responses only; the own-gene / cis knockdown stays
+    production's CRISPRi prediction.
+- **Evaluation.**
+  - Path: the production f23a recipe (`final_pipeline.py` on the fixture bundle, nb_lib, seed 0, as P0).
+  - Scoring: official scorer, raw + board~ (both MOLM-13 fixtures are raw-only).
+  - **(i) Direct source, within-study: an optimistic upper bound.** The source is GSE200201's odd libraries (all 28
+    targets), evaluated on M13A's even-library half (fixture_h_even: disjoint cells and controls). Two arms:
+    - S1f, fusion only: added to both heads' source weights; corpus, entry models, joint z and DC2 evidence stay P0's;
+    - S1, full addition: also in a corpus overlay, so v3 / v7 are retrained and joint z and DC2 evidence include it.
+  - **(ii) Held-out co-dependency, within-study.** Targets are split by crc32(name) % 2.
+    - S2g0: full addition of the odd-library group-1 source, evaluated on the group-0 targets in h_even.
+    - S2g1: the reverse.
+    - Over the two folds every M13A target is evaluated once while held out.
+  - **(iii) Cross-study: co-dependency only, since the two studies share no target.**
+    - S3a: full addition of GSE294098 (all cells), evaluated on the whole M13A fixture.
+    - S3b: full addition of GSE200201 (all libraries), evaluated on M13B.
+  - **Null.** S0n is P0 with v3 / v7 retrained on the unchanged corpus with seeds 3-5, on M13A and on M13B. It gives
+    the spread retraining alone produces, read against (ii) and (iii).
+- **Reported:**
+  - six raw members and valid counts;
+  - board~ differences with paired target CIs;
+  - per-target differences on the covered targets;
+  - the implied D effect (5 direct + 4 co-dependency-only targets of D's 300).
+- **Reading:**
+  - (i) bounds the direct benefit within one study.
+  - Only (ii) / (iii) beyond the null count as transferable evidence.
+  - A production addition would need (i) positive AND a co-dependency or cross-study effect beyond the null.
+  - KO -> CRISPRi transfer stays untested either way.
+
+**Item 7a -- DC3: DC2 trained on the head production ships.**
+- **Tables.** DC2's training tables are rebuilt with f23a's head instead of DC2's 8-source, VM1-free head:
+  - breadth: 8 base sources + f23a's extra sources + line boosts, minus banned;
+  - DH1 dead-row fill;
+  - VM1: v7 at 0.3, unmasked, trained per destination and outer fold with the destination's family / lab and the outer
+    fold's forbidden set out of hosts and sources (as `fixture_v7_predictions.py`);
+  - LG1: the blood generic (K562 + TCELL + JURKAT) for the K562 destinations and the epithelial generic for the others,
+    own and banned families excluded, at 0.4.
+- **Features.** Two new ones:
+  - is_incumbent_zero: the incumbent entry is 0, so the head there comes from fusion / v7 only;
+  - v7_align: sign(head) x the v7 entry / the row's rms.
+- **Fit.** DC2's LightGBM settings and its outer and repaired inner folds, with isotonic calibration on the inner OOF.
+  - Approximation, stated: inner folds reuse their destination's outer-fold v7. The inner held-out family is removed
+    from the table's sources, evidence, incumbent and generic, not from v7's training.
+- **Evaluation.**
+  - Heads: the 10-24 2x2 heads (H1 _bm0; HepG2, RPE1, Jurkat-20, Jurkat-32, K562 _bg4m0), with DC3 sizes in place of DC2
+    sizes (cand3).
+  - Unchanged: signs, calls, order, bulk, generator and seeds.
+  - Compared with: the stored cand2, nb_lib (primary) and bootstrap, seeds 0 / 1, official scaled.
+- **Bar:**
+  - seed-averaged DC3 - DC2 mean over the 6 views > 0, with >= 4 of 6 views positive;
+  - H1 (Arc-like) not resolved negative;
+  - no view resolved negative.
+  - A pass makes DC3 a candidate (FINAL refit + production-path check), not a production change.
+
+## 2026-10-31 (Claude, 17:04 UTC) — Bill: keep f23a, preserve both staged packages; F footprint and panel overlap verified; PRE-REGISTERED (before any run): FIB seeds 1-2, reference resampling, membership / direction ablation, pooled re-summary, v8
+
+**Bill (10-31 evening):** keep f23a counted; preserve f23c_A and f23c_F; submit neither; do not repeat the packaging
+audit. Program: (1) F footprint, (2) FIB seeds 1-2 + reference sampling, (3) what produces the F gain, (4) final-panel
+relevance, (5) uncertainty corrections and pooled summaries without the leaky views, (6) MOLM-13 source addition,
+(7) DC3 and v8. Then a ranked recommendation among f23a, f23c_A and f23c_F; any submission needs Bill's approval.
+
+**Item 1 -- F-only footprint, verified** (`campaign/20261031/f_footprint/footprint.py` -> footprint.json). The emitter's
+exact selection was rebuilt on F's released controls (tested = CPM > 5: 9,537 genes; score |call_lfc| x CPM^0.35).
+- Call membership: removing F's epithelial generic replaces a median **681 of 4,000** calls per target (17.0%; min 542,
+  max 1,005). All **300** targets change; **206,512** replaced calls in total.
+- Signs: **321,562** live entries change sign (5.80% of 5,545,967), all from the shared-response step. 18,609 of them
+  are among calls both builds keep (order among kept calls: median Spearman 0.978).
+- Post-sign DC2 sizes: **275,891** magnitudes change (all on live, tested entries).
+- Priority (joint z x emitted sign): 318,602 entries change. |call_lfc| changes on 1,813,287 entries: the generic
+  moves the call score, not only the sign.
+- So f23c_F changes F's call membership, call order, signs and post-sign DC2 sizes, not merely "5.8% sign flips".
+  The 14:47 / 15:40 descriptions are corrected; a README is added to the staged folder.
+
+**Item 4 -- final-panel relevance, verified** (FIB P10 - P5, seed 0). Of the five largest gain drivers (HOXA6, SIRT1,
+LCOR, SOX2, ARID5A) only LCOR is on the D/E/F panel.
+- Eight FIB targets overlap the panel: E2F1, HMGB2, JUND, KLF6, LCOR, PBX2, VEZF1, ZNF263.
+- On them: mean fid -0.00038; reach is defined on 5 and moves only on LCOR (+0.5, mean +0.10); nmae is defined only on
+  ZNF263 and worsens (+0.018); jac +0.00015; pds and mse ~0.
+- A limitation of the proxy, not a target-selection rule.
+
+**PRE-REGISTERED (item 2) -- FIB P5 vs P10 on emission seeds 1 and 2; no other seed will be run.**
+- Exactly the seed-0 settings (`run_arm.sh`): bootstrap, calls 4,000, CPM^0.35, carriers 16, spread 0.3, target 1.0,
+  tolerance 0.008, 2 rounds, alpha start 2.3105; P5 = P0's head / priority / bulk, P10 = P1's. Only `--seed` changes.
+- Seed 0 is rebuilt too, to keep its predictions for resampling. It must reproduce the stored P5 / P10 scores exactly
+  (a check that can fail).
+- Primary: the 3-seed average (per-target member values averaged over seeds 0-2 per arm, then aggregated as the scorer
+  does), board~ units, paired bootstrap over targets (4,000 draws). Also each seed alone, six raw members with CIs,
+  valid-target counts, alpha and B/claim per arm and seed, leave-one-out range, drop-top-5, w/o reach.
+- **Confirmed** if the seed-averaged P10 - P5 > 0 with the CI excluding 0 AND it stays positive after dropping the 5
+  most favourable targets (the 14:26 criterion). Otherwise "not confirmed".
+
+**PRE-REGISTERED (item 2b) -- reference / control sampling for the gain drivers.**
+- FIB is one 10x library, and both guides of each TF were delivered together. So no lane, donor or guide replicate
+  exists, and resampling the reference is the only available check.
+- 10 random half-splits (seeds 1031-1040). Each splits every target's reference cells and the 463 reference controls in
+  two, giving 20 half-fixtures with all 151 targets.
+- P5 and P10 predictions of seeds 0-2 are scored on every half (official scorer, raw-only, board~).
+- Reported per driver: its board~ contribution in each half, the share of halves > 0, and the splits where both halves
+  are > 0. Drivers = the 5 most favourable targets of the seed-averaged comparison, plus HOXA6 / SIRT1 / LCOR / SOX2 /
+  ARID5A if different. The overall diff per half is reported too.
+- Reading: a driver is robust to reference sampling if both halves are positive in >= 8 of 10 splits. Halves hold half
+  the cells, so this measures sampling sensitivity, not biological replication.
+
+**PRE-REGISTERED (item 3) -- what produces the F gain on FIB** (bootstrap, seeds 0-2, same settings).
+- Verified facts:
+  - P0 and P1 share the pooled channel byte for byte.
+  - In both heads sign(lfc) = sign(call_lfc) on every live entry.
+  - priority = sign(call_lfc) x the same joint z.
+  - 153,913 of 2,780,382 live entries differ in sign; 147,671 sizes differ.
+- Two factors:
+  - **membership** = the selection score |call_lfc| x CPM^0.35 (which 4,000 genes; the tie-break order);
+  - **direction** = the emitted signs, the sign-aligned priority they imply, and the post-sign DC2 sizes (lfc).
+- Hybrids; emitted call signs always equal the signs of the emitted means:
+  - H_A (membership P10, direction P5): call_lfc = sign(C5) |C10|, lfc = L5, priority P5;
+  - H_B (membership P5, direction P10): call_lfc = sign(C10) |C5|, lfc = L10, priority P10.
+- Decomposition (seed-averaged, board~, paired CIs):
+  - membership = 1/2 [(H_A - P5) + (P10 - H_B)];
+  - direction = 1/2 [(H_B - P5) + (P10 - H_A)];
+  - interaction = P10 - H_A - H_B + P5.
+- Reading: "chiefly X" if X is > 50% of P10 - P5 and its CI excludes 0 while the other's includes 0; otherwise
+  "mixed". No hybrid is promoted.
+
+**Item 5 -- method (re-summary, no new arm).**
+- `panel_screen_codep.py` is rerun unchanged except that it saves each view's per-target components. With the same
+  RNG the 13-view numbers must reproduce (a check).
+- Then summarised on:
+  - the 10 non-leaky views (the orion_hct116 / orion_hek293t / replogle_k562_gwps panel-select views out);
+  - panel (5) vs responder-selected (5) views;
+  - six biological contexts, averaged within context first:
+    - KOLF (panel + resp300);
+    - TeloHAEC (panel + resp300);
+    - H1 (whitehead_h1 + vcc2025_h1_full);
+    - K562 (VIPerturb panel + GWPS resp300);
+    - HCT116 resp300;
+    - HEK293T resp300.
+- The failed pooled candidates stay out of production.
+
+**PRE-REGISTERED (item 7b) -- v8: platform-free rsd and the whole-gene u-mix, on the 10 non-leaky views.**
+- Platform: control profiles of every screen and context cluster into two groups.
+  - Flex: A-F, the three T-cell screens, vcc2025_h1_full and VIPerturb.
+  - 10x: the three Replogle screens, the two Nadig screens, both Orion screens, KOLF, TeloHAEC and Whitehead H1.
+  - Correlation is about 0.7-0.8 within a group and 0.3-0.5 across, consistent with the known Flex screens.
+- v8 = v7 with one feature changed. rsd is now the correlation of platform-centred log expression: each side minus its
+  platform's family-averaged control profile.
+  - It is then standardised by its mean and sd over all screen pairs; it is constant within a context, so zscore()
+    leaves it raw.
+  - Everything else as v7: network, features, codep, 400 steps x seeds 0-2, held out as v7's cache. Cache tag
+    `_v8_lam2_s012`.
+- Arms vs production's r21a pooled (u-mix v3 at 0.3, END v7 at 0.3):
+  - cx2k3: CX2 only;
+  - u7cx: u-mix whole-gene v7 + CX2 k3;
+  - u5cx: u-mix whole-gene v5 + CX2 k3;
+  - r8: END v8 only;
+  - u8r8cx: u-mix v8 + END v8 + CX2 k3 (the combined proposal).
+- **Bar per arm** (5 arms, no multiplicity correction):
+  - context-averaged mean scaled > 0 with the target-bootstrap CI excluding 0;
+  - at most 1 of 6 contexts below -0.002;
+  - mean dpds not negative.
+  - Panel and responder-selected views are reported separately.
+  - A pass makes a pooled candidate for a production-path check only.
+- compat (|e_dst - e_src|) carries the same platform confound; it is not changed here.
+
+**Items 6 (MOLM-13 source addition) and 7a (DC3)** are pre-registered separately, before their first run.
+
+## 2026-10-31 (Claude, 15:40 UTC) — Generator comparison Layer 2 RESULT (real pooled channel) and SYNTHESIS of Bill's 10-31 follow-up
+
+**Layer 2 setup** (pre-registered 14:33): production's pooled blend on leak-free fixture bundles, f23a-config DE
+heads, `build_streaming` with |B/claim - 1| <= 0.005, nb_lib vs bootstrap, seeds 0 / 1, official scorer.
+- Leak-free inputs:
+  - held-out incumbent;
+  - sources minus the fixture's study;
+  - held-out v3 (new `scripts/fixture_v3_predictions.py`; seed cosine 0.93-0.96) and v7.
+- All anchor bundles were accepted, so the numbers below are official fixture-scaled.
+- H1 / RPE1 are scored on their axis genes (18,077 / 8,259 of 18,080 / 8,749; production cannot predict the rest).
+  Originals are kept as `evaluation_full.h5ad`.
+- Calibration per generator:
+  - H1: identical (alpha 1.3626 in all arms; every target above the claim cap, as on D / E / F);
+  - HepG2: identical to 4 decimals;
+  - RPE1 (89% of targets below the cap): alphas within 0.3%.
+
+| fixture (targets) | seed 0 | seed 1 | mean | members (raw, both seeds) |
+|---|---|---|---|---|
+| H1, Arc-like (97) | +0.0009 [-0.0004, +0.0021] | -0.0014 [-0.0034, +0.0003] | **-0.0003** | jac +0.0004* both; fid +0.0005 / +0.0010*; reach +0.0023 / -0.0103*; pds, mse 0 |
+| HepG2 (42) | +0.0154 [+0.0035, +0.0305]* | +0.0164 [+0.0080, +0.0253]* | **+0.0159** | fid up on 29 / 32 of 42 targets, jac on 26 / 27; nmae -0.004 |
+| RPE1 (128) | -0.0008 [-0.0084, +0.0062] | +0.0002 [-0.0050, +0.0054] | **-0.0003** | jac +0.0008* / +0.0006*; mse +0.0005 / +0.0011* |
+
+- Layer 2 valid targets per member: H1 97 targets: valid nmae 69, fid 97, reach 97, jac 97; HEPG2 42 targets: valid nmae 30, fid 42, reach 38, jac 42; RPE1 128 targets: valid nmae 90, fid 128, reach 118, jac 128.
+
+**Generator evidence, all layers.** Bootstrap minus nb_lib; fixture-scaled where valid, board~ where raw-only.
+- Arc-like H1: Layer 1 +0.0002, Layer 2 -0.0003: **unresolved** [corrected 10-31 17:23, Bill]. The CIs (about +-0.002) describe the H1
+  fixture only; they are not a bound on D / E / F, and a CI crossing 0 is not evidence of harmlessness.
+- Heterogeneous / shallow depth: HepG2 +0.0143 (L1), +0.0159* (L2, both seeds). K562 +0.0083* (L1, both seeds).
+- MOLM-13 production path: M13B +0.010*, M13A +0.021 (board~).
+- About zero: RPE1, Jurkat-20 / 32, THP-1 R1 / R2. FIB +0.004.
+- Unresolved on H1 and RPE1, beneficial on HepG2 (both layers) [corrected 10-31 17:23, Bill]; no fixture is resolved negative overall, which
+  is not the same as neutral-to-positive. H1 seed 1's reach is resolved negative at the member level, offset by fid
+  and jac.
+- Not used as evidence: r21b's fixed-NB board result (not nb_lib).
+- On D / E / F (Arc depth: median ~20k UMIs, CV 0.46; every target above the claim cap; Candidate A's calibration is
+  identical to f23a's), H1 is the closest analogue, and the effect there is unresolved. **No bound on D / E / F is
+  claimed** [corrected 10-31 17:23, Bill]: H1's CIs are that fixture's, and D / E / F are other lines.
+  - What bootstrap buys is robustness. It removes nb_lib's measured spurious DE on D's own controls (45-127
+    genes per zero-effect group vs 0-1), and it gains where scoring and released controls differ in depth or
+    batch (HepG2, held-out batch).
+
+**SYNTHESIS (Bill's items 1-6, 10-31 afternoon).**
+1. Build corrected and enforced (14:26 entry); 146 tests pass.
+2. **Candidate A staged**, not submitted: bootstrap only, sha256 1c9cb7cb...; all checks pass; calibration identical
+   to f23a.
+3. **Generator: unresolved on Arc-like H1 and on RPE1, beneficial on HepG2** [corrected 10-31 17:23, Bill]. H1's CIs (about +-0.002)
+   describe H1, not D / E / F. A is a robustness change whose score effect on D / E / F is unknown, not a demonstrated
+   gain for them.
+4. **F-only candidate staged**, not submitted: bootstrap + F none, sha256 db9754c2...
+   - D / E identical to f23a. On F it changes call MEMBERSHIP (a median 681 of 4,000 calls per target replaced, all
+     300 targets, 206,512 calls), call ORDER (318,602 priorities), SIGNS (321,562 entries, 5.8% of live) and post-sign
+     DC2 SIZES (275,891) -- not merely sign flips [corrected 10-31 17:23, Bill]; JOURNAL 10-31 17:04.
+   - FIB P10 - P5 +0.0091 [+0.0007, +0.0182]*, but five targets carry ~85% (+0.0014 without them), and the reach-free
+     view's CI touches 0.
+   - Proxy evidence on a fibroblast. E unchanged.
+5. **Record:** MOLM-13 source addition DEFERRED (5 direct + 4 co-dependency targets of 300; feasible tests listed
+   14:39). HCASMC ~1% descriptive (null calibration failed).
+6. **Pooled screen:** no arm passes. Co-dependency denoising of all 15 sources is no upside (codep50 -0.0016, codep75
+   +0.0003, pds lost on about half the views). CX2 +0.0020 [-0.0005, +0.0047] (0 views below -0.002); weakfam +0.0005.
+   These are 13-view means that include the three leaky panel views and count repeated contexts twice; the corrected
+   summaries are in the item-5 entry of 10-31 evening.
+
+## 2026-10-31 (Claude, 15:19 UTC) — Pooled-channel screen RESULT (item 6): no arm passes; co-dependency denoising is not an upside
+
+`scripts/panel_screen_codep.py`, 13 views, production r21a pooled reference.
+- scaled = dpds / 0.449 - dmse(at the reference's scale) / 0.951.
+- Mean over views with a bootstrap CI (targets resampled within each view; 2,000 draws).
+- Output `campaign/20261031/pooled_screen/codep.json`.
+
+| arm | mean scaled [95% CI] | views > 0 | views < -0.002 | mean dpds |
+|---|---|---|---|---|
+| codep50 (DepMap co-dependency denoising of all 15 BREADTH sources, own weight 0.5) | -0.00163 [-0.00691, +0.00370] | 6/13 | 6 | -0.00176 |
+| codep75 (own weight 0.75) | +0.00025 [-0.00401, +0.00479] | 7/13 | 5 | -0.00041 |
+| cx2k3 (CX2 ramp k = 3) | +0.00199 [-0.00049, +0.00474] | 9/13 | 0 | +0.00075 |
+| weakfam (family-collapsed weak_pds votes) | +0.00046 [-0.00260, +0.00359] | 6/13 | 4 | +0.00005 |
+
+- Per view (scaled), codep50 ranges from -0.0196 (vcc2025_h1_full, n 25) to +0.0144* (K562 GWPS [LEAKY]).
+  - Negative on KOLF (panel -0.0102, resp300 -0.0131*), TeloHAEC, HEK293T [LEAKY] -0.0128*, VIPerturb.
+  - Positive on Whitehead H1 +0.0130*, HCT116 [LEAKY], K562 GWPS [LEAKY].
+  - It moves pds in both directions per view. Net: the same pds trade as the 09-29 incumbent pooling, smaller in
+    size (mean dpds -0.0018 vs -0.155 then), with no net gain.
+- **None passes the bar** (mean > 0 with CI excluding 0, <= 2 views below -0.002, pds not worse).
+- cx2k3 comes closest: never below -0.002, 9/13 views positive, CI [-0.0005, +0.0047]. That matches its 10-22 screen
+  pass.
+  - On D / E / F it touches only the thin-coverage targets (ncov <= 3: 7 of 300 -- ANG, DPY30 at 0; LTO1, STK3 at 2; C5orf22, LENG1, RAB26 at 3; JOURNAL 10-22 05:59), and both the
+    MOLM-13 and FIB production-path runs showed it ~0 there.
+  - It stays an option, not a demonstrated improvement.
+- **Co-dependency denoising (codep50 / codep75) is not a candidate.**
+
+## 2026-10-31 (Claude, 14:47 UTC) — Candidate A STAGED (not submitted); generator comparison Layer 1 RESULT
+
+**Candidate A** = f23a with the bootstrap generator only. `scripts/build_f23c.sh`, EF=keep, BASE=bootstrap,
+PRIO_D=jz; run 14:25-14:45.
+- Staged at `~/vcc-data/submissions/20261031_claude_f23c_A/` (DO_NOT_SUBMIT marker).
+  - `submission.vcc` 3,206,369,280 bytes, sha256 1c9cb7cbc527c6a770ea4e7f2e8f19cf0c9ef4d4a0fb174ba01df043fa151f45.
+  - Run dir `campaign/20261031/f23c_A`: prediction sha256 e12e36ff...; `candidate_manifest.json`.
+- Inputs: f23a's DE heads (dc2/cell), joint-z priorities, pooled bulk -- the very files f23a's build record names
+  (sha256 checked), unchanged before / after.
+- **Emission calibration: unchanged.**
+  - Round 0 at f23a's alphas gave B/claim D 0.99898 / E 0.99617 / F 0.99909, identical to f23a: every target is
+    above the claim cap, and the cap comes from the real controls, not the generator.
+  - Alphas 1.5479 / 1.6908 / 1.7048 as f23a. All within |B/claim - 1| <= 0.005, in 1 round.
+- **Checks, all passed:**
+  - control copies: 0 exact and 0 CPM-level over all 360,000 cells (strict);
+  - gene axis = challenge axis = f23a's list;
+  - validate_vcc ok; metadata = f23a's except nnz (1,978,545,034 vs 1,951,541,249; +1.4%, the bootstrap base
+    cells' sparsity);
+  - emitted-calls gate: median D 3,242 / E 3,318 / F 3,406, no silent target.
+- Provenance note: `build_streaming.py` gained `--seed` (default 0) at ~14:39, after this build loaded it. The
+  manifests record the as-run hash (4bb93d2e..., file in `campaign/20261031/provenance/`).
+
+**Generator comparison, Layer 1** (harness path, f23a-config heads with leak-free DC2, incumbent pooled stand-in
+without B/claim calibration, so it measures the DE side only).
+- bootstrap - nb_lib, fixture-scaled overall (official anchors), paired seeds 0 / 1.
+- pds and mse are unchanged, as expected without calibration. Valid targets per member are nmae / fid / reach / jac.
+
+| fixture (targets; valid nmae / reach) | seed 0 | seed 1 | mean | board~ mean |
+|---|---|---|---|---|
+| H1, Arc-like (97; 69 / 97) | -0.0005 [-0.0026, +0.0013] | +0.0009 [-0.0010, +0.0029] | +0.0002 | +0.0002 |
+| HepG2 (42; 30 / 38) | +0.0192 [+0.0066, +0.0342]* | +0.0093 [-0.0003, +0.0205] | +0.0143 | +0.0060 |
+| RPE1 (128; 90 / 119) | +0.0013 [-0.0049, +0.0069] | +0.0025 [-0.0063, +0.0107] | +0.0019 | +0.0012 |
+| Jurkat-20 (20; 16 / 18) | -0.0100 [-0.0287, +0.0088] | +0.0097 [-0.0086, +0.0283] | -0.0002 | -0.0009 |
+| Jurkat-32 (32; 21 / 28) | +0.0050 [-0.0053, +0.0155] | -0.0060 [-0.0204, +0.0069] | -0.0005 | -0.0003 |
+| K562 (128; 98 / 117) | +0.0074 [+0.0023, +0.0132]* | +0.0092 [+0.0042, +0.0150]* | +0.0083 | +0.0046 |
+
+- H1, the Arc-like view (Arc depth, 18,400 controls): **unresolved** (+0.0002; each seed's CI spans ~0.004)
+  [corrected 10-31 17:23, Bill]. The CIs describe the H1 fixture; they bound nothing about D / E / F.
+- HepG2 (depth CV 0.59, median 12k, held-out batch) gains the most, as nb_lib's depth mechanism predicts. K562 is
+  positive on both seeds. RPE1 is unresolved positive; the Jurkat views are seed noise of +-0.01.
+- No view is resolved negative; that is not "neutral-to-positive": H1 and RPE1 are unresolved, HepG2 and K562
+  beneficial [corrected 10-31 17:23, Bill].
+- Layer 2 (real pooled channel with B/claim calibration) is still to come.
+
+## 2026-10-31 (Claude, 14:44 UTC) — PRE-REGISTERED (before any run): pooled-channel screen, item 6 (`panel_screen_codep.py`)
+
+- **Instrument:** the unclamped 13-view pooled screen of `panel_screen_cx_lb.py`:
+  - 7 select views (panel targets) + 6 confirm views;
+  - production's r21a pooled config: BREADTH minus the destination's family and lab, incumbent lam 0.5, v3 into u at
+    0.3, v7 END at 0.3, control PCA, cis boost, weak deflate, weak pds;
+  - cached held-out v3 / v7.
+  - Metrics: pds and mse_off_sref (mse at the reference arm's fitted scale, own gene zeroed). scaled = dpds / 0.449 -
+    dmse / 0.951 (board spans).
+  - New: per-target paired bootstrap CIs per view, and for the mean over views (targets resampled within each view).
+- **Arms** (one change each vs the production reference):
+  - **codep50 / codep75:** DepMap co-dependency denoising of EVERY one of the 15 BREADTH sources before fuse().
+    - For each target a source covers, the sim^2-weighted mean (DepMap embedding of `functional_prior`, sim clamped
+      >= 0, gamma 2) over the source's FULL perturbation matrix (every usable target, centred) is blended with the
+      target's own estimate at own weight 0.5 / 0.75, after RMS matching (`vcc26.pooled.blend`).
+    - The pooled vector is re-expressed to the destination like the source, and its target's own gene is zeroed.
+    - Rows the source does not cover stay uncovered. Agreement (amplitude) and the weak-pds votes use the original
+      sources, so only the fused direction changes.
+  - **cx2k3:** CX2, v3 / v7 mix weights x clip((ncov - 1) / 3, 0, 1).
+  - **weakfam:** weak_pds_transform with one vote per family (its `families=` path; production passes none).
+- **Prior record, to read the result against:** co-dependency pooling of the 2-corpus incumbent at weight 0.5 raised
+  transfer cosine 19-26% but made targets alike (between-target 0.026 -> 0.589). pds fell by 0.155; board -0.0334
+  (09-29, refuted). The risk for codep is the same pds loss.
+- **Bar for a candidate:** mean scaled over the 13 views > 0 with the bootstrap CI excluding 0, no more than 2 views
+  below -0.002, and pds not worse on the mean. It is then a pooled-channel candidate for a separate check (no
+  production change from the screen alone).
+
+## 2026-10-31 (Claude, 14:39 UTC) — Record corrections (Bill, item 5): MOLM-13 source addition DEFERRED; HCASMC ~1% descriptive
+
+**MOLM-13 source addition (GSE200201 + GSE294098): DEFERRED -- not completed, not failed.**
+- What was done: the data were verified and used as fixtures and as same-line generics (P2). A shared-response generic
+  test is not a source-addition test, and neither the atlas / corpus entry nor `DEPMAP_LINE_SOURCES['MOLM13']` was
+  built.
+- Coverage of D's 300 targets:
+  - **5 directly screened**: SMARCD1, SMARCC2 (GSE200201); BRPF1, BRPF3, MLLT1 (GSE294098);
+  - **4 more via DepMap co-dependency only** (a screened gene among their top-10 co-dependents): PRDM15 (ARID1A, r
+    0.21), NABP2 (SMARCD1, 0.20), CUX1 (EED, 0.18), PHF6 (EED, 0.15);
+  - some direct targets also have screened co-dependents (SMARCD1 -> BRD9 0.71; BRPF1 -> KAT6A, DOT1L, ING5, MLLT1;
+    MLLT1 -> DOT1L, KAT6A; SMARCC2 -> ARID1A).
+- **Expected benefit:** at most 9 / 300 of D's targets.
+  - A large per-target gain (say +0.1 to +0.3 scaled on those targets) would move D by about +0.003 to +0.009, and
+    the final overall by about +0.001 to +0.003.
+  - The sign is uncertain: both studies are Cas9 knockouts, D is CRISPRi, and P4 showed that modality can reverse an
+    effect.
+- **Feasible evaluation:**
+  - (i) Direct-source upper bound: an atlas source from GSE200201's odd libraries, evaluated on the same targets in the
+    even-library fixture (M13A h_even) through the production path. Same line, same lab: an upper bound for D's 5
+    direct targets.
+  - (ii) Co-dependency transfer: hold out a group of mSWI/SNF subunits, add the rest as a corpus source, retrain v7
+    (co-dependency feature), evaluate on the held-out subunits.
+  - (iii) Cross-study (GSE294098 as source, M13A evaluated): tests co-dependency transfer only (no target overlap);
+    expected ~0.
+  - Each needs an atlas build, a corpus entry, v3 / v7 retraining (~20 min GPU each) and production-path runs: about
+    2-4 hours.
+  - None can test knockout -> CRISPRi transfer, which is the main uncertainty for D.
+- Status: awaiting Bill's decision on whether to pursue (i) - (ii).
+
+**HCASMC:** the "~1% of targets beyond matched fakes" (12 vs 3 at >= 20 trans genes; 5 vs 0 at >= 50) is
+**descriptive**. The matched null failed its calibration check (KS p = 0.0075; fake rate 7.6% at p < 0.05), so no
+calibrated rate or per-target significance is claimed. The no-expansion recommendation stands on the descriptive
+yield (SURF4 the only panel target with >= 10 trans genes) and on the fixture being unscorable.
+
+## 2026-10-31 (Claude, 14:33 UTC) — PRE-REGISTERED (before any run): bootstrap vs nb_lib on f23a's configuration (item 3)
+
+Two layers, both paired by target and emission seed (0, 1). Generator fitting and base cells use the fixture's
+VISIBLE controls; the scorer uses the disjoint reference controls.
+
+**Layer 1 -- harness path (reuses the 10-24 2x2 evidence).**
+- Heads: f23a's configuration, all with leak-free DC2 sizes (`cand2`):
+  - H1 `_bm0`: breadth 1, VM1 unmasked with vm1_h1w, DH1, H1's same-line generic as in the harness;
+  - HepG2 / RPE1 `_bg4m0`: breadth 1, adherent LG1 generic 0.4, VM1 unmasked with vm1, DH1.
+- nb_lib arm = the stored `cand2_nblib` (results_b2x2.json, seeds 0 / 1). New arm: `cand2_boot`, same heads, seeds
+  and scorer.
+- Pooled channel = the harness's incumbent stand-in, without B/claim calibration. So this layer isolates the DE side.
+- Extra views: Jurkat-20 / Jurkat-32 / K562 (`_bg4m0`, blood LG1) the same way.
+
+**Layer 2 -- production pooled path (the real pooled channel).**
+- Each fixture becomes a one-context bundle (visible controls).
+- Pooled channel = production's `blend_bulk_abc.py` with f23a's exact flags, with leak-free inputs:
+  - incumbent = the harness's held-out HybridPredictor export;
+  - sources = production's list minus the fixture's own study. H1: vcc2025_h1_full out, STEM boosts kolf 1 /
+    whitehead 4 as production would give an H1-like line; HepG2: both Nadig screens out; RPE1: replogle_rpe1 out;
+  - v7 END model = the leak-free fixture predictions (vm1_h1w / vm1);
+  - v3 u-model = newly trained leak-free predictions (`fixture_v3_predictions.py`: same holdouts as v7, conditioned
+    on visible controls, seeds 0-2).
+- DE head = the Layer-1 heads on the axis.
+- Emission = `build_streaming.py`, alpha calibrated to |B/claim - 1| <= 0.005 per arm, nb_lib vs bootstrap, seeds
+  0 / 1 (a new `--seed`; default 0 is the shipped seed). Calibration changes are reported separately.
+- Scored by the official scorer: scaled where the anchor bundle is accepted, raw always.
+
+**Reported:** all six raw members, valid-target counts per member, official scaled where valid, board~ (labelled)
+for raw-only, paired-seed means and per-target bootstrap CIs.
+- A CI crossing 0 on a low-power view is "unresolved", not "harmless".
+- r21b (fixed-NB, board) is not an nb_lib result.
+
+**Reading for Candidate A:** a recommendation to submit needs bootstrap not resolved-negative on H1 (Arc-like) or on
+the independent CRISPRi view (HepG2 / RPE1) in either layer, and the sign of the paired means reported per fixture.
+
+## 2026-10-31 (Claude, 14:33 UTC) — FIB 2x2 RESULT (item 4): the F-only staging criterion is met, thinly
+
+FIB (151 targets), approximate board units (labelled board~; mse clamped to 0 on this raw-only fixture), paired
+bootstrap over targets:
+
+| cell (generator, F generic) | vs P0 (nb_lib, epithelial) |
+|---|---|
+| P1 nb_lib, none | +0.0101 [+0.0015, +0.0192]* |
+| P5 bootstrap, epithelial | +0.0037 [-0.0037, +0.0112] |
+| P10 bootstrap, none | +0.0128 [+0.0035, +0.0228]* |
+
+**Primary comparison, P10 - P5 (none vs epithelial under bootstrap): +0.0091 [+0.0007, +0.0182]*** (bootstrap
+P(<= 0) 0.017).
+- Raw: nmae -0.0101, fid +0.0026, reach +0.0266, jac -0.0000, pds -0.0004, mse +0.0008. No member's own CI
+  excludes 0.
+- Leave-one-target-out range +0.0068 .. +0.0108.
+- **After dropping the 5 targets that favour it most** (HOXA6, SIRT1, LCOR, SOX2, ARID5A): **+0.0014**. Still
+  positive, but those five carry ~85% of the difference.
+- W/o reach: +0.0049 [-0.0004, +0.0103]; after the top-5 drop +0.0006.
+- Interaction (P10 - P5) - (P1 - P0) = -0.0010: generator and generic add with little interplay.
+
+**Criterion** (pre-registered 14:26: CI excluding 0, and positive after the top-5 drop): **met**. So the F-only
+candidate is staged (D blood 0.4, E epithelial 0.4, F none, bootstrap).
+- This is proxy evidence on a fibroblast, not proof about F.
+- The support is thin: concentrated in five targets, with the reach-free view's CI touching 0.
+- E keeps its epithelial generic (no E-relevant evidence).
+
+## 2026-10-31 (Claude, 14:26 UTC) — Bill's 10-31 follow-up program; PRE-REGISTERED (before any run): FIB 2x2, arm P10
+
+**Bill (10-31, after the 07:51 synthesis):**
+- Keep f23a counted. Stage a bootstrap-only Candidate A after correcting the build. Do not submit, and do not build the
+  combined E/F-removal package.
+- Build corrections, done (`scripts/build_f23c.sh`, `build_streaming.py`):
+  - PRIO_D defaults to jz; dc2 (the rejected P4) is refused unless forced.
+  - Fresh output directories; f23a's files are hashed before and after.
+  - Every context must end with |B/claim - 1| <= 0.005: `--max-rounds 6 --require-tolerance`. Shipped defaults
+    (2 rounds, no requirement) are unchanged, so old builds reproduce.
+  - Gene-axis mismatches are fatal.
+  - Byte- and CPM-level control-copy check over all 360,000 cells (`--strict`).
+  - vcc prep + validate_vcc + package metadata equal to f23a's except nnz; emitted-calls gate per context.
+  - `candidate_manifest.json` with configuration, script / input / output hashes, and calibration vs f23a.
+- Candidate A started 14:25 (`campaign/20261031/f23c_A`, staged to `submissions/20261031_claude_f23c_A`).
+- Program items: (3) bootstrap vs nb_lib on f23a's configuration in H1 and HepG2 / RPE1; (4) the FIB 2x2; (5)
+  record corrections; (6) the pooled-channel screen.
+
+**FIB 2x2 (item 4).**
+- Cells: nb_lib / bootstrap x epithelial 0.4 / none:
+  - P0 nb_lib + epithelial; P1 nb_lib + none; P5 bootstrap + epithelial (all done 06:39);
+  - **P10 bootstrap + none** (missing): P1's DE head built with `--base bootstrap`, P1's pooled channel (= P0's) and
+    P1's joint-z priority.
+- Primary comparison: **P10 vs P5** (none vs epithelial, both under bootstrap). Also P10 vs P0 (the F-only candidate
+  vs f23a's F) and the interaction (P10 - P5) - (P1 - P0).
+- Influential-target sensitivity:
+  - leave-one-target-out range of the difference;
+  - the difference after dropping the 5 targets that favour it most;
+  - the w/o-reach view;
+  - the per-member split.
+- **Criterion for staging the F-only candidate** (D:blood:0.4, E:epithelial:0.4, F:none:0.0, bootstrap): P10 - P5
+  positive with a CI excluding 0, still positive after dropping the 5 most favourable targets. This is proxy evidence
+  for F only; E keeps its epithelial generic.
+
+## 2026-10-31 (Claude, 07:51 UTC) — SYNTHESIS of the 10-31 program (Bill's items 1-4): improvements vs evaluation-only vs limits
+
+**HCASMC fixture: unscorable.**
+- With 32 carriers the build ran (B/claim 1.052 after two rounds). But the official scorer aborts the run: the
+  reference's summed `expr_distance_unbiased` over the 300 targets is -0.095, i.e. "no measurable aggregate effect at
+  this cell depth" (median 4,115 UMIs).
+- This agrees with the matched-null result (~1% of targets with real trans effects). No arm was scored.
+- FIB stays the only non-epithelial evidence on E/F's generic.
+
+**Changes with evidence of an actual improvement** (production path, fixtures never seen by production):
+1. **Bootstrap generator (P5), all contexts.**
+   - Never resolved negative on five fixtures (and both M13A halves): M13B +0.010*, M13A +0.021, FIB +0.004
+     (+0.002* w/o reach), THP1-R1 -0.001, THP1-R2 +0.001.
+   - Small on CRISPRi (the challenge's modality); larger on knockout.
+   - Agrees with the board (r21a bootstrap above r21b NB, +0.00115) and with the measured nb_lib defect (45-127
+     spurious DE genes per zero-effect group on D's controls vs 0-1).
+   - Arc permits it (10-26). `check_no_control_copies.py` finds 0 copies on a bootstrap fixture build and catches a
+     planted one.
+   - Expected size on D/E/F: about +0.001 to +0.004 each, in approximate board units.
+2. **E/F shared response -> none (proxy evidence only).**
+   - FIB: none above epithelial +0.010* (+0.0055* w/o reach).
+   - Mechanism: the epithelial generic is orthogonal to the fibroblast's own shared response (cosine 0.00 / -0.07).
+     The 10-22 support came only from epithelial lines.
+   - E's and F's DepMap neighbours are all non-epithelial (glioma / CNS; fibroblast / muscle / non-cancerous).
+   - It rests on one proxy line (no exact-line E or F fixture exists; HCASMC and U-87 MG are unscorable), so it
+     cannot pass the registered exact-line rule. Bill's judgment.
+
+**Not recommended:**
+- P4 (DC2 call order): its gains come from the knockout fixtures; fid is resolved negative on all three CRISPRi
+  fixtures.
+- P9 (P4 + P5): ~0 on CRISPRi.
+- P2 (MOLM-13 generic): resolved negative on M13A.
+- P6 (DC2 sizes choose calls): resolved negative on M13A.
+- P8 (fibroblast generic): not above none.
+- VM1 off (P7) and CX2 (P3): no measurable difference anywhere (CX2 touches only low-coverage targets, which these
+  fixtures barely have).
+
+**Evaluation-only gains (no production change):**
+- **Production-path harness** (`campaign/20261031/prodpath/`) on fixtures leak-free for every production model:
+  M13A (+ library halves), M13B, FIB, THP1-R1 / R2.
+  - Analysis rebuilds the scorer's aggregation and scaling exactly, and stops if they disagree.
+  - Fixed along the way: canonical CSR, < 400 controls, calibrated start alpha, `--carriers`.
+- **D's blood generic** is now supported on exact-line data (both MOLM-13 studies, both M13A halves). It is opposed
+  on CRISPRi THP-1 R2 (LPS state). Keeping it remains a judgment, with better grounds.
+- **HCASMC:** the matched null fails calibration. [CORRECTED 10-31 14:39: the ~1% is DESCRIPTIVE only (real vs matched fake targets; the null failed KS p = 0.0075), not a calibrated rate.] About 1% of targets carry real trans effects, 31 of 846 targets
+  are in the panel, and SURF4 is the only one with >= 10 trans genes. No expansion.
+- **MOLM-13 as a direct / co-dependency source:** it reaches at most 9 of D's 300 targets, so it was not built. [CORRECTED 10-31 14:39: DEFERRED, neither completed nor failed; see the 10-31 14:39 entry.]
+
+**Data limits:**
+- Every fixture is raw-only (fid or mse anchors refused); board units are approximate, and mse is clamped to 0
+  there, so pooled-only effects are invisible.
+- MOLM-13 data are knockouts of chromatin regulators, not CRISPRi of D's 300 targets.
+- M13B's nmae / reach rest on 2 / 7 targets. FIB is a proxy for F; nothing exists for E. THP-1 is an LPS
+  macrophage state.
+
+**Proposal for Bill (not run):** `scripts/build_f23c.sh` with `PRIO_D=jz BASE=bootstrap EF=keep` (P5 only) or
+`EF=none` (P5 + E/F none). Same DE head and pooled channel as f23a (EF=keep), from f23a's own run directory. Checks:
+B/claim, no control copies, gene list, vcc prep. Building needs Bill's approval; so does any submission.
+
+## 2026-10-31 (Claude, 07:43 UTC) — MILESTONE: THP-1 through the production path; P4's evidence splits by modality
+
+THP1-R1 / R2 (CRISPRi, 300 diverse targets, letter D), pre-registered 06:15.
+- Both are raw-only: R1's fid anchor (0.258) is below the baseline. R2's reference has a non-positive summed mse
+  distance, so mse is undefined there, and 17 of its 300 targets are unmeasured and scored without own-gene
+  exclusion (the same for every arm).
+- Board units, paired bootstrap over targets:
+
+| arm vs P0 | THP1-R1 | THP1-R2 |
+|---|---|---|
+| P1 no generic | -0.0024 [-0.0113, +0.0066] | +0.0156 [+0.0072, +0.0244]* |
+| P4 calls ordered by DC2's P | -0.0049 [-0.0086, -0.0019]* (raw fid -0.0029*, reach -0.018*) | +0.0004 [-0.0040, +0.0043] (raw fid -0.0028*) |
+| P5 bootstrap | -0.0014 [-0.0123, +0.0098] | +0.0007 [-0.0064, +0.0074] |
+| P9 = P4 + P5 | +0.0020 [-0.0069, +0.0115] | +0.0030 [-0.0050, +0.0111] |
+
+**Modality matters, and the challenge is CRISPRi.** Arc's blog: each line was pre-screened for CRISPRi activity and
+targets were kept at >= 80% knockdown. Both MOLM-13 fixtures are Cas9 knockouts; THP-1, FIB and HCASMC are CRISPRi.
+- **P4:**
+  - knockout fixtures: fid up on both (M13A +0.0073*, M13B +0.0065*); overall +0.0096*, +0.0068.
+  - CRISPRi fixtures: fid resolved negative on all three (THP1-R1 -0.0029*, THP1-R2 -0.0028*, FIB -0.0049*);
+    overall -0.0049*, +0.0004, -0.0007.
+  - 10-22 harness DM4o on CRISPRi lines: mixed (H1, HepG2, RPE1 up; Jurkat, HEK293T down).
+  - The pre-registered "against" signal (resolved negative on both THP-1 runs) did not occur. But the evidence that
+    matches D's modality is null-to-negative.
+  - **P4 is not recommended for D:** its support comes from the modality D does not have.
+- **P5 on CRISPRi:** -0.0014 / +0.0007 / +0.0037 (FIB +0.0024* w/o reach); on knockout: +0.021 / +0.010*.
+  - On Arc's own CRISPRi data (board, validation phase): r21a bootstrap above r21b NB by +0.00115.
+  - So P5 is small on CRISPRi (~0 to +0.004) and not resolved negative there; unresolved is not harmless
+    [corrected 10-31 17:23, Bill].
+  - It removes nb_lib's measured defect: 45-127 spurious DE genes per zero-effect group on D's own controls, 0-1
+    for bootstrap.
+- **D's blood generic:**
+  - exact line, knockout: supported on both MOLM-13 studies.
+  - CRISPRi THP-1 (LPS macrophage state): against on R2 (+0.0156* without it), unresolved on R1 (as the 10-24
+    harness: pooled -0.0076).
+  - Line-matched and modality-matched evidence disagree, so keeping it stays a judgment (Bill 10-31), now with
+    exact-line support.
+
+## 2026-10-31 (Claude, 07:42 UTC) — AMENDMENT before any HCASMC result: 32 carriers for the HCASMC fixture
+
+- HCASMC P0's build failed in its second calibration round: "Carrier exceeds the count limit". At median 4,115 UMIs,
+  B/claim 1.0 needs alpha ~2.15, and that pooled shift does not fit in 16 carrier cells under the 1M per-cell cap.
+  D / E / F (20k UMIs) never hit this.
+- For HCASMC only, both arms (P0, P1; P5 too) are built with `--carriers 32`. The comparison is the DE head's
+  generic, and the emission is the same for both arms. `build_streaming.py --carriers` defaults to 16, so
+  production builds are unchanged.
+
+## 2026-10-31 (Claude, 07:01 UTC) — PRE-REGISTERED (before any run): HCASMC as a second mesenchymal fixture for the E/F generic
+
+- **Why:** FIB (fibroblast) is the only non-epithelial evidence on E/F's epithelial generic (none +0.010* vs
+  epithelial). E and F are non-epithelial (DepMap neighbours: glioma / CNS for E; fibroblast / muscle / non-cancerous
+  for F). HCASMC (IGVF CRISPRi pilot, sublibrary s4, coronary artery smooth muscle) is mesenchymal and in no corpus
+  screen, so production can run on it without leakage.
+- **Fixture:**
+  - single-guide cells as in the pilot (>= 5 guide UMIs, one guide);
+  - non-targeting cells split 50/50 into visible / reference, stratified by sample (B1 / B2);
+  - targets with >= 25 cells;
+  - at most 300 targets, chosen by a stable name hash (not by response);
+  - genes mapped to the 18,533 axis; letter F.
+- **Arms:** P0 (f23a's F plan: epithelial 0.4), P1 (none), P5 (bootstrap). Same production path, build and scorer.
+- **Reading:**
+  - P1 vs P0 resolved positive here, as on FIB, would make two of two mesenchymal lines favour none.
+  - Resolved negative would cut against the FIB result.
+  - Unresolved adds nothing. HCASMC is shallow (median ~5k UMIs), so its DE members may be thin.
+
+## 2026-10-31 (Claude, 06:40 UTC) — MILESTONE: fibroblast fixture (F proxy) and P9 (P4 + P5) results
+
+**FIB = fibroblast CRISPRi (151 targets).**
+- Production identify calls it HS840T (a DepMap fibroblast, r 0.885), so LG1 gives it the epithelial generic, as F
+  gets.
+- Raw-only: the fid replicate anchor (0.414) is below the baseline (0.592).
+- P0 raw: pds 0.550, nmae 0.909, fid 0.551, reach 0.462, jac 0.0017.
+- FIB is a proxy for F, not the exact line (F is a disc endplate stem cell; control Spearman with FIB ~0.38).
+- Board units, paired bootstrap over targets; "w/o reach" is a post-hoc sensitivity view (reach moves on few
+  targets).
+
+| arm vs P0 (epithelial 0.4) | FIB board~ | w/o reach (5 members) | notes |
+|---|---|---|---|
+| P1 no generic | +0.0101 [+0.0015, +0.0192]* | +0.0055 [+0.0004, +0.0109]* | nmae -0.010, fid +0.003, reach +0.030 (HOXA6, PRKRIR) |
+| P8 fibroblast generic (cross-fitted, 0.4) | +0.0029 [-0.0132, +0.0186] | +0.0090 [+0.0009, +0.0172]* | fid +0.007*; reach -0.025 (ATG4C, IRF4 -1) |
+| P3 CX2 | 0 | 0 | no low-coverage targets |
+| P4 calls ordered by DC2's P | -0.0007 [-0.0053, +0.0049] | -0.0031 [-0.0048, -0.0014]* | fid -0.005*, 91 of 151 targets down |
+| P5 bootstrap generator | +0.0037 [-0.0037, +0.0112] | +0.0024 [+0.0001, +0.0056]* | fid +0.002*, jac +0.0002* |
+| P6 DC2 sizes choose calls | +0.0065 [+0.0013, +0.0124]* | +0.0031 [+0.0015, +0.0048]* | positive here, resolved-negative on M13A |
+| P7 no VM1 | -0.0001 [-0.0086, +0.0078] | | |
+| P9 = P4 + P5 | -0.0002 [-0.0062, +0.0068] | -0.0017 [-0.0053, +0.0023] | P4's fid loss cancels P5 |
+
+**P9 on MOLM-13** (pre-registered 06:19): the two add. [QUALIFIED 07:43: knockout fixtures; on CRISPRi THP-1 / FIB, P9 is ~0.]
+- M13A: +0.0279 [-0.0001, +0.0735] (even half +0.0408*, odd half +0.0254).
+- M13B: +0.0177 [+0.0048, +0.0422]*.
+- vs P4 alone: M13A +0.0183, M13B +0.0109*. vs P5 alone: M13A +0.0067, M13B +0.0077*.
+- Raw mse +0.0063* on M13A (clamped in board units here; about -0.0005 overall on D if D's mse is unclamped).
+- P9 passes the D rule.
+
+**Reading:**
+- **F's generic.** On the one mesenchymal fixture, the epithelial generic is the worst of the three options. None
+  beats it in both views; the fibroblast generic only without reach.
+  - The 10-22 support for LG1's adherent rule came from epithelial lines only (HepG2 +0.045, RPE1 +0.036; HEK293T
+    -0.058 in fixture units). E (glioblastoma) and F (endplate stem cell) are not epithelial.
+  - The pre-LG1 default for an unmatched non-carcinoma was none, and FIB favours it.
+  - This is proxy evidence (no exact-line F fixture exists, and none for E). It cannot meet the registered
+    exact-line rule, so it goes to Bill as evidence only.
+- **P4 is D-only.** It helps both MOLM-13 studies and hurts the fibroblast's fid, as DM4o failed its non-blood
+  confirmation on 10-22.
+- **P5 (bootstrap) is never negative:** M13B +0.010*, M13A +0.021, FIB +0.004 (+0.002* w/o reach). A context-independent
+  change with consistent sign.
+- **P6 conflicts** (M13A resolved-negative, M13B / FIB positive), so it is not a candidate.
+- **VM1 and CX2:** no evidence either way on any of the three fixtures.
+
+## 2026-10-31 (Claude, 06:19 UTC) — PRE-REGISTERED (before any run): P9 = P4 + P5 combined
+
+- P4 and P5 each passed the D rule alone (06:13). A build would carry both, so the combination is tested on its own.
+- **P9** (build-only on P0's run): calls ordered by DC2's P AND the bootstrap generator.
+- Fixtures: M13A (with halves) and M13B now; FIB and THP-1 once their P0 runs exist.
+- Same D rule: resolved positive on one MOLM-13 study and not resolved-negative on the other. Also reported against
+  P4 and P5 alone, to show whether the two add.
+
+## 2026-10-31 (Claude, 06:17 UTC) — HCASMC: own-gene-excluded, target-matched null (Bill's correction) -- RESULT
+
+`hcasmc_pilot/null_followup2.py` and `null_followup3.py` (identical draws; v3 adds randomised p-values and saves every
+count in `null_followup3.npz`).
+- **Design:**
+  - Non-targeting cells are split three ways: reference B (50%), null pool A1 (25%), validation pool A2 (25%).
+  - Targets with >= 25 cells are grouped by size (25-34 / 35-44 / >= 45) and B1 share (<= 0.10 / 0.10-0.20 / > 0.20).
+  - 400 matched null draws per group, each copying a group target's per-cell strata (sample x depth decile) from A1.
+  - Statistic: trans genes at BH q < 0.05 (Wilcoxon vs B, genes detected in >= 10% of B), own gene excluded.
+- **Own-gene exclusion matters:** 137 counted hits were targets' own genes.
+- **Calibration check, on 846 fake targets matched cell for cell from A2: FAILS.**
+  - KS on randomised p = 0.0075. Fake rate 7.6% at p < 0.05 and 1.8% at p < 0.01.
+  - Fake targets have >= 1 hit 34.5% of the time vs 28.2% of null draws, so the null depends on which control pool
+    it was drawn from.
+  - followup2's KS (p = 0) could never have passed: count-0 ties put a point mass at p = 1. v3 fixes that, and the
+    test still fails.
+- **So per-target p-values from this null are not claimable.** What the data support, real targets vs their matched
+  fakes (same strata, independent pool):
+
+| own-gene-excluded trans genes | real targets (846) | fake targets (846) |
+|---|---|---|
+| >= 1 | 171 | 292 |
+| >= 10 | 17 | 9 |
+| >= 20 | 12 | 3 |
+| >= 50 | 5 | 0 |
+
+- [CORRECTED 10-31 14:39: descriptive only -- the matched null failed its calibration check (KS p = 0.0075), so no rate or per-target significance is claimed.] **About 9-10 targets (~1%) show trans effects beyond matched pseudo-targets.** The strongest are splicing factors
+  (NSRP1 460, SRSF3 198, SF3A3 97, SF3A2 28, USP39 24), SEC61A1 217, ZC3H18 81, SRF 48 / MYOCD 32 (the smooth-muscle
+  program), UBE2H, MED1 and DGCR8. Weak hits are no more common than in fakes (fewer, in fact).
+- **"12 calibrated trans hits" stays withdrawn.** The defensible statement is the ~1% excess at >= 20 genes, without
+  calibrated per-target p-values.
+- **Panel relevance:** 31 of the pilot's 846 targets are in the final panel. 7 have >= 1 trans gene; only SURF4 has
+  >= 10 (15).
+- **Recommendation: no HCASMC expansion.** At this depth the yield for the final panel is close to nil; three more
+  sublibraries (~47 GB) would multiply targets at the same ~1% rate.
+
+## 2026-10-31 (Claude, 06:15 UTC) — PRE-REGISTERED (before any run): THP-1 through the production path (third blood line for P4 / P5)
+
+- **Why:** P4 (DM4o) failed its 10-22 blood views (Jurkat, harness) but passes on both MOLM-13 fixtures; P5 rests
+  partly on one M13A target. THP-1 (GSE221321, CRISPRi, 300 diverse targets per run) is new data. It is in no corpus
+  screen and not in DC2's training set, so production can run on it without leakage, as on MOLM-13.
+- **Fixtures:** the 10-24 THP1-R1 / THP1-R2 fixtures as they are (visible controls 797 / 529, reference 792 / 527,
+  13,805 measured genes). Bundle = visible controls on the 18,533 axis (unmeasured genes 0), letter D; scored on the
+  measured genes.
+- **Arms:** P0 (f23a), P1 (no generic), P4 (calls ordered by DC2's P), P5 (bootstrap generator). Same build and
+  scorer as MOLM-13; each arm starts from P0's calibrated alpha.
+- **Reading (additional evidence, not a new bar):**
+  - THP-1 is an LPS macrophage state, unlike D, so it is weighed below the exact-line fixtures.
+  - A P4 / P5 result resolved negative on BOTH THP-1 runs would count against that candidate.
+  - Anything else is reported as is.
+  - P1 repeats the 10-24 harness result (blood generic -0.0076 pooled) through the production path.
+
+## 2026-10-31 (Claude, 06:13 UTC) — MILESTONE: production-path results on the two MOLM-13 fixtures (D)
+
+**Setup as registered (05:14 + amendments).** Production (`final_pipeline.py --recipe final_dh_lg_vm` + f23a's build)
+ran end to end on each fixture bundle and was scored with the official six-member scorer. Identify called both
+fixtures MOLM13, so P0 used D's own plan (blood families 0.4). Each arm was built from P0's calibrated start alpha
+(B/claim 0.997 on M13A, 0.999 on M13B).
+- Two fixes were needed before the comparisons:
+  - fixture files must be canonical CSR (the scorer refused unsorted indices);
+  - P0 was rebuilt at its calibrated alpha (the first two-round build ended at B/claim 1.036; only mse moved).
+- **Units.** The scorer refuses the anchor bundle on the full M13A, the odd-library half and M13B, as it did on THP-1
+  (fid replicate below the baseline). The even half is accepted, but its fid span is 0.03, so fid there scales about
+  9x. Differences are therefore given in approximate board units (`board.scale`, mse clamped to [0, 1]).
+  - mse is clamped to 0 on both fixtures (raw 1.38 / 7.74), so pooled-only changes are invisible in board units.
+    Raw members are in the analysis files.
+- **Uncertainty:** paired bootstrap over targets (4,000 draws), 95% CI; * = CI excludes 0.
+  - M13B's nmae is defined for only 2 targets (MEN1, KAT6A) and reach for 7, so its nmae / reach rest on those few.
+  - Files: `campaign/20261031/prodpath/<fixture>/analysis_*.json`.
+
+| arm (vs P0 = f23a) | M13A (28) | M13A odd libs | M13A even libs | M13B (22) |
+|---|---|---|---|---|
+| P1 no generic | -0.0296 [-0.0456, -0.0131]* | -0.0230 [-0.0323, -0.0140]* | -0.0229 [-0.0360, -0.0089]* | -0.0255 [-0.0418, -0.0187]* |
+| P2 MOLM-13 generic, other study, 0.5 | -0.0216 [-0.0319, -0.0095]* | -0.0149 [-0.0349, +0.0108] | -0.0119 [-0.0250, +0.0031] | +0.0193 [-0.0105, +0.0615] |
+| P3 CX2 | +0.0000 | -0.0000 | +0.0000 | -0.0000 |
+| P4 calls ordered by DC2's P | +0.0096 [+0.0018, +0.0175]* | +0.0105 [+0.0041, +0.0182]* | +0.0082 [+0.0032, +0.0145]* | +0.0068 [-0.0040, +0.0222] |
+| P5 bootstrap generator | +0.0211 [-0.0056, +0.0660] | +0.0169 [-0.0212, +0.0718] | +0.0340 [+0.0013, +0.0815]* | +0.0101 [+0.0022, +0.0246]* |
+| P6 DC2 sizes choose the calls | -0.0176 [-0.0330, -0.0055]* | -0.0052 [-0.0197, +0.0052] | -0.0131 [-0.0303, -0.0015]* | +0.0195 [+0.0078, +0.0356]* |
+| P7 no VM1 | +0.0003 [-0.0073, +0.0059] | +0.0061 [-0.0231, +0.0333] | -0.0055 [-0.0314, +0.0139] | -0.0088 [-0.0412, +0.0251] |
+
+**Per arm against the registered D rule** (resolved positive on one MOLM-13 study, not resolved-negative on the other):
+- **P1 / the blood generic: supported.**
+  - Removing the generic is resolved-negative on both studies and on both M13A library halves.
+  - Raw M13A: nmae +0.045*, fid -0.028*, jac -0.004*. M13B: nmae +0.054* (2 targets), fid -0.006.
+  - This is exact-line evidence FOR D's LG1 generic. THP-1 (10-24) said the opposite, but THP-1 is an LPS
+    macrophage state. Limit: both panels are chromatin regulators knocked out (Cas9), not D's 300 targets.
+- **P2 / a MOLM-13 same-line generic: fails** (resolved-negative on M13A, broad: fid lower on 24 of 28 targets). The
+  two studies' generics agree poorly (cosine 0.13), so a same-line generic estimated from one target class does not
+  transfer to another. It is not a candidate for D.
+- **P3 / CX2: not testable here.** It touches only low-coverage targets (M13A: ACTL6B, GLTSCR1, GLTSCR1L, SS18L;
+  M13B: JADE3), and only the pooled channel. Raw mse moved by -0.0001 / -0.0008 (CI spans 0). No evidence either way.
+- **P4 / calls ordered by DC2's P (= DM4o): passes.** [QUALIFIED 07:43: both MOLM-13 fixtures are Cas9 knockouts; on all three CRISPRi fixtures P4's fid is resolved negative, so P4 is not recommended for D.]
+  - M13A is resolved positive and replicates in both library halves. M13B is positive with a CI spanning 0.
+  - The fid gain is broad: positive on 23 of 28 M13A targets and 19 of 22 M13B targets. Raw mse +0.003* on M13A
+    (pooled side effect of the p-value grade; about -0.0002 overall in board units if D's mse is unclamped).
+  - Prior record: DM4o failed both 10-22 confirmations, with negative Jurkat blood views under LG1. So the
+    exact-line evidence now disagrees with the blood-proxy evidence. It is a D-only candidate; E/F keep their failed
+    confirmation.
+- **P5 / the bootstrap generator: passes, but thinly.**
+  - M13B is resolved positive (fid +0.007*, 15 of 22 targets up). M13A is positive with a CI spanning 0.
+  - M13A's jac gain is a single target (SS18L, jac 0 -> 1). Without it M13A is about +0.005.
+  - Prior record: board r21a (bootstrap) vs r21b (NB) +0.00115; HepG2 fixture bootstrap above nb_lib by about +0.015;
+    H1 nb_lib above bootstrap by about +0.002.
+  - Mechanism measured 10-21: zero-effect DE on D's own controls is 45-127 genes per group for nb_lib vs 0-1 for
+    bootstrap.
+  - Arc permits resampling (10-26). Before any use, check that no emitted cell is an unmodified released control.
+  - The generator is context-independent, so FIB also bears on it.
+- **P6 / DC2 sizes choose the calls: fails** (resolved-negative on M13A: jac -0.013*, fid -0.017; positive on M13B).
+- **P7 / VM1: no evidence to change.** Unresolved everywhere; point estimates of both signs.
+
+**Not concluded here:** E has no fixture. F waits for FIB (P1, P3-P8 running). Nothing is built or submitted. HCASMC's
+randomised-p rerun (null_followup3) is still running.
+
+## 2026-10-31 (Claude, 05:38 UTC; first stamped 06:05 in error) — AMENDMENT before any arm result: P7 (no VM1), P8 (fibroblast generic for F); source reach
+
+- **P7** (all fixtures): f23a without VM1 = recipe `final_dh_lg` (recipes override flags, so `--cell-model-w 0` cannot
+  be used), same plan and entry models as P0. Bill's item 2 asks for F's VM1 choice; D's is tested the same way.
+- **P8** (FIB only): a fibroblast (mesenchymal) generic in place of the epithelial one, at 0.4 so only the direction
+  differs from P0. It is cross-fitted:
+  - targets are split in two halves by a stable name hash;
+  - the generic for each half is the mean response (target minus visible controls) of the other half;
+  - DE-head rows are taken from the run whose generic excludes that target. The pooled channel is P0's (the
+    generic does not touch it).
+  - For F this is evidence by analogy only: F is not a fibroblast (FIB vs F control Spearman ~0.38).
+- **Reach of direct sources, so not tested as production candidates:** [CORRECTED 10-31 14:39: the MOLM-13 source addition is DEFERRED, not done; the generic arms (P2) do not substitute for it.]
+  - MOLM-13 screens touch at most 9 of D's 300 targets: the 5 screened panel genes plus 4 with a screened gene among
+    their top-10 DepMap co-dependents (PRDM15, NABP2, CUX1, PHF6; r 0.15-0.21).
+  - The fibroblast screen covers 8 of F's targets (KLF6 without knockdown) at 20-105 cells per target.
+  - Even a large per-target gain on so few targets moves D or F by roughly 0.005 at most. Whether to build them is
+    left to Bill. The generics (P2, P8) reach all 300 targets.
+- Production code, behaviour unchanged at >= 400 controls (all challenge contexts): `build_streaming.claim_ratio` and
+  `blend_bulk_abc.claim_estimate` draw their 400-cell control groups with replacement when a context has fewer than 400
+  controls (M13B has 188 visible). 143 tests pass.
+
+## 2026-10-31 (Claude, 05:34 UTC; first stamped 05:50 in error) — AMENDMENT before any arm result: P6 (DC2 sizes choose the calls)
+
+- Bill's item 3 names DC2's calibrated P for call_priority (reach) AND call_lfc (fid / jac). P4 covers the first. In
+  f23a, DC2 rewrites `lfc` (per-cell sizes) but keeps the pre-DC2 `call_lfc`. So which 4,000 genes are called and their
+  p-value order ignore DC2's P. Ranking D's calls by DC2's sizes instead would change about half of each target's set
+  (median overlap 0.53 over the 300 D targets).
+- **P6** (build-only on P0's run): `call_lfc` := DC2's `lfc` in a copy of P0's `dc2/cell`. The call set becomes
+  |DC2 size| x CPM^0.35 over tested genes; joint-z priority, signs and per-cell sizes as P0. Same criterion as the
+  other arms.
+- Prior record: DM4o (calls ordered by DC2's P, = P4) passed H1 / HepG2 on 10-22, then failed both confirmations (LG1
+  combination; RPE1 / HEK293T), so joint-z order stayed. DM4g (gating out P < 0.54) passed weakly and was not pursued;
+  DM1-DM3 (membership-led selection) failed. P4 is therefore a retest on new exact-line data. P6 is new.
+
+## 2026-10-31 (Claude, 05:22 UTC) — AMENDMENT before any arm result: P2 strength 0.5
+
+- Production applies a same-line generic at strength 0.5 (`sr_same_line`), not 0.4. So arm P2 (a MOLM-13 generic
+  from the other study) runs at 0.5, which is what production would do if MOLM-13 were a same-line source.
+  Registered value was 0.4; no arm has been scored yet (M13A P0 started 05:19).
+- Check on the first fixture: production's identify step calls M13A's controls MOLM13 (ACH-000362, r 0.871), as it
+  called D. So P0 runs D's own plan (blood families, 0.4) on an exact-line fixture.
+
+## 2026-10-31 (Claude, 05:14 UTC; first stamped 06:00 in error) — Data milestone (MOLM-13 x2, fibroblast CRISPRi) + PRE-REGISTERED: production-path fixture evaluation
+
+**Data verified** (`campaign/20261031/molm13/`, `fibro/`; all Bill-approved downloads gzip / md5 ok):
+- **GSE200201** (MOLM-13, **Cas9 knockout** of mSWI/SNF subunits; dial-out guide calls):
+  - 15 unfiltered channels (~1.05M barcodes each). Cells called by RNA (>= 2,000 UMIs, >= 800 genes, mito <= 20%):
+    3,084-4,175 per channel, median 15-24k UMIs.
+  - **30,979 single-guide QC cells**, confirming Codex's 31,069 before QC; SMARCC2 1,514 and SMARCD1 1,082 confirmed.
+  - 28 targets (334-1,948 cells); controls are 1,366 intergenic Cas9-cutting guides (NTC1/2/5/6/7). Full 18,533-gene
+    axis.
+  - State matches D's unstimulated proliferating MOLM-13: MKI67 / TOP2A at D's level, IL1B / CCL3 ~0, the myeloid /
+    MLL-AF9 genes expressed. Absolute CPMs are 4-10x below D's for several genes (cross-platform; D / E / F
+    correlate best with Arc's own H1 data).
+  - Odd- vs even-library response reproducibility, each half against its own controls: median r 0.23, 86% of
+    targets above the null's 95th percentile. Strong: SMARCB1 0.80, SMARCD2 0.79, ARID1A 0.73, SMARCD1 0.71,
+    SMARCA4 0.67. Null-like: DPF3, SS18L, BCL7B, SMARCD3, SMARCA2 (paralogs).
+  - Panel overlap: SMARCD1 (strong), SMARCC2 (weak).
+- **GSE294098** (MOLM-13, Cas9 knockout of 22 epigenetic regulators; AAVS1 cutting controls):
+  - Unfiltered 3.2M barcodes -> 31,380 QC cells (paper: 31,015). Guides from in-matrix capture (median 13 guide
+    UMIs).
+  - **13,388 single-guide cells**, 290-1,234 per target; only 376 controls. 18,106 axis genes.
+  - Less proliferative than D (MKI67 47 vs 217) with p53 targets up (MDM2): plausibly the cutting response in a
+    TP53-WT line.
+  - Reproducibility with independent control halves: median r 0.06, 36% above the null. MEN1 0.43, KAT6A 0.31,
+    DOT1L 0.24, KAT7 0.22 (the Menin-MLL axis).
+  - Panel: BRPF1, BRPF3, MLLT1 (weak).
+  - Guide-pair correlations against one shared control profile are inflated (shared-control artifact); not used.
+- **Fibroblast TF screen** (figshare 30898748), CRISPRi part only:
+  - 15,372 CRI cells, no CRA guide UMIs in them.
+  - Each TF's two guides are summed as one perturbation (76% of assigned cells carry both):
+    **6,842 single-target cells, 198 TFs** (median 32 cells, 151 with >= 20), **927 NT controls**, full axis.
+  - Knockdown strong: median own-gene log2 -2.19, 95% down. The 9 panel TFs: E2F1 -2.77, HMGB2 -2.78, JUND -1.59,
+    LCOR -2.88, PBX2 -2.25, VEZF1 -1.97, ZNF263 -3.05; KLF6 -0.11 (no knockdown); ZBTB7B not measurable.
+  - Reproducibility weak: median r 0.07, 36% above the null; panel: ZNF263 0.32, LCOR 0.23, others ~0.
+  - State vs F: shared mesenchymal markers, but F is more proliferative (MKI67 522 vs 153) and p16-high (CDKN2A 941
+    vs 61), with no MMP1 (fibroblasts 787).
+  - The PD14 / PD26 / PD32 cells are a separate unperturbed reference. Their similarity to F is flat across passages
+    (Spearman 0.38-0.39, the same as the CRI controls).
+- **Knockout vs CRISPRi:** both MOLM-13 sets are knockouts; D is (presumably) CRISPRi. Own-gene mRNA effects differ
+  (knockout: NMD-level, -0.3 to -1.5 log2; CRISPRi: strong). The DE members include the own gene, so own-gene
+  predictions are a known mismatch on these fixtures. Trans effects are the comparable part.
+
+**PRE-REGISTERED: production-path fixture evaluation** (Bill item 3; f23a frozen as the comparator).
+- **Path:** each fixture becomes a one-context challenge bundle.
+  - Bundle contents: visible controls on the 18,533 axis; the fixture's targets as the panel; letter D for MOLM-13,
+    F for fibroblast.
+  - Production then runs end to end: `final_pipeline.py --recipe final_dh_lg_vm --skip-build`, with entry models
+    (v3, v7) trained once per bundle; then `build_streaming.py` with f23a's emission (nb_lib, 4,000 calls, joint-z
+    priority, CPM^0.35, alpha calibrated to B/claim 1.0).
+  - Scoring: the official six-metric scorer against the held-out reference cells.
+  - Leak check: production's final models never saw these cells.
+- **Fixtures:**
+  - `M13A` = GSE200201 (28 targets; NTC split 50/50 visible / reference, stratified by library);
+  - `M13B` = GSE294098 (22 targets; AAVS1 split 50/50);
+  - `FIB` = fibroblast CRI (targets with >= 20 cells; NT split 50/50).
+  - Targets are not selected on response.
+- **Arms** (one change each vs P0):
+  - P0 f23a.
+  - P1 no shared response (D: blood generic vs none; F: epithelial vs none).
+  - P2 (M13A / M13B only) a MOLM-13 same-line generic estimated from the OTHER study, at 0.4. Separated by study.
+  - P3 CX2 (`--model-cov-ramp-k 3`).
+  - P4 DC2's P2 as call priority (`dc2/priority`).
+  - P5 the resampling generator (`--base bootstrap`; Arc permits it since 10-26).
+- **Reported:** all six members raw and scaled, anchor spans, per-target paired bootstrap CIs, and per-library-half
+  results for M13A as a replicate check.
+  - A fixture whose anchor bundle the scorer refuses is scored raw-only, as THP-1 was.
+- **What counts as an improvement:**
+  - A candidate improves D (F) only if its paired difference vs P0 is positive with a CI excluding 0 on the exact-
+    line fixtures. For D it must also not be resolved-negative on the other MOLM-13 study.
+  - Panels of chromatin regulators are evidence for that target class only, not for all 300 targets.
+- **Source additions** (MOLM-13 atlas / corpus source and `DEPMAP_LINE_SOURCES['MOLM13']`; fibroblast as a
+  mesenchymal source) follow once the path is verified. Evaluation is cross-study (add GSE294098, evaluate on
+  M13A, and the reverse) or across target groups for the fibroblasts.
+
+## 2026-10-31 (Claude, 05:01 UTC; first stamped 05:20 in error) — Corrections to the record (Bill); Arc's ruling on resampled cells; next research program
+
+**Corrections (the original lines are annotated in place):**
+1. Retaining D's blood generic is a **judgment made despite negative THP-1 evidence**, not a passed test. The
+   pre-registered "against" trigger was met (10-24 17:35); the state diagnostics are reasons for the judgment, not a
+   test result.
+2. HCASMC's "12 calibrated trans hits" is **withdrawn**.
+   - `null_followup.py` counted every BH gene, the target's own knocked-down gene included.
+   - Its null was one pooled mix of pseudo-target sizes and compositions, not matched to each target's size and
+     B1 / B2 composition.
+   - It is recomputed with own-gene effects excluded and size / composition-matched nulls, validated by sending
+     held-out non-targeting pseudo-targets through the same pipeline (their p-values must be uniform).
+   - No full HCASMC expansion on the current count.
+3. THP-1: "pre-LPS data do not exist" becomes "a **usable public release was not located**". The published paper
+   reports collecting pre-LPS cells.
+
+**Arc's ruling (email to Bill, 2026-10-26):** for final entries, both cell-generation options are permitted:
+- resampling released control cells (rescaled and adjusted to the predicted profile and DE);
+- the fully model-generated NB approach f23a uses.
+- So a resampling generator becomes a legitimate candidate for the production path (the harness's `boot` arms).
+  Like any candidate, it needs a current-configuration comparison.
+
+**Bill's 10-31 program, in order:** (1) MOLM-13 exact-line data for D (GSE200201 first, then GSE294098); (2)
+fibroblast CRISPRi for F (figshare 30898748, CRI + NT only); (3) evaluate additions through production's actual
+pooled + DE channels (`blend_bulk_abc.py` + v3 + v7, not the harness's `inc` stand-in), then CX2
+(`--model-cov-ramp-k 3`) and DC2's P2 for call priority / call_lfc on top of f23a; (4) these corrections. f23a stays
+counted and frozen as the comparator; the ANG rank fix is preserved separately (no rebuild for it alone).
+
+## 2026-10-31 (Claude, 05:00 UTC) — Bill: keep f23a; no tie-robust rebuild now
+
+Bill's answer to the 10-24 17:55 report: "Not now, keep f23a".
+- f23a stays the counted entry, unchanged. It is not rebuilt with the tie-robust row-norm rank.
+- `w2.TNORM_TIE_RTOL` stays 0 (production's argsort rank). The option and its test remain in the code, default off.
+- Still open, each needing Bill's decision: HCASMC staged expansion (+3 sublibraries, ~47 GB); a THP-1
+  source-addition screen.
+- Nothing has been built, submitted or committed since 10-24.
+
+## 2026-10-24 (Claude, 17:55 UTC) — PROGRAM RESULT (Bill's 10-24 amendments): what justifies a model change vs what only improves evaluation
+
+**Remaining results:**
+- THP-1, R1 - DC2: negative in both runs at every head; run-pooled CIs exclude 0 at three of four.
+  - generic 0 unmasked -0.0139 [-0.0223, -0.0061]; 0.4 unmasked (D config) -0.0094 [-0.0178, -0.0011];
+  - 0 masked -0.0101 [-0.0182, -0.0026]; 0.4 masked -0.0054 [-0.0133, +0.0022].
+- THP-1, full- vs restricted-axis mask effect (board units):
+  - Run 1: full -0.0032 [-0.0148, +0.0077], restricted -0.0011.
+  - Run 2: full +0.0088 [+0.0009, +0.0167], restricted +0.0016; difference -0.0073 [-0.0150, +0.0002].
+  - The runs disagree. Restriction shrinks the effect toward 0 in both, so here too the mask matters mostly outside
+    the restricted genes. No coverage effect is resolved on THP-1.
+- DH1 tie-robust rank on the DH1-simulation fixtures (tie - argsort):
+  - H1 +0.0001 [-0.0000, +0.0002], HepG2 +0.0000 [-0.0002, +0.0003], Jurkat +0.0002 [-0.0001, +0.0006] (board
+    units; fixture-scaled agrees).
+  - Pre-registered no-harm bar MET: no fixture < -0.003, mean >= -0.001. The rank changes only the tied (filled)
+    rows.
+
+**A. Current-configuration pieces: evidence supports keeping all three; no change to f23a is justified:**
+- **LG1 (generic):**
+  - Resolved positive on HepG2, RPE1, Jurkat-20, Jurkat-32, K562 (15:35). HEK293T is unresolved but positive in
+    board units.
+  - THP-1 met its pre-registered "against" trigger (-0.0076 pooled), but THP-1's controls are in an LPS-macrophage
+    state that D's controls do not share (17:35). Kept for D/E/F by judgment, not by a passed test (corrected
+    10-31): the pre-registered THP-1 trigger against it was met.
+  - Evidence that would justify changing D: an unstimulated myeloid-leukemia perturbation fixture where the generic
+    hurts with a resolved CI.
+- **DC2:**
+  - THP-1 resolves DC2 over R1 in both runs. HEK293T is unresolved (-0.0025 board). The prior record is 8 / 8 views.
+    Kept.
+- **VM1 unmasked:**
+  - The only resolved mask effect anywhere is H1's, favouring unmasked. Its source is genes outside the restricted
+    set, with a v7 that saw the same line.
+  - HEK293T's full axis is neutral. THP-1's runs disagree. Restricted fixtures cannot measure it. Kept.
+  - Evidence that would justify masking E / F: a full-axis fixture with no same-line source where masked wins with
+    a resolved CI. None exists yet.
+
+**B. Model-improvement candidates, not promoted; what would promote each:**
+1. **Tie-robust row-norm rank in DC2** (`w2.TNORM_TIE_RTOL`, default off).
+   - Shown: reproducible regardless of storage precision; no measurable fixture effect.
+   - Effect, computed for all three contexts (`parity/tie_test_ef.py`): it changes only ANG's row. Mean live |L|
+     moves D 0.165 -> 0.170, E 0.173 -> 0.179, F 0.169 -> 0.175. DPY30 and every other row stay as they are.
+   - To promote: Bill's approval of a rebuild that changes those rows; the counted entry stays until then.
+2. **New corpus sources** (kept separate from the re-weighting history):
+   - THP-1 as a myeloid training source for D. To promote: a leak-free source-addition screen improving K562 /
+     Jurkat with resolved CIs and no harm elsewhere. Weak per-target signal and the LPS state make it low priority.
+   - HCASMC for F (a source and / or a mesenchymal generic). [The 12-hit count is withdrawn 10-31, pending the
+     corrected statistic; no full expansion on it.] At 1/14 depth only 12 targets carry calibrated trans
+     effects. To promote: staged expansion (next stage +3 sublibraries, ~47 GB), then a calibrated re-measure, then a
+     scorable F-proxy fixture or a source-addition screen.
+   - DLD-1: 75 panel targets verified, but 2.8k genes, weak reproducibility and an inflated control null. Not
+     recommended.
+
+**C. Evaluation-only findings, to adopt in methods:**
+- Paired per-target bootstrap CIs; emission seeds are technical repeats. Without them the "lineage split" of the
+  mask looked real.
+- Use full-axis views for VM1 / coverage questions; restricted fixtures are structurally blind to fills.
+- When a fixture's anchors are degenerate (HEK293T fid span 0.004) or refused (THP-1), report raw and board units.
+- Measurability claims need empirical, matched nulls. The asymptotic Wilcoxon is anti-conservative on sparse genes
+  (HCASMC null 51-60% -> calibrated).
+- Check a proxy's state (marker panel) before reading its result as transfer evidence. THP-1 here is LPS-macrophage;
+  D is proliferating myeloid blast with MLL-AF9.
+- Harness parity: float32 head storage can flip exact ties (DH1 rows) and decile-boundary entries (1 THP-1 entry).
+  Parity checks should use float64 or tie-robust ranks.
+- No usable public pre-LPS THP-1 release was located (GSE221321 holds LPS samples only; the paper reports
+  collecting pre-LPS cells) [corrected 10-31]. DLD-1's 75-target claim is verified.
+
+## 2026-10-24 (Claude, 17:35 UTC) — THP-1 D-proxy RESULT (raw / board units, per biological run) + state diagnostics
+
+`thp1/analyze_thp1_raw.py`, `analysis_thp1raw.json`. Board units = the board's own scale (approximate anchors, mse
+clamped). Per-target 95% CIs, seeds averaged. 300 targets per run.
+
+| effect (D config = blood generic 0.4, VM1 unmasked, DC2) | Run 1 | Run 2 | run-pooled [95% CI] |
+|---|---|---|---|
+| blood generic 0.4 - 0 @ unmasked | -0.0034 [-0.0120, +0.0047] | **-0.0117 [-0.0207, -0.0033]** | **-0.0076 [-0.0135, -0.0015]** |
+| blood generic 0.4 - 0 @ masked | -0.0045 [-0.0121, +0.0015] | -0.0084 [-0.0176, +0.0004] | **-0.0065 [-0.0122, -0.0009]** |
+| VM1 masked - unmasked @ generic 0.4 | -0.0032 [-0.0142, +0.0072] | **+0.0088 [+0.0008, +0.0175]** | +0.0028 [-0.0040, +0.0093] (signs differ) |
+| R1 - DC2 @ generic 0.4 unmasked | -0.0110 [-0.0235, +0.0012] | -0.0078 [-0.0189, +0.0025] | **-0.0094 [-0.0181, -0.0009]** |
+| R1 - DC2 @ generic 0 masked | -0.0056 | **-0.0146** | **-0.0101 [-0.0175, -0.0026]** |
+
+- The blood generic's raw cost: reach -0.015 / -0.022, nmae +0.003 / +0.025 (worse); fid ~0. Run 2 is shallower
+  (8.9k vs 14.4k UMIs) and shows larger effects throughout.
+- One R1 cell (Run 1, generic 0 unmasked) is still scoring. Its heads were rebuilt with a 1-entry tolerance: one
+  entry (SBDS -> ECI2) sits on a decile edge that float32 storage moves.
+
+**Pre-registered rules (15:00), applied as written:**
+- VM1 masked for D: NOT met (the runs disagree). D keeps unmasked.
+- Against DC2: NOT met. DC2 is better in both runs, and the pooled CI excludes 0.
+- **Against the blood generic: MET.** Negative in both runs, pooled CI excluding 0.
+
+**State diagnostics (read-only), needed to weigh the generic result:**
+- Marker CPM in control cells:
+  - D (MOLM-13) carries a proliferating myeloid-blast and MLL-AF9 program: LYZ 3,395, SPI1 886, CEBPA 633, MPO 167,
+    MYB 1,357, HOXA9 317, MEIS1 233. Inflammatory genes are near zero (IL1B 1.1, CCL3 5, CCL4 0.7, TNF 20).
+  - THP-1 here (PMA -> LPS 3 h) has that program switched off (LYZ 8, MPO 0.3, MYB 21, HOXA9 16). It is dominated
+    by the LPS response (IL1B 2,616, CCL3 2,732, CCL4 2,589, CXCL8 1,588, TNF 431).
+  - So it shares D's lineage, but not D's state.
+- THP-1's own shared response is roughly orthogonal to the blood generic (cosine +0.14 Run 1, -0.08 Run 2), so
+  adding the generic pushes signs in a direction THP-1 does not share. Inflammatory genes carry < 1% of that
+  response's norm.
+- In unstimulated THP-1 (PerturbAtlas bulk, 39 KO / KD entries, many studies; crude), the mean response aligns with
+  the blood generic (cosine +0.39).
+- A whole-profile similarity of controls is uninformative: D / E / F correlate best with H1 (0.28-0.34) and
+  negatively with all others, a shared-platform signature.
+- **Reading:**
+  - The blood generic's benefit is state-dependent. It helps proliferating blood lines (K562, Jurkat x2; resolved)
+    and hurts an LPS-activated macrophage state that D's controls do not show.
+  - The pre-registered trigger is reported as met. Whether it changes D is Bill's decision.
+  - [CORRECTED 10-31, Bill: retaining D's generic is a JUDGMENT made despite negative THP-1 evidence, not a passed
+    test.] My recommendation is to keep D's blood generic on this evidence. The trigger came from the one proxy whose state
+    D demonstrably lacks.
+
+## 2026-10-24 (Claude, 16:45 UTC) — PRE-REGISTERED: DH1 tie-robust rank on the DH1-simulation fixtures (promotion evidence; nothing in production changes)
+
+- Heads: the 10-22 DH1-simulation heads (`heads_dh1`: 20% of incumbent-silent targets simulated dead and filled to
+  the median live norm; H1 18 rows, HepG2, Jurkat).
+- In float32 storage the filled rows tie within ~1e-8, so production's argsort spreads them over consecutive ranks
+  (H1: tnorm_pct ~0.41-0.59), while the tie-robust rank gives them one average rank.
+- DC2 is recomputed twice with the same fold models: argsort (`_dh1arg`, TNORM_TIE_RTOL 0) and tie-robust
+  (`_dh1tie`, 1e-6). The cand2 arm is scored on seeds 0 / 1, tag `dh1tie`.
+- Reported: fixture-scaled and board-unit differences (tie - arg) with per-target 95% CIs, and the filled rows'
+  share of the difference.
+- **Promotion evidence for the tie-robust rank** (besides the reproducibility shown at 15:50):
+  - no fixture worse than -0.003 board units;
+  - mean across the three >= -0.001.
+  - If a CI excludes 0 upward, that is a stronger case.
+- Either way, adopting it changes f23a's ANG row and needs Bill's approval.
+
+## 2026-10-24 (Claude, 16:35 UTC) — MILESTONE: HEK293T robustness (board units) and full- vs restricted-axis (H1, HEK293T)
+
+**HEK293T, current configuration** (`thp1/analyze_thp1.py`, `analyze_thp1_raw.py thp1 HEK293T:_ag`; 87 targets):
+- Anchor spans (replicate - baseline): nmae -0.311, **fid +0.0042**, reach +0.216, jac +0.734, pds +0.223.
+- Because the fid span is near zero, a raw fid change of ~0.001 moves the fixture-scaled overall by ~0.2. The
+  fixture-scaled HEK293T numbers are therefore not interpretable; the board's scale (approximate anchors, mse clamped
+  as on the board) is used.
+
+| HEK293T effect (board units; per-target 95% CI) | board | raw nmae / fid / reach / mse |
+|---|---|---|
+| generic 0.4 - 0 @ unmasked | +0.0045 [-0.0047, +0.0180] | -0.0047 / -0.0010 / +0.0196 / -0.071 |
+| generic 0.4 - 0 @ masked | +0.0068 [-0.0043, +0.0211] | -0.0040 / -0.0011 / +0.0340 / -0.088 |
+| mask @ generic 0.4 (E/F config) | -0.0002 [-0.0051, +0.0037] | -0.0051 / +0.0007 / -0.0101 / +0.013 |
+| R1 - DC2 @ generic 0.4 unmasked | -0.0025 [-0.0174, +0.0114] | -0.0019 / -0.0005 / -0.0144 / -0.134 |
+
+- **No effect is resolved on HEK293T in board units.** The 10-22 "adverse" result (generic -0.058) was the fid
+  anchor, as diagnosed then.
+- The current configuration is neutral to slightly positive here. Raw mse differences are clamped away on the board
+  scale, since both arms sit above the mse baseline.
+
+**Full- vs restricted-axis, mask effect at the production generic level** (`analyze_axis.py`; identical heads; the
+restricted view = the fixture's genes measured in the K562 fixture):
+
+| biology | full axis (board) | restricted (board) | restricted - full |
+|---|---|---|---|
+| H1 (97; 18,080 -> 7,837 genes) | **-0.0087 [-0.0140, -0.0030]** | -0.0001 [-0.0009, +0.0009] | **+0.0086 [+0.0031, +0.0139]** |
+| HEK293T (87; 18,106 -> 7,797) | -0.0002 [-0.0049, +0.0039] | +0.0060 [-0.0013, +0.0203] | +0.0062 [-0.0027, +0.0210] |
+
+- H1's unmasked advantage lies entirely in genes outside the restricted set. Fixture-scaled units agree: -0.0092
+  full vs -0.0000 restricted.
+- **Restricted fixtures cannot measure the VM1 fill effect.** That is why the restricted views looked "masked
+  better / neutral". Their mask effects were also unresolved (15:35).
+- **HEK293T's own 18.1k axis shows no unmasked benefit.** HEK293T's v7 held its whole lab out. H1's v7 in this check
+  is the parity v7 (Whitehead H1, the same line from another lab, allowed), and its fills are more informative there
+  (10-22: v7 sign accuracy on fills 0.631 parity vs 0.561 strict).
+- D/E/F have no same-line screen, which resembles HEK293T rather than parity-H1. THP-1 (no same-line data
+  anywhere) is the deciding view; its raw-unit scoring is running.
+
+## 2026-10-24 (Claude, 15:50 UTC) — THP-1 UNSCORABLE in the six-metric setup (both runs); AMENDMENT pre-registered before any THP-1 arm result; DH1 mechanism CONFIRMED; HCASMC calibrated null
+
+**THP-1 fixtures: the scorer refuses the anchor bundle in both runs**, the pre-registered "unscorable" outcome.
+- Scorer message: "metric de_wilcoxon_direction_fidelity_yield_raw has no usable replicate scale". The split-half
+  replicate's fid (0.258) falls below the context-mean baseline's (0.574).
+- lfc_nmae's gate leaves 14 of 300 targets (211 with no reference DE gene, 75 with fewer than 10).
+- So per-target effects at 38-55 cells per run are weak next to the shared (LPS-state) component. Targets are NOT
+  re-selected.
+- No THP-1 arm result exists yet; every scoring job stopped at the bundle.
+
+**Amendment (registered now, before any THP-1 arm is scored):**
+- The same fixtures, heads and arms are scored with `--raw-only`. This is new harness code: it skips the refused
+  bundle and fixture scaling.
+- Reported per biological run:
+  - raw paired differences of all six members;
+  - a board-span overall (raw delta / the approximate board anchors `vcc26.evalx.board`, six-member mean);
+  - per-target paired bootstrap CIs in board-span units (mse enters through its aggregate).
+- The 15:00 decision rules apply unchanged but in board-span units: both runs same sign and the run-pooled CI
+  excluding 0.
+- This is a deviation: board spans approximate D's weighting, not THP-1's anchors, and nmae rests on 14 targets.
+  THP-1 conclusions are weaker than a scaled fixture's.
+- The THP-1 restricted-axis twins use the same raw-only scoring.
+
+**DH1 near-tie: mechanism CONFIRMED, and it corrects my 07:20 account** (`parity/tie_test2.py`; f23a read-only).
+- Production computes DC2 from float64 heads. ANG and DPY30 are filled to exactly the median live norm, and their
+  norms then differ by 1 ULP (19.654233196888423 vs 19.65423319688842): ranks ANG 150, DPY30 149.
+- The harness stores heads as float32, which reverses that order.
+- With production's float64 arrays, DC2 reproduces f23a exactly (ANG 4.8e-8, DPY30 3.0e-8, other rows 2.1e-7).
+  Forcing the other order (DPY30 nudged ~10 ULP up) moves both rows by 0.203, which is the parity discrepancy.
+- So it is a deterministic order flip from storage precision (float32 vs float64), not process noise. It hits only the
+  two exactly tied DH1 rows; tnorm_pct 0.4983 / 0.5017 sit on either side of a split.
+- **Tie-robust rank** (`w2.TNORM_TIE_RTOL = 1e-6`, default OFF; tests `tests/test_tnorm_tie_rank.py`): both orders
+  give identical output (max diff 0).
+  - Applied to f23a it would change ANG only (mean live |L| 0.16513 -> 0.17019) and leave DPY30 (3e-8) and every
+    other row (2e-7) as they are.
+  - The counted entry is not changed.
+- Separate candidate, with its promotion evidence:
+  - reproducibility across precision and order: shown;
+  - no effect outside tied rows: shown;
+  - an effect on tied rows that is not a regression: one row moves by 0.2. Fixtures cannot test this (no DH1 rows
+    in them).
+  - Promotion is Bill's call.
+
+**HCASMC null diagnosis** (`hcasmc_pilot/null_diag.json`, `null_followup.json`):
+- **Cause of the 60% null:** the asymptotic Wilcoxon p is far too small for genes detected in few cells.
+  - Rejected null pairs: median 8 of 38 pseudo-target cells nonzero vs 4.3% of reference cells. The asymptotic p is
+    5e-6; the exact tail is ~1e-3.
+  - Rejections concentrate at 2-5% detection.
+  - Detection filters reduce but do not remove it: false-positive rate 51% (none), 51% (>= 1%), 24% (>= 5%), 15%
+    (>= 10%).
+  - Depth and B1 / B2 are balanced (targeting vs non-targeting: median depth 4,944 vs 4,951, KS p 0.49; B1 share
+    13.7% vs 14.9%).
+- **Calibrated per-target statistic** (detection >= 10%, 6,821 genes; 2,000 null pseudo-targets matched on B1 / B2
+  and depth decile):
+  - real targets: mean DE 2.01 vs null 0.38; any DE 29.2% vs 20.1%;
+  - above the null 95th / 99th percentile: 6.1% / 3.0% (5% / 1% expected);
+  - emp p < 0.01: 25 targets (8.5 expected); **BH 5% across targets: 12**. [WITHDRAWN 10-31, Bill: the count
+    includes own-gene effects, and the null was one pooled mix of sizes, not target-matched. It is NOT a calibrated
+    trans result until recomputed.]
+  - Top targets: NSRP1 428 DE genes, SEC61A1 211, SRSF3 193, SF3A3 89, ZC3H18 79, SRF 54, MYOCD 41. These are
+    splicing / secretory essentials, plus SRF and MYOCD, the smooth-muscle master regulators.
+- [WITHDRAWN 10-31] So at 1/14 depth, a dozen targets carry calibrated trans effects; the rest are not
+  distinguishable from the null. Pending the own-gene-excluded, target-matched recomputation.
+  The original 06:20 gate failure stands.
+- Stability with bootstrap CIs is still running (`stability_ci.py`).
+
+## 2026-10-24 (Claude, 15:35 UTC) — MILESTONE: 2x2 per-target uncertainty (mask effect not established except H1); DLD-1 source track result
+
+**2x2, paired per-target bootstrap** (`thp1/analyze_thp1.py b2x2 ...`, saved `b2x2/analysis_b2x2_pertarget.json`).
+Method: per-target raw values averaged over the two emission seeds; 2,000 target resamples; scaled with each
+fixture's anchors. Board-span = raw deltas / the approximate board anchors (`vcc26.evalx.board`), six-member mean.
+Overall, fixture-scaled point [95% CI], then board-span:
+
+| fixture (targets) | generic 0.4 - 0 @ unmasked | mask @ generic 0.4 (masked - unmasked) | board-span (mask) |
+|---|---|---|---|
+| H1 (97; mask only, own-line generic) | -- | **-0.0092 [-0.0149, -0.0030]** | -0.0087 |
+| HepG2 (42) | +0.0303 [+0.0116, +0.0477] | +0.0046 [-0.0033, +0.0145] | +0.0022 |
+| RPE1 (128) | +0.0343 [+0.0214, +0.0467] | +0.0016 [-0.0046, +0.0071] | +0.0006 |
+| Jurkat-20 | +0.0385 [+0.0104, +0.0690] | +0.0018 [-0.0027, +0.0067] | -0.0004 |
+| Jurkat-32 | +0.0171 [+0.0068, +0.0275] | +0.0049 [-0.0043, +0.0164] | +0.0026 |
+| K562 (128) | +0.0326 [+0.0216, +0.0434] | -0.0009 [-0.0057, +0.0060] | -0.0004 |
+
+- **The generic's benefit is resolved on every fixture** (every CI excludes 0).
+- **The VM1 mask effect is resolved only on H1, where unmasked is better.** On HepG2, RPE1, both Jurkat views and K562
+  the CI spans 0.
+- The 08:45 "split by lineage" (and the 10-22 diagnostic behind it) is therefore NOT an established rule. The mask is
+  context-dependent, and outside H1 unresolved at these target counts.
+- This is consistent with f23a's unmasked choice: no fixture shows a resolved cost of unmasking.
+
+**DLD-1 sub-library 2** (`readiness/dld1_sublib2_check.py`, `dld1_sublib2.json`; files md5 / gzip ok):
+- **Coverage claim verified: exactly 75 D/E/F targets**, in both the guide map (23,478 guides, 4,955 genes) and the
+  DE tables (6,451 columns = 5,954 promoters for 4,953 genes + 497 non-targeting columns).
+- But only **2,827 measured genes** (2,587 on the axis). z = lfc / se is verified (1e-13).
+- Own gene (924 measurable): z median -6.0 (Low) to -10.6 (High); 770-815 significant downward.
+- Null control:
+  - Non-targeting columns with >= 1 BH hit: 19.7% (Low1, Low2), 28.2% (Med), 21.1% (High).
+  - Target columns: 38.5-52.1%. Median hits per target 0-1 (q90 4-8).
+- Reproducibility of z profiles (own gene excluded):
+  - Low1 vs Low2: median r 0.068, against 0.043 for non-targeting pairs (shared-control correlation, 95th pct 0.107).
+    23% of targets exceed that 95th percentile.
+  - Across MOI levels the median is ~0.02, with 23-29% of targets above the non-targeting 95th percentile.
+  - The 75 panel targets: Low1 vs Low2 median r 0.083 (q90 0.255).
+- **Reading:**
+  - Strong knockdown, but weak and mostly unreproducible trans profiles on a 2.6k-gene axis, with an inflated control
+    null.
+  - Cell-level recovery would fix the control calibration, not the effect sizes. As a new corpus source its value is
+    limited to a minority of the 75 targets on 2.6k genes.
+  - Not recommended as the next source. A pre-registered source-addition screen would be needed before any promotion.
+
+## 2026-10-24 (Claude, 15:00 UTC; first stamped 09:40 in error) — PRE-REGISTERED (Bill approved, amended): THP-1 as a qualified D proxy; HEK293T robustness; full- vs restricted-axis; HCASMC null calibration; DLD-1 source track; DH1 tie record
+
+f23a stays counted. No production build or submission comes out of this; each result is reported before any change.
+
+**0. Facts checked before registering (read-only):**
+- **A usable public release of pre-LPS THP-1 data was not located** in GSE221321 or the paper's data statement
+  (bioRxiv full text read). [CORRECTED 10-31, Bill: first written as "do not exist"; the published paper reports
+  collecting pre-LPS cells.]
+  - GEO lists four samples: KO conventional (GSM6858447, Cas9), KO cell-pooled, KD conventional (GSM6858449, ours),
+    KD guide-pooled. All are "3 hours LPS" after PMA 24 h and 48 h rest.
+  - The paper names only GSE221321 and the FR-Perturb code. Its guides are called at >= 5 UMIs; the conventional
+    screen ran at MOI 0.25.
+  - The local PerturbAtlas corpus holds 108 bulk THP-1 perturbation entries (40 studies, KO 56 / KD 52, 58 without
+    stimulation). They cover only 6 of the 598 Perturb-seq targets and 1 panel target (ACLY), so they are no
+    unstimulated counterpart. Production does not use PerturbAtlas.
+- **Model exclusions for THP-1:** THP-1 appears in no production training source.
+  - Checked: the 15 corpus screens, cell-blend weights and f23a's extra sources, the incumbent corpora
+    (replogle_k562_gwps, xatlas_hct116), the atlas directories, the DC2 destinations (FINAL is trained on the six
+    public destinations), v7 hosts and sources, and the blood generic families (K562, TCELL, JURKAT).
+  - v7's DepMap co-dependency features include THP-1 among ~1,100 knockout-fitness lines (no transcriptomes); recorded
+    as negligible.
+  - Hence: DC2 = FINAL, v7 trained with nothing held out, no fusion drops, no jz exclusions. The build asserts this.
+- **THP-1 data shape:**
+  - 13,805 of its 18,017 genes are on the challenge axis (a 13.8k-gene view).
+  - Two biological runs: Run_1 = channels 1-14, Run_2 = channels 15-19.
+  - Non-targeting single-perturbation cells: Run_1 1,589, Run_2 1,056.
+  - Cells per target (median): Run_1 53, Run_2 37.
+  - Targets with >= 20 cells in both runs: 566 (17 on the panel). 537 of the 598 targets are on the axis.
+
+**1. THP-1 experiment (D proxy; transfer evidence, not a measurement of D):**
+- **Fixtures, one per biological run** (THP1_R1, THP1_R2), each self-contained:
+  - Single-perturbation cells only.
+  - Controls: the run's non-targeting cells, split 50/50 (stratified by 10x channel, fixed seed) into visible
+    (predictor input) and reference (scorer control). The two halves are disjoint. Safe-targeting cells are not used
+    (Arc's controls are non-targeting).
+  - Genes: THP-1 genes on the challenge axis.
+  - Targets: the same set in both runs. Eligible = on the axis and >= 20 single-perturbation cells in each run. Take
+    every eligible panel target, then fill to 300 in md5(target) order. Nothing is selected on response.
+- **Scorer gate per fixture:** the bundle must build (unbiased-distance sum > 0). A run that fails is reported as
+  unscorable; targets are not re-selected.
+- **Heads** (per run, production parity: `--breadth 1`, DH1 fallback, VM1 at w 0.3 pre-cPCA). v7 predictions use the
+  production v7 configuration with nothing held out, conditioned on that run's visible controls. Four heads: blood
+  generic {0, 0.4} x VM1 {unmasked, masked}.
+- **Arms per head:** DC2 (FINAL model) and jz-l1opt R1 (l1opt edges over control CPM >= 0.5, rebuilt from the same
+  head as in the f23b check). Emission seeds 0 / 1.
+- **Reported, per biological run separately:**
+  - Effects: generic at each mask, mask at each generic level, the interaction (DC2), and DC2 - R1 for each head.
+  - All six members raw and scaled, plus each fixture's anchor spans (replicate minus baseline).
+  - Paired per-target uncertainty: 2,000 bootstrap resamples of targets, recomputing each member's aggregate for both
+    arms, scaled by the fixture's anchors; 95% CI of the overall difference.
+  - Emission seeds are shown but do not count as replication; the two runs are the replicates.
+- **What would change my D recommendation** (a production change still needs Bill):
+  - VM1 masked for D: masked - unmasked at D's configuration (blood 0.4, DC2) > 0 in BOTH runs, and the 95% CI of
+    the run-pooled difference excludes 0.
+  - Against the blood generic: generic 0.4 - 0 < 0 in both runs, with the CI excluding 0.
+  - Against DC2: R1 - DC2 > 0 in both runs, with the CI excluding 0.
+  - Anything else: D keeps f23a's configuration, recorded as consistent or inconclusive.
+- Caveats carried into every reading: macrophage state after PMA + LPS 3 h, immune-pathway targets, 10x 3' v3.1.
+  Shared with MOLM-13: a monocytic AML with MLL-AF9.
+
+**2. HEK293T robustness (the previous adverse fixture), current configuration:**
+- Fixture: official-axis view, 87 targets x 18,106 genes.
+- DC2: `model_HEK293T` (Orion lab forbidden).
+- v7: NEW leak-free predictions with the Orion lab (orion_hek293t, orion_hct116) out of hosts and sources (HELD,
+  mirroring DC2's fold).
+- Design: the same 2x2 (adherent generic, own family excluded, {0, 0.4} x VM1 mask) with DC2, plus R1 per head;
+  seeds 0 / 1; one biology.
+- Reported: raw, scaled and anchor spans per member. The 10-22 fid anchor span is the known risk.
+- Masking results are described as context-dependent, not as a lineage rule.
+
+**3. Full- vs restricted-axis, within one biology (gene coverage vs lineage):**
+- Identical heads (no recomputation), evaluated on (a) the fixture's own axis and (b) its genes intersected with the
+  K562 fixture's gene set (Replogle-measured, ~8k genes; the restricted views' kind).
+- Restricted contexts carry gene-subset copies of the visible / evaluation data and of the heads.
+- Biologies: H1 (full axis; 2x2 heads `_bm0` / `_bm1`), HEK293T (18.1k) and THP-1 (13.8k; both runs).
+- Quantity: the mask effect (masked - unmasked, DC2, production generic level), full vs restricted, seeds 0 / 1.
+- Reading: if H1's unmasked advantage shrinks or reverses under restriction, gene coverage explains it. If it holds,
+  the effect is biological.
+
+**4. HCASMC (open; the 06:20 screening failure stays failed):**
+- Diagnose the inflated null (60.5% of non-targeting-half pseudo-targets with >= 1 DE gene):
+  - Stratify the null rejections by gene detection rate and expression level.
+  - Compare asymptotic vs permutation p-values on the rejected genes.
+  - Gene filters at detection >= 5% / 10%.
+  - Pseudo-targets drawn to match real targets' B1 / B2 composition and depth deciles.
+- Then a calibrated per-target statistic: each target's DE count against the stratified-permutation null of its own
+  size, giving empirical p, then BH across targets.
+- Shared-response stability: bootstrap CIs (over targets and control cells) for the fold, B1 / B2 and odd / even
+  cosines.
+- Staged expansion is proposed only if calibrated per-target signal exceeds the null for a meaningful share of
+  targets, and it is reported before any download.
+
+**5. DLD-1 source track (separate from the re-weighting history):**
+- Download:
+  - the scaled library map (192 KB) and feature-barcode list (219 KB);
+  - sub-library 2 lfc and se for Low1, Low2, Med and High;
+  - z for Low1 (to verify z = lfc / se).
+- Checks:
+  - Verify the claimed 75-target D/E/F overlap from the library map.
+  - Gene coverage of the matrices; own-gene knockdown.
+  - Non-targeting columns as the null (rejection share).
+  - Reproducibility: Low1 vs Low2 z-profile correlation per target vs non-targeting pairs; MOI-level concordance.
+- Then decide whether cell-level recovery (Low: 4.3 GB + 0.64 GB) or a table-level corpus source is worthwhile.
+
+**6. DH1 record (correction of 07:20's wording):**
+- In D, DC2 on the two DH1-filled rows (ANG, DPY30) differs between identical-input runs by up to 0.20. Both rows'
+  norms are set to exactly the median live norm (19.6542), and `tnorm_pct` (an argsort rank) breaks the tie through
+  ~5e-8 float noise.
+- A reproducible treatment of near-tied ranks will be investigated separately (e.g. ranks of norms rounded to 1e-6,
+  ties averaged). The counted entry is not changed.
+
+## 2026-10-24 (Claude, 08:45 UTC) — 2x2 RESULT (generic x VM1 mask, --breadth 1, leak-free DC2); HCASMC one-sublibrary pilot RESULT
+
+**2x2** (`b2x2/analyze_2x2.py`, `analysis_2x2.json`). Board units (harness-scaled); seed0 / seed1 (mean).
+h = heads; generic 0 / 0.4 x VM1 unmasked (m0) / masked (m1).
+
+| fixture (targets) | gen @ unmasked | gen @ masked | mask @ gen 0 | mask @ gen 0.4 | interaction |
+|---|---|---|---|---|---|
+| HepG2 (42) | +0.0273 / +0.0333 (+0.0303) | +0.0360 / +0.0353 (+0.0356) | -0.0038 / +0.0024 (-0.0007) | +0.0049 / +0.0043 (+0.0046) | -0.0088 / -0.0020 (-0.0054) |
+| RPE1 (128) | +0.0353 / +0.0332 (+0.0343) | +0.0324 / +0.0341 (+0.0332) | +0.0037 / +0.0016 (+0.0026) | +0.0008 / +0.0025 (+0.0016) | +0.0029 / -0.0009 (+0.0010) |
+| Jurkat-20 | +0.0417 / +0.0353 (+0.0385) | +0.0423 / +0.0365 (+0.0394) | +0.0012 / +0.0007 (+0.0009) | +0.0018 / +0.0018 (+0.0018) | -0.0006 / -0.0012 (-0.0009) |
+| Jurkat-32 | +0.0156 / +0.0186 (+0.0171) | +0.0132 / +0.0157 (+0.0144) | +0.0065 / +0.0087 (+0.0076) | +0.0040 / +0.0058 (+0.0049) | +0.0025 / +0.0029 (+0.0027) |
+| K562 (128) | +0.0318 / +0.0333 (+0.0326) | +0.0341 / +0.0359 (+0.0350) | -0.0031 / -0.0034 (-0.0033) | -0.0009 / -0.0009 (-0.0009) | -0.0022 / -0.0025 (-0.0024) |
+| H1 (97, own-line generic as production) | -- | -- | -- | -0.0093 / -0.0091 (-0.0092) | -- |
+
+- **Generic main effect: positive on every fixture, seed and mask level** (+0.014 to +0.039). It comes from nmae (+0.013
+  to +0.050), fid (+0.04 to +0.11), reach (+0.03 to +0.10) and jac; pds is ~0. LG1 holds under the current
+  configuration (BREADTH sources, leak-free DC2, nb_lib).
+- **Mask main effect at f23a's generic level splits by lineage, the same split as the 10-22 diagnostic.**
+  - Masked is better on HepG2 +0.0046, RPE1 +0.0016, Jurkat-20 +0.0018 and Jurkat-32 +0.0049 (both seeds each).
+  - Unmasked is better on K562 -0.0009 and H1 -0.0092 (both seeds each).
+  - By member: unmasked mostly wins nmae (K562 -0.0098, H1 -0.0317) and masked mostly wins reach (+0.013 to +0.026).
+  - Independent biology: two adherent lines and one T-cell line favour masked; K562 and H1 favour unmasked.
+- **Interaction: small and mixed** (|.| <= 0.0054, a sixth of the generic effect or less).
+  - Negative on HepG2, Jurkat-20 and K562 (the generic adds slightly more on masked heads), positive on Jurkat-32,
+    mixed on RPE1.
+  - No component pair needs re-tuning because of the other.
+- Fixture biology:
+  - Blood: Jurkat T-ALL (20 / 32 targets, 8,284 genes) and K562 CML (128 targets, 8,563 genes).
+  - Adherent: HepG2 hepatoma (42, 9,024) and RPE1 (128, 8,749).
+  - H1 is the only full-axis view.
+- K562 DC2 caveat:
+  - The leak-free K562 fold could build only 2 of 4 destination tables (RPE1, H1). The Orion tables need an incumbent
+    corpus that the K562 exclusion removes ("no live production head"), so the fold dropped them by design (>= 2
+    remain).
+  - All four K562 arms share that model, so the paired comparison stands; its absolute level is not comparable to the
+    other folds.
+- Reading for D/E/F (no production decision, as pre-registered):
+  - The generic stays.
+  - The VM1 mask is a lineage question the fixtures cannot settle for D/E/F. D (myeloid) sits nearer K562, which
+    favours unmasked; E / F (adherent) sit nearer HepG2 / RPE1, which favour masked by +0.002 to +0.005.
+  - H1, the full-axis view behind f23a's unmasked choice, favours unmasked by 0.009.
+  - A THP-1 fixture would test D's case directly.
+
+**HCASMC pilot, sublibrary 3D** (`hcasmc_pilot/`; counts `counts_3D.npz`, results `pilot_3D*.json`). Exploratory; one
+sublibrary tests technical feasibility only.
+- Reads: 236.6M pairs; 137.0M (57.9%) carried a library spacer plus all three barcodes (exact or unique
+  1-mismatch); 8.83M unique (cell, guide, UMI); ~15.5 reads per UMI.
+  - The layout check found single-base indels in the linkers, so extraction is anchored on linker 1 and the
+    scaffold.
+- **Join verified against `bc_wells`.**
+  - bc1 well = onlist index mod 96 (both primer types per well); 3D = expression suffix s4, confirming the ordered
+    mapping.
+  - s4's 70,600 cells: median 45 guide UMIs (q10 10, q90 135); 97.7% have >= 5.
+  - Cells of any other suffix at the same well triples: median 5, the same as background barcodes. 95% of all
+    884,736 well triples carry >= 1 guide UMI (ambient / PCR-chimera background).
+  - The top 20,000 barcodes by guide UMIs are 97.8% s4 cells vs ~9% for any other suffix. The deliberately wrong maps
+    (reversed bc1, interleaved bc1) fall to chance everywhere.
+  - At full depth the pre-registered "share of >= 5-UMI barcodes" is dominated by background (462k barcodes):
+    s4 14.9% vs 8.8%. It is reported, but it is not the useful contrast.
+- **Calls** (thresholding at >= 5 UMIs):
+  - Guides per cell: 15,370 cells with 0, 37,302 with exactly 1, 13,119 with 2, 4,809 with >= 3. The sceptre-style
+    "maximum" rule assigns 41,172 (agreement 86.9%).
+  - Two-guide cells are real double perturbations: own-gene AUC 0.59 for the higher guide and 0.56 for the lower,
+    vs 0.61 for single-guide cells and 0.50 under a random-target null. They are excluded as pre-registered.
+  - Single-guide controls: **non-targeting 1,507, safe-targeting 1,397** (sample B1 224 / 224, B2 1,283 / 1,173).
+  - Usable single-guide cells per target: median 36 (q10 23, q90 47); 846 targets have >= 25; per guide median 12.
+- **Knockdown, the check that can fail:**
+  - Own gene in assigned cells vs non-targeting cells: median log2 -1.90, 96% down, 426 of 918 significant (BH 5%).
+  - AUC, unbiased at any group size: right join 0.603 vs shuffled labels 0.499 (97% of targets > 0.5). Wrong-suffix
+    join 0.488 vs 0.496: no association.
+  - Deviation from the plan, recorded: the planned wrong-join ratio of means is biased downward for 2-3-cell groups
+    (zero inflation; it read -0.55 with no association), so the AUC replaced it.
+- **Independent-control stability** (U-87 MG v2 method; 727 controls per role):
+  - Cosine of independent generic estimates: fold0-estA vs fold1-estB 0.24 (U-87 MG 0.04); sample B1 vs B2 0.55;
+    odd vs even guides 0.58.
+  - Control-half null norm / generic norm 1.51 (U-87 MG 1.88).
+  - Cosine with the epithelial generic: 0.25.
+- **Scorer gate (approximation):** unbiased distance sum +0.137, 60% of targets positive. It would pass.
+- **Per-target trans effects are NOT measurable at one-sublibrary depth.**
+  - Wilcoxon (lognorm, BH within target) on 846 targets: median 1 DE gene, 64% with >= 1 trans gene.
+  - Null pseudo-targets of the same size do nearly as well: non-targeting half vs half 60.5%; safe vs non-targeting
+    52-58%.
+  - Full safe vs full non-targeting gives 0 DE genes. So the test is anti-conservative at 38-cell groups, and there
+    is no systematic control difference.
+  - Only knockdown and the pooled shared response carry signal at this depth.
+- **Is expansion needed?** Yes, for any per-target use.
+  - All 13 typical sublibraries give ~13x the cells (~470 per target, ~19k non-targeting); ~196 GB more guide FASTQs
+    and ~3-4 h with this validated pipeline.
+  - The calibrated SCEPTRE result at full depth (median 1 trans gene at global 5% FDR) bounds the gain: most targets
+    stay weak.
+  - One sublibrary already supports an HCASMC shared-response estimate.
+  - Expansion is Bill's decision (report-before-expanding).
+
+## 2026-10-24 (Claude, 08:05 UTC) — READINESS: THP-1 CRISPRi, DLD-1, iPSC-CM TFs (small files + cell-level checks); ranking and recommendation
+
+Scripts: `campaign/20261024/readiness/readiness_check.py` (results `readiness.json`). Each table is judged by its own
+statistic; no significance count is compared across methods. Downloads were small processed files only (DLD-1 pilot
+se / z matrices 15 MB; iPSC-CM local DE 7 MB, md5 ok); THP-1 files were already local.
+
+**THP-1 CRISPRi, conventional arm (GSE221321, Yao et al. 2024):**
+- Regime (GEO):
+  - THP-1 with dCas9-KRAB; puromycin for 4 days, then PMA 20 ng/mL for 24 h, rest 48 h, then LPS 100 ng/mL for 3 h.
+  - Cell state: macrophage-like.
+  - Readout: 10x 3' v3.1, 19 low-MOI channels, two biological runs.
+  - Library: 598 genes x 4 guides plus non-targeting and safe-targeting controls.
+- Data:
+  - The h5ad holds raw integer counts (66,283 cells x 18,017 genes, median 12.4k UMIs). Gene symbols sit in the
+    `_index` column; `var_names` are positional.
+  - The per-cell perturbation matrix aligns to all 66,283 cells.
+  - 90.4% of cells carry one perturbation.
+  - Cells per target: median 91 (q10 65, q90 121); 579 targets have >= 50 cells.
+  - Single-perturbation controls: non-targeting 2,645 (Run_1 1,589 / Run_2 1,056); safe-targeting 2,354
+    (1,360 / 994).
+- Cell-level validation:
+  - Own-gene knockdown: measurable for 450 targets (control CPM >= 5). Median log2 ratio -1.56; 97% go down; 346
+    are significant (Wilcoxon, BH 5%, all downward).
+  - Cross-run reproducibility (Run_1 vs Run_2, independent control halves, matched-size null): median r 0.061 vs
+    0.012 for the null. 17% of targets exceed the null's 95th percentile (5% expected).
+  - Safe-targeting vs non-targeting: no reproducible difference (cross-run r 0.007, equal to a non-targeting split).
+  - Scorer gate (analytic approximation): unbiased distance sum +0.126; 77% of targets positive.
+- FR-Perturb table (complete, 600 x 18,015):
+  - Its trans profiles agree with the cells (median r 0.32 with pseudo-bulk).
+  - Its own-gene effects are ~0 (median LFC 0.002; 3 of 552 at q < 0.05): the factorized estimate does not carry the
+    knockdown. Use the cells, not this table, for anything on-target.
+- Coverage: 18 D/E/F targets, all with 48-152 cells, mostly LPS / NF-kB pathway (TBK1, IKBKE, REL, RELB, IFNGR2,
+  SHARPIN, PSMB9, MAP2K2 / 3, COMMD1 / 7 / 8, E2F1, SMARCC2, ...).
+- Relevance: D. THP-1 is monocytic AML with MLL-AF9, like MOLM-13, but here in a PMA / LPS macrophage state.
+
+**DLD-1 CRISPRi (GSE337988, Yeung et al. 2026, Genentech):**
+- Regime: colorectal adenocarcinoma with inducible Zim3-dCas9 (doxycycline + Shield-1, 5 days) and MULTI-seq hashing.
+  - Pilot: 35 genes (94 guides) at six MOIs, 0.1-5.0.
+  - Scaled: 5,000-gene sub-library 2 (6,455 guides, 5% non-targeting) at MOI ~0.3 / ~3 / ~10 in 44 channels.
+- Method: limma-voom on pseudo-bulk per target vs perturbation-matched controls; lfc, se and z matrices.
+  lfc / se = z was verified (max diff 1e-13).
+- Pilot (3,000 genes, 2,752 on the axis; 45 promoter columns + 5 non-targeting):
+  - Own gene, 18 measurable: z median -12 to -23, lfc -0.37 to -0.51; 13-17 of 18 significant downward.
+  - Trans hits per target (BH 5% on z): median 9-36.
+  - 4 of 5 non-targeting columns have 0 hits; one has 18-112 (an active non-targeting guide).
+  - MOI concordance of z profiles: median r 0.27-0.35 (non-targeting ~0).
+  - None of the 35 targets is a D/E/F target.
+- Scaled data, not downloaded (sizes from the GEO index):
+  - DE matrices per MOI level (Low1, Low2, Med, High), each type ~140-148 MB.
+  - Processed SCE objects (Low: assays.h5 4.3 GB + se.rds 0.64 GB; Med 1.7 + 0.97 GB; High 1.1 + 2.9 GB). GEO says
+    they hold guide assignments; this is unverified. The earlier note "calls not made" is corrected: only the raw tar
+    lacks them.
+  - The 75 D/E/F targets are the breadth search's count, not yet checked against the scaled library map (192 KB file).
+- Relevance: an epithelial line; no D/E/F lineage match. Its value would be coverage.
+
+**iPSC-CM TF screen (IGVF IGVFDS6332VCTO, Hon lab):**
+- Regime: WTC-11 iPSC-derived cardiomyocytes; CRISPRi at ~1,892 TF promoters; 10x 5'.
+- Method: pySpade v0.1.4 (a hypergeometric test per element and gene, with an empirical p from random cell sets; fc
+  = CPM ratio).
+- Global table (IGVFFI0830FXFI): **filtered to hits**.
+  - Every empirical p is 0 and every log p <= -3.0.
+  - Median 4 rows per target (q10 1, q90 21); 82.5% of trans hits go up.
+  - It is a hit list, not an effect table.
+- Local table (IGVFFI7298IERA, unfiltered cis window): own gene for 1,476 elements.
+  - Median fc 0.28; 91% down; 1,039 significant at BH 5% (empirical p resolution 0.001).
+  - The 71 panel targets: 66 have an own-gene row (median fc 0.20, 56 significant).
+- Cell-level guides: only in a 71 GB Python pickle (IGVFFI4735RXPI). Unpickling an untrusted file executes code, so
+  we do not use it.
+  - The 113 GB h5ad (IGVFFI7637STPX) may carry guide calls in obs; unverified.
+  - The 4.6 GB UMI matrix has no guides.
+- Relevance: cardiomyocytes; no D/E/F match. Its value would be coverage (71 TF targets).
+
+**Ranking** (verified usability, relevance, coverage, information gained):
+1. **THP-1.** Usable now and validated at the cell level. It is the only lineage match to D. Its information is
+   chiefly a D-proxy fixture, not coverage. The 10-22 diagnostic (and the 2x2 today) shows the VM1 mask direction
+   follows lineage: K562 / H1 favour unmasked; HepG2 / RPE1 / Jurkat favour masked. D's setting is still a hypothesis
+   inferred from K562. Caveat: macrophage / LPS state, immune-pathway targets.
+2. **DLD-1 scaled.** The widest coverage (75) and a strong method, but it needs >= 5 GB plus an RDS read, guide
+   fields are unverified, and the lineage is unmatched. Coverage is the category with the weakest board record
+   (re-weighting 0 / 6, pooled ~0.6x).
+3. **iPSC-CM.** A hit list only; cell-level guides need an unsafe pickle or an unverified 113 GB h5ad; lineage
+   unmatched.
+- The DLD-1 pilot is validation-only (3,000 genes, no panel targets).
+
+**Recommendation:** THP-1 enters the next substantive experiment as a D-proxy fixture.
+- Build: held-out non-targeting controls, targets with >= 25 single-perturbation cells, the scorer gate; no THP-1
+  screen is in the corpus, so the FINAL DC2 / v7 are leak-free for it.
+- Design: the same 2x2 (blood generic 0 / 0.4 x VM1 masked / unmasked) plus DC2 vs jz-l1opt.
+- It would test whether D keeps f23a's unmasked VM1 and its K562 + T-cell + Jurkat generic.
+- To be pre-registered and approved before any build.
+
+## 2026-10-24 (Claude, 07:58 UTC) — Parity E/F VERIFIED (DC2 included); K562 leak-free DC2 built; HCASMC pilot design from IGVF documentation, sublibrary 3D PRE-REGISTERED
+
+**Parity E and F** (`parity_run.py`, epithelial generic path, `--breadth 1`, identical inputs): every stage matches
+f23a's artifacts to float precision, DC2 included (E / F):
+- incumbent 1.2e-7 / 1.2e-7; raw head after control-PCA 4.3e-7 / 4.6e-7;
+- jz-l1opt sizes after the generic 1.5e-7 / 2.2e-7; call_lfc 4.6e-7 / 5.0e-7;
+- DC2 sizes 1.5e-7 / 2.2e-7 (0 of 5.56M entries > 1e-6); joint z zsum 2.1e-6 (401 entries > 1e-6, float32
+  summation), ncov exact.
+- So the harness reproduces production's D/E/F heads; D differs only in the DH1 tie recorded at 07:20.
+
+**K562 in the 2x2:** no K562 outer-fold DC2 model was cached, so the main pass's K562 DC2 step stopped (no FINAL
+fallback, by design). K562 outer tables were built the same way as RPE1 / HEK293T (forbidden: the K562 family,
+`expand()` adds `viperturb_k562_filtered`; destinations orion_hct116, orion_hek293t, replogle_rpe1, vcc2025_h1_full).
+The corpus labels each Replogle screen as its own lab, so `replogle_rpe1` stays a destination here, mirroring RPE1's
+fold, which keeps the K562 screens; the Nadig pair is forbidden together for HepG2 / Jurkat. This is a convention
+difference, not K562 data in K562's model. K562 is scored after the main pass (`b2x2/k562_dc2.sh`).
+
+**HCASMC pilot (Bill's exploratory override; the 06:20 screening failure stands): design from documentation.**
+- IGVF: 14 measurement sets = sublibraries 3A-3H and 4A-4F. Each is a `part_of` one parent sample
+  (`..._Parse_large_pool`, IGVFSM8837UWRF).
+- The workflow document (`workflow_large.pdf`) describes one lentiviral infection at MOI 0.1-0.2 (971 genes x 3
+  guides + 250 controls, CROP-GFP), 7 days, a GFP FACS sort, Parse split-pool, 14 libraries, and analysis by
+  Mixscale / SCEPTRE / MAST.
+- The expression data agree. Every cell suffix s1-s14 holds both obs samples in the same proportion: B1 = round-1
+  wells 79-96 (~12%), B2 = wells 1-78 (~88%). So the sublibraries are technical splits of one pool, and B1 / B2
+  are round-1 well groups whose biological meaning is not documented.
+- Cells per suffix: s1-s13 hold 70,600-75,136; s14 holds 15,813 (median depth 10,762 vs 4,882-6,810). The suffix
+  <-> sublibrary mapping is not documented; 4F's RNA FASTQs are 5x smaller, which suggests s14 = 4F. The pilot's
+  join tests the mapping directly.
+- SCEPTRE: analysis step "Parse Perturb-seq Sceptre Step", sceptre v0.10.1, input the cell-by-gene matrix. Two
+  global DE versions are released: IGVFFI5886OWOF (0.99 GB, 2025-10-06) and IGVFFI0206LUDV (1.53 GB, 2026-05-13,
+  "updated", the one screened 06:20). The metadata documents neither the control group, nor the covariates, nor
+  the guide-assignment rule.
+- Guide reads: one gRNA auxiliary set per sublibrary (R1 = guide side, R2 = barcodes + UMI), all released, upload
+  validated, md5 recorded.
+- All 14 gRNA seqspecs were fetched (1.5 KB each, md5 ok). They are complete and identical except for file IDs.
+  - R1: U6 primer 35 nt, guide 20 nt, vector 45 nt.
+  - R2: bc1 / linker 22 / bc2 / linker 30 / bc3 / UMI 10.
+  - Onlists: bc1 192 (96 wells x 2 primer types), bc2 / bc3 96.
+- Onlist and guide-list checksums match IGVF. The guide list is IGVFFI9546UECF (released "updated", 3,163 guides);
+  the seqspec still points to the archived IGVFFI4575UMXX.
+
+**Pilot sublibrary, criteria declared and applied before any guide data:**
+1. Seqspec complete and consistent: all 14 pass.
+2. Both guide FASTQs released, upload validated, md5 recorded: all 14 pass.
+3. Not the low-cell outlier: 4F excluded; 13 remain.
+4. Guide read volume (R1 + R2 bytes) closest to the median of the 13. Cell counts agree within +-3.5%, so this
+   ranks read depth per cell.
+
+Result: **3D** = IGVFDS1180NANC (R1 IGVFFI1072WABG 6.87 GB, R2 IGVFFI4104RMXY 9.00 GB; 15.87 GB, the median).
+
+**Validation plan, PRE-REGISTERED:**
+1. Read layout checked on the first 200k pairs: U6-end and scaffold positions in R1, linker positions in R2,
+   barcode orientation by onlist match rate.
+2. Guide UMIs per (cell barcode, guide): exact match plus unique 1-mismatch correction for barcodes and spacers;
+   UMIs deduplicated.
+3. Join to `bc_wells` against all 14 suffixes. The correct suffix should take most guide-bearing barcodes; the other
+   13 are wrong-mapping negative controls (expected near the chance occupancy, ~8%). A deliberately wrong well map
+   (bc1 onlist order reversed) must collapse the match rate.
+4. Calls: thresholding at >= 5 UMIs (sceptre's default); a single-guide cell has exactly one guide at >= 5.
+   Sensitivity view: sceptre "maximum" (top guide >= 50% of the cell's guide UMIs and >= 5 UMIs).
+5. Report non-targeting and safe-targeting control cells separately, and usable single-guide cells per target (3
+   guides pooled) and per guide.
+6. Knockdown check that can fail: own-gene expression in assigned cells vs non-targeting cells (pseudo-bulk log2
+   ratio, Wilcoxon, BH 5%), repeated on a wrong-suffix join, which must show no knockdown.
+7. Independent-control stability: the shared-response profile estimated twice from disjoint perturbed and control
+   halves (as U-87 MG v2), cosine; also split B1 vs B2.
+8. Scorer feasibility: unbiased distance sum > 0 on this sublibrary's assigned cells (an analytic approximation; the
+   real gate runs only if a fixture is built).
+9. Report before touching any other sublibrary. One sublibrary tests technical feasibility only (~1/14 of the cells,
+   none of SCEPTRE's power).
+
+## 2026-10-24 (Claude, 07:20 UTC) — Production-vs-harness PARITY (D) verified; 2x2 interaction check PRE-REGISTERED (--breadth 1)
+
+**Parity, context D, identical inputs** (`campaign/20261024/parity/parity_run.py`):
+- Inputs: a pseudo-fixture from D's released controls and f23a's 300 targets; f23a's own v7 END predictions;
+  f23a's recorded sources (`--breadth 1` reads them from its `pipeline.json`); the blood generic at 0.4 as f23a's
+  plan; DH1; VM1 unmasked; DC2 via the FINAL model (D is new data).
+- Matching f23a's artifacts to float precision:
+  - incumbent (max |diff| 1.2e-7);
+  - raw head after control-PCA (4.7e-7; BREADTH sources, DH1, VM1);
+  - jz-l1opt sizes after the shared response (2.1e-7);
+  - call ranking (4.7e-7);
+  - joint z (zsum 2.1e-6, ncov exact).
+- **DC2: identical except the two DH1-filled targets** (ANG, DPY30: 6,358 of 5.56M entries, max |diff| 0.20). Both
+  rows are set to exactly the median live row norm (19.6542). The feature `tnorm_pct` (an argsort rank of row norms)
+  then breaks that tie by ~5e-8 float noise, which differs between runs. Their V rows are identical, and production's
+  own value for those rows is equally arbitrary. Recorded as a numerical fragility of DH1 rows, not a code-path
+  difference.
+- E and F parity is running with the same script (epithelial generic path).
+
+**Leak-free DC2 per fixture** (Bill: never the FINAL fallback for a fixture in its training data):
+- HepG2 `model_HEPG2` (Jurkat views alias it), RPE1 `model_RPE1`, H1 `model_H1`, HEK293T `model_HEK293T`: cached
+  outer folds.
+- K562: new `FORBIDDEN['K562']` (all K562 screens; `expand()` adds family / lab), fitted on first use.
+- FINAL is used only for U-87 MG and the parity contexts, none of which is in its training data.
+
+**2x2 interaction check, PRE-REGISTERED** (robustness and component interactions; it does not reveal E/F's
+hidden scores and makes no production decision by itself):
+- Config: `--breadth 1`, DC2 leak-free (cand2), nb_lib, seeds 0 / 1, official scorer.
+- v7 holdouts as each fixture's fusion drop set. H1 uses the parity v7 (only `vcc2025_h1_full` out, as its fusion);
+  its DC2 and jz exclude whitehead_h1 as well (stricter, recorded).
+- Adherent (HepG2, RPE1): epithelial / adherent generic {0, 0.4} x VM1 {unmasked, masked}.
+- Blood (Jurkat-20, Jurkat-32, K562): blood generic, own family excluded, {0, 0.4} x VM1 {unmasked, masked}.
+- H1 (context-appropriate: production applies its same-line generic): VM1 {unmasked, masked}.
+- Reported per fixture and seed: all six members + overall (scaled and raw), the generic main effect at each mask, the
+  mask main effect at each generic level, and the interaction
+  (gen0.4|unmasked - gen0|unmasked) - (gen0.4|masked - gen0|masked). Fixture biology noted
+  (lineage, depth, cells per target).
+
+## 2026-10-24 (Claude, 06:20 UTC) — F screen RESULT: HCASMC FAILS the pre-registered measurability criterion (median 2 trans genes); pilot NOT started
+
+**CORRECTION (07:14 UTC, Bill; verified with `srEF/hcasmc_fdr5.py`):**
+- The table's `significant` flag is adjusted p < 0.10 (10% FDR). The numbers below that use it are at 10%. The
+  pre-registered criterion is 5% (`sceptre_adj_p_value < 0.05`).
+- **At 5%:** all 968 targets: median **1** significant trans gene (mean 6.61), **57.3%** with >= 1, **6,394**
+  pairs. The 33 D/E/F targets: median **1**, **63.6%** with >= 1, **172** pairs. Own-gene knockdown significant:
+  **165 / 205**.
+- Per-target BH on the tested SCEPTRE p-values gives a median of **0** (mean 12.29, 33.3% with >= 1; D/E/F
+  median 0). So the global BH correction does NOT explain the sparse median. The caveat below claiming it does
+  is withdrawn.
+- The split-half cosine and the shuffled-sign coherence both rest on estimates that share one control set, so
+  neither is independent validation of a shared response.
+- **The 5%-FDR screening FAILURE stands.** The pilot that follows (Bill's override, 10-24) is exploratory.
+
+`IGVFFI0206LUDV` (`srEF/hcasmc_de_profile.py`, `srEF/hcasmc_screen.py`, `srEF/hcasmc_expr_fix.py`; outputs in
+`srEF/hcasmc/`). The table has 52,970,179 rows: 971 targets x 60,844 genes, with SCEPTRE log2FC / p / adjusted p,
+a `significant` flag and a `type` column (`Indirect_targeting` 52.9M, `Direct_targeting` 431, untyped 66,624).
+**Zero-effect / p = 1 rows are untested placeholders, not null tests.**
+- They are 94.6% of rows.
+- 56,692 of the 60,844 genes are never tested for any target.
+- SCEPTRE tested a median of 2,949 genes per target (q10 2,817, q90 3,049), all among the expressed genes: mean
+  0.089 UMI per cell vs 0.000 for untested genes.
+- The real tests have spread p-values (1st / 10th / 50th / 90th percentiles 0.0045 / 0.088 / 0.488 / 0.90).
+**Targets:** all are promoter / TSS (the library targets TSSs). The 3 without a gene ID (WDR61, SKIV2L, C16orf91)
+are renamed genes, not enhancers.
+**Data quality is good:**
+- median 5,005 UMIs and 2,455 genes per cell (2.6x U-87 MG);
+- on-target knockdown: 169 of the 205 testable own-gene tests are significant; median log2FC -1.76; 99% negative.
+**Trans effects** (perturbed gene excluded):
+
+| targets | tested trans genes (median) | significant (median / mean) | none | >= 1 | >= 10 | q90 / max |
+|---|---|---|---|---|---|---|
+| all 968 | 2,949 | 2 / 8.5 | 21.3% | 78.7% | 12.3% | 13 / 527 (NSRP1) |
+| 33 D/E/F-overlapping | 2,965 | 2 / 6.9 | 18.2% | 81.8% | 15.2% | 22 / 70 |
+
+- Significant trans hits: 8,275 across 2,209 genes; |log2FC| median 0.59, q90 1.80; 62.7% up.
+- Strongest targets are general machinery: NSRP1, CTR9, SEC61A1, SRSF3, SF3A1, ZC3H18, SRF, PRPF6.
+- Direction: the 795 genes significant in >= 3 targets are one-signed well beyond a shuffled-sign null (coherence
+  0.669 vs 0.395; 352 genes fully one-signed). This suggests a shared response.
+- The split-half cosine of mean trans log2FC (0.988) is NOT interpretable: every SCEPTRE estimate uses the same
+  control cells.
+**Pre-registered criterion** (median >= 10 AND >= 50% with >= 1): median **2**, so it **FAILS** (the second part,
+78.7%, passes). Caveat: SCEPTRE applies one BH correction across ~2.9M pairs and tests only ~3k expressed genes per
+target. That is stricter than the scorer's per-target Wilcoxon (Jurkat 62, HepG2 92, H1 120), so the gap is partly
+method. The rule was fixed in advance and is kept: **the guide-recovery pilot is not started.** Running it anyway
+would be Bill's override.
+Context for that call: HCASMC has ~250 control guides, so far more control cells than U-87 MG's 1,182, which favours
+a stable shared-response estimate with disjoint controls. The pilot costs one sublibrary of guide FASTQs
+(~15.6 GB) plus the seqspec-driven guide calling and validation.
+
+**U-87 MG (E), recorded as Bill specified:**
+- It fails the present vehicle-only shared-response estimator: mean profile difference against disjoint control
+  halves, fold cosine 0.04.
+- It cannot be scored in the six-metric composite setup at its depth (no measurable reference DE).
+- This does not rule out other uses: drug-condition contrasts, kinase-group pooling, other estimators, or a
+  different scoring design.
+- The verified dataset is preserved: `srEF/u87_v2/` (authors' RDS export, validation, fixtures, generics) and
+  `~/vcc-data/raw/sciplex_gxe_GSE225775/`.
+
+**Other D/E/F breadth candidates (readiness from metadata only; nothing downloaded):**
+- **THP-1** (GSE221321): processed h5ad (~1.1 GB per conventional arm), per-cell perturbation tables (guide calls
+  present) and FR-Perturb effect sizes (~60 MB). Cells are PMA / LPS-stimulated macrophages; 18 D/E/F targets.
+  Depth and cells per target need the h5ad.
+- **DLD-1** (GSE337988): CellRanger matrices per channel plus `crispr.umi_correct.h5` guide UMI counts (calls not
+  made). The scaled design is deliberately high-MOI (multi-guide cells). Pilot DE matrices cover only 35 genes;
+  26.5 GB raw tar; 75 D/E/F targets.
+- **iPSC-CM TFs** (IGVF `IGVFDS6332VCTO`): cell-by-guide matrix (71 GB pkl), cell-by-gene h5ad (113 GB), UMI matrix
+  (4.6 GB), global DE tables (1.9-2.1 MB); 71 TF targets.
+- None is an E or F lineage. DLD-1 + iPSC-CM are the coverage route (128 targets, unmatched lineages).
+
+**Harness fixed: production-parity sources.**
+- `de_calibration_experiment.py --breadth 1` (`source_weights()`) adds f23a's recorded `--extra-sources` (Whitehead
+  H1 1, VCC2025 H1 2, TeloHAEC 1, RPE1 1, K562-essential 1, Nadig Jurkat 1, Nadig HepG2 1; read from f23a's
+  `pipeline.json`), then the context's boosts, then its leak-free `drop` set.
+- Default 0 = the 8 base sources, as every earlier fixture result.
+- Test `tests/test_fixture_source_weights.py`; 140 tests pass.
+- Any candidate comparison that could justify changing f23a uses `--breadth 1`.
+
+## 2026-10-24 (Claude, 06:14 UTC) — F: HCASMC SCEPTRE feasibility screen PRE-REGISTERED (Bill approved IGVFFI0206LUDV)
+
+Bill approved IGVF `IGVFFI0206LUDV` (global DE per element, 1.53 GB, 2026-04-13) plus the metadata and format
+documentation needed to read it. f23a stays counted.
+**This is a feasibility screen only.** SCEPTRE pools every sublibrary, and its test is not the competition's
+Wilcoxon. It cannot show that a held-out, challenge-scored fixture will have enough power, or that an average
+shared response with disjoint controls will be stable.
+**Criterion, fixed before reading the table:**
+- Measurable: among promoter / TSS-targeting perturbations, median >= 10 significant trans genes (the perturbed gene
+  itself excluded) at the table's FDR / q-value < 0.05, AND >= 50% of perturbations with at least one.
+- Reference points: Jurkat 62, HepG2 92, H1 120 in the scorer's Wilcoxon tables; U-87 MG vehicle 0.
+- Pass: develop a guide-recovery pilot on ONE sublibrary (~15.6 GB), chosen by technical criteria (cell count,
+  seqspec completeness), and validate it before expanding. Fail: the HCASMC route closes for F.
+**Reported regardless of the criterion:**
+- tested-gene coverage, significant counts, effect sizes, expression and sample-size metadata, across all targets
+  and across the 33 D/E/F-overlapping targets;
+- promoter vs distal-enhancer targets, if the table distinguishes them;
+- what zero-effect / p = 1 rows are (completed null tests or skipped pairs);
+- whether significant trans responses share a direction across perturbations.
+
+## 2026-10-23 (Claude, 23:10 UTC) — E: U-87 MG data VERIFIED but cannot evaluate E (reference effects unmeasurable); F requirements assessed
+
+**Milestone 2 attempt for E.**
+- Heads were built on both verified folds, f23a-style: VM1 on 254 / 238 rows, with support growing from ~9.5k to 18.5k
+  genes; epithelial generic flips 5.7-5.8% of live entries; DH1 filled 1 / 6 silent rows; DC2 used the production
+  FINAL model (`srEF/run_E.sh`, logs in `u87_v2/logs/`).
+- The official scorer then **refused the baseline on both folds:** `expr_mse_unbiased_capped_norm`: the sum of
+  `expr_distance_unbiased` over 260 targets is -0.4887, "no measurable aggregate effect at this cell depth".
+- The scorer's own Wilcoxon table for the fold-0 reference (`srEF/u87_ref_effects.py`):
+
+| reference | significant DE genes per target (median) | targets with none | own-gene knockdown significant |
+|---|---|---|---|
+| U-87 MG vehicle, fold 0 (260 kinases) | **0** (mean 0.6) | **79.6%** | **5 of 185** (median log2FC -1.57) |
+| H1 (97) | 120 | 0% | 94 of 94 |
+| HepG2 (42) | 92 | 9.5% | 35 of 42 |
+| Jurkat (20) | 62 | 10% | 16 of 20 |
+
+**Conclusion for E** (Milestone 1 met; Milestone 2 not achievable with this dataset):
+- At sci-Plex depth (nuclei, ~1,900 UMIs, ~77 cells per kinase), vehicle kinase knockdowns in U-87 MG produce almost
+  no detectable transcriptional response.
+- So this dataset supports neither a shared-response estimate (fold stability 0.04) nor a DE-based evaluation.
+- **E keeps the epithelial generic for lack of a usable test, NOT because epithelial was shown better.**
+- Revising rather than extending: no filtering of targets by response, and no scorer change. The U-87 MG vehicle
+  route is closed for E.
+
+**F requirements (metadata only; nothing downloaded):**
+- No processed IGVF file holds per-cell guide calls.
+- Guide capture is in a per-sublibrary "gRNA sequencing" auxiliary set. For example, `IGVFDS1919DNJY` (sublibrary
+  3A) has R1 6.8 GB + R2 8.8 GB + a seqspec YAML (1.5 KB). The paired RNA reads are 265 GB per sublibrary, but are
+  not needed because the expression matrix already exists.
+- About 14 sublibraries, so roughly 220 GB of guide FASTQs (estimated from one).
+- Workflow: seqspec-driven barcode / UMI parsing, guide matching to IGVF's list (`IGVFFI9546UECF`), per-cell UMI
+  counts and assignment, then a join to the expression matrix's Parse well IDs.
+- **Cheap check first, to avoid repeating the U-87 MG trap:** IGVF's per-element global DE table (`IGVFFI0206LUDV`,
+  1.53 GB, 2026-04-13; older version `IGVFFI5886OWOF`, 0.99 GB) shows whether HCASMC perturbations have measurable
+  transcriptome-wide effects. Needs Bill's approval.
+
+**Code (uncommitted, all additive):**
+- `de_calibration_experiment.py`: U87MG fold contexts; `--generic-file` / `--generic-key`.
+- `dc2_production_confidence.py`: FINAL-model alias for the U87MG contexts.
+- `fixture_v7_predictions.py`: U87MG held-out entries.
+- Tests pass (138).
+
+## 2026-10-23 (Claude, 22:50 UTC) — E RECOVERY (Bill: E first, evidence milestones, no wall-clock cap): Milestone 1 VERIFIED
+
+Bill authorised the authors' processed object and an isolated reader. HCASMC (F) is paused until E's pipeline is
+established. f23a stays counted; no build or submission without evidence and his approval.
+**Tooling:**
+- rds2py 0.10.6 (isolated venv) cannot parse the object: "could not resolve the parent environment (249)" in the
+  `assays` reference-class environment. That is a reader limitation, not a data problem.
+- The isolated R env at `~/vcc-data/tools/r-env` works: micromamba 2.0.5; r-base 4.5.3, r-monocle3 1.4.27,
+  SingleCellExperiment 1.32.0, SummarizedExperiment 1.40.0, Matrix 1.7-5, data.table 1.18.6.1.
+- Export: `srEF/rds_export.R` -> `srEF/u87_v2/rds_export/` (U87MG colData, rowData, vehicle raw counts).
+
+**The authors' object** (`GSM7056149_sciPlexGxE_2_preprocessed_cds.list.RDS.gz`, 3.6 GB):
+- A list of cell_data_set objects: A172 335,088, T98G 325,455 and U87MG 328,756 cells, each x 58,347 genes, with
+  integer raw counts.
+- U87MG colData: treatment (vehicle 63,149; lapatinib 99,968; nintedanib 82,852; trametinib 32,280; zstk474
+  50,507), dose, replicate (130,970 / 197,786), hash fields, `PCR_plate` (A-D), `P5_cell`, `new_cell`, and guide
+  fields `gRNA_id`, `gene_id`, `guide_number`, `gRNA_maxCount`, `gRNA_topRatio` (53,154 cells without a guide).
+
+**Validation against the authors' assignments** (`srEF/m1_validate.py` -> `u87_v2/m1_validation.json`):
+- Hash: my GEO reconstruction found 328,599 of 328,756 cells; 328,598 agree on cell line, treatment, dose and
+  replicate.
+- Guide join with the documented key (RNA `new_cell` = PCR letter + `P5_cell`; guide plates A<->01E, B<->02E,
+  C<->03E, D<->04E, Bill's correction):
+  - all 238,788 single-guide cells found; same top guide for 238,720 (99.97%); same top read count for all;
+    0 duplicate keys. The remaining gene-name differences are control naming (random_region_N vs "random").
+  - **Negative control** (rotated letters): 59.5% of keys still "found" (suffix collisions), but the same guide
+    for only 8.4% and the same read count for 1.8%. The check can fail.
+- Raw counts: gene order identical (RDS rowData = GEO gene.annotations); 500 of 500 cells have identical count
+  vectors.
+- My first pass kept the plate number instead of the letter. It stays excluded and marked INVALID.
+
+**Authoritative counts and gates** (the authors' definitions: `guide_number == 1`; `gRNA_maxCount >= 5`, their
+control threshold; controls = NTC + random-region, as their Notebook 5 pools them):
+- Vehicle cells 63,149. Single-guide vehicle cells: 42,648 (replicate 1 17,617 / replicate 2 25,031; median
+  1,923 UMIs).
+- Controls 1,182 (NTC 701, random 481).
+- 522 kinases: 511 with >= 25 cells, 498 with >= 40; median 77 cells.
+- **Pre-registered gates PASS** (>= 200 kinases with >= 25 cells; >= 300 controls; NTC alone also >= 300).
+
+**Verified fixtures** (`srEF/u87_v2_build.py` -> `u87_v2/fixtures/U87MG-fold{0,1}`, `u87_generics_v2.npz`,
+`build_summary.json`):
+- 42,648 single-guide vehicle cells; final axis 18,141 of 18,533 genes (392 missing).
+- Controls (NTC + random, stratified by replicate and type) split into four disjoint roles: estA 297, estB 297, visible
+  295, reference 293.
+- Folds by symbol-root family. Destinations are every kinase with >= 25 cells, capped at 150 cells by seeded sampling
+  (never by response): fold 0 has 260 kinases (7 on the D/E/F panel, 21,007 cells); fold 1 has 251 (14 on the panel,
+  20,025 cells).
+
+**U87MG generic: the stability gate FAILS with independent controls** (fold generics from 254 / 239 non-panel kinases):
+- fold 0 (estA) vs fold 1 (estB): cosine **0.040** (gate >= 0.5);
+- replicate 1 vs 2: 0.25; odd vs even guides: 0.23;
+- the difference between the two control halves has 1.88x the generic's norm (cosine with the generic -0.02);
+- by control-expression bin, fold agreement is 0.01-0.08 up to CPM 1000, and 0.18 on the 63 genes above that.
+In vehicle U-87 MG, a shared response to kinase knockdown is not detectable above the sampling noise of ~300 shallow
+control nuclei (median ~1,900 UMIs). The first pass's 0.94-0.99 was entirely shared-control artefact. **Per the
+pre-registration the U87MG generic stops as a candidate.** This is a property of the data and estimator, not an
+ingestion failure, and it is NOT evidence for the epithelial generic.
+
+**E comparison that remains** (amended plan, item 1: no generic may win one context independently):
+- Arms, f23a-style: epithelial generic 0.4 vs none (0.0), on both held-out U-87 MG fixtures.
+- Configuration: production cell blend; DH1 fallback on; VM1 unmasked, with v7 trained by
+  `fixture_v7_predictions.py` on the fixture's visible controls (nothing held out: U-87 MG is in no corpus screen);
+  DC2 = production FINAL model (it never saw these data); nb_lib emission; official scorer; seeds 0 / 1. jz-l1opt
+  reported alongside.
+- **Decision fixed now:** none replaces epithelial for E only if it beats epithelial by >= +0.003 (harness-scaled, mean
+  over folds x seeds) and is positive in every fold x seed. Otherwise E keeps epithelial.
+- Reported with no decision weight: all six members and raw values, results without the 21 panel kinases, and per-fold
+  / per-seed spread.
+
+## 2026-10-23 (Claude, 20:55 UTC) — SR-EF ENDED before the hard stop: neither E nor F is evaluable from the public files; no change to E or F
+
+**Budget accounting** (start 15:35, hard stop 21:35): two download-approval questions waited 15:37-18:38 and
+18:53-20:17, about 4h25m of the 6 h. Work time was about 1h35m. No production build and no submission; f23a stays
+counted.
+
+**E (U-87 MG, GSE225775): not evaluable within the budget; recommendation: keep E's current generic (epithelial).**
+- The vehicle cells are identifiable: 126,030 hashed U87MG vehicle cells, via the hash whitelists.
+- The RNA <-> guide cell join cannot be rebuilt from the GEO tables. The RNA library uses 48 PCR tokens, the guide
+  library 4 (letters A-D <-> 01E-04E), and barcode suffixes collide across RNA plates.
+- My first-pass numbers were INVALID (wrong key) and are withdrawn: 54 kinases with >= 25 cells, 149 controls,
+  knockdown median -0.40, stability 0.94-0.99. The stability check in that pass also could not fail, because every half
+  shared one control profile.
+- Next time: the authors' joined object (`preprocessed_cds.list.RDS.gz`, 3.6 GB) plus an R / RDS reader (none
+  installed); needs Bill's approval.
+- No comparison on the current configuration exists for E, so under the 10-23 standard E stays as it is.
+
+**F (HCASMC-hTERT, IGVF): not evaluable within the budget; recommendation: keep F's current generic (epithelial).**
+- Neither approved file holds per-cell guide calls. `IGVFFI5999NXAF` (42.9 GB) is expression only: 955,600 cells x
+  62,710 genes, mapping to 18,117 of 18,533 final-axis genes. `IGVFFI9007DBZO` (87.3 GB) adds normalised expression,
+  PCA / UMAP and leiden clusters (obs: `bc_wells`, `gene_count`, `leiden`, `mread_count`, `sample`, `species`,
+  `tscp_count`), again with no guide information, despite the content type "cell by gene and guide matrix".
+- The input measurement sets (14 sublibraries) hold only raw FASTQ reads plus a seqspec. Per-cell guide labels would
+  need guide calling from raw reads. That is out of scope for this budget, so no gate, knockdown, stability or scored
+  arm could run.
+- The per-element global DE tables (`IGVFFI0206LUDV` 1.5 GB, `IGVFFI5886OWOF` 0.99 GB; not downloaded) could estimate a
+  generic direction, but not support a held-out, cell-level scored comparison.
+- No comparison on the current configuration exists for F, so F stays as it is.
+
+**What this leaves (each item needs Bill's approval before any action):**
+- E: the authors' joined U87MG object (3.6 GB RDS) plus R or an RDS reader, then the pre-registered SR-EF design as
+  amended.
+- F: guide calling from HCASMC's guide-library FASTQs (Parse / seqspec). That is a multi-hour pipeline task, not a
+  quick test.
+- Neither is a quick win. The E/F epithelial generic remains the configuration's weakest-supported piece, and
+  nothing tested today replaces it.
+
+**Disk:** 129 GiB of raw data were added on the SATA SSD (`~/vcc-data/raw` is on /dev/sda1, the scidrive, not the NVMe):
+`sciplex_gxe_GSE225775` 7.1 GiB, `igvf_hcasmc_IGVFFI5999NXAF` 122 GiB. The two IGVF files carry no guide labels. They are kept
+untouched pending Bill's choice: keep, move to scidrive, or delete.
+**Scripts and outputs:** `campaign/20261023/srEF/` (assignment, index, token-map and inspection scripts; the invalid
+U87MG first pass under `u87/`, kept for the record and marked invalid here).
+
+## 2026-10-23 (Claude, 15:40 UTC) — SR-EF STARTED 15:35 (hard stop 21:35); evaluation plan AMENDED by Bill before any run
+
+Bill approved SR-EF (15:35) and the downloads: GSE225775 UMI matrix 6.04 GB + cell annotations 115 MB; IGVF HCASMC
+`IGVFFI5999NXAF` 42.9 GB. f23a stays counted. No production build or submission is authorised by this experiment.
+- Also fetched, to read the matrix (disclosed): `gene.annotations` (430 KB) and `gRNASampleSheet` (28 KB).
+- **Blocked on Bill:** sci-Plex keeps cell line, drug, dose and replicate in `hashTable.out` (724 MB) plus
+  `hash_sample_sheet` (9 KB) and whitelists (6 KB), and guide assignments in `gRNATable_reads.out` (656 MB). The approved
+  annotation file has only barcodes. These ~1.38 GB were not in the approval, so I asked before downloading them.
+
+**Progress, 18:53 UTC** (the approval question for the U87MG assignment files waited ~3 h, 15:37-18:38; budget
+clock unchanged; hard stop 21:35):
+- **U87MG (E): not evaluable within the budget; no E conclusion, and E stays unchanged.**
+  - The data are present: 126,030 hashed vehicle cells, from the hash whitelists (oligo -> line / treatment / dose /
+    replicate).
+  - The RNA <-> guide cell join cannot be rebuilt from the GEO tables. The RNA library carries 48 PCR tokens
+    (plates 01-12 x letters A-D); the guide library carries 4 (01E-04E, which correspond to letters A-D). Barcode
+    suffixes collide across RNA plates: wrong plates still match ~60% of cells, and the best plate ~78%.
+  - My first pass dropped the token letter, which is wrong. Its numbers are INVALID and are not a gate result: 54 kinases
+    with >= 25 cells, 149 controls, knockdown median -0.40, and stability cosines 0.94-0.99. Those cosines also could not
+    fail as built, because every half subtracted the same control profile.
+  - The authors join on a `new_cell` key built from fields that are not in the GEO tables. Their joined object
+    (`preprocessed_cds.list.RDS.gz`, 3.6 GB, R) was not approved or fetched.
+- **HCASMC (F):** `IGVFFI5999NXAF` is expression only (955,600 cells x 62,710 Ensembl genes, CSR, median ~1,870
+  genes per cell) and holds no guide assignments. Per-cell guide labels are only in the annotated h5ad `IGVFFI9007DBZO`
+  (87.3 GB). The per-element global DE tables (`IGVFFI0206LUDV` 1.5 GB, `IGVFFI5886OWOF` 0.99 GB) could estimate a
+  generic but not score one. Asked Bill about the h5ad.
+
+**Amended plan** (Bill, 15:3x, replacing the 15:19 acceptance section where they differ):
+1. **Separate decisions for E and F.** Each context's question is decided on its intended held-out destination:
+   - E: candidates are the U87MG generic and no generic (0.0), each against the current epithelial generic, on the
+     held-out U87MG vehicle fixture.
+   - F: candidates are the HCASMC generic and no generic, each against epithelial, on the held-out HCASMC fixture.
+   - A candidate replaces epithelial for its context only if it beats epithelial by >= +0.003 (mean over folds x seeds)
+     and is positive in every fold x seed. A generic candidate must also beat none by >= +0.003. None may win one
+     context independently of the other.
+2. **Unrelated destinations are transfer diagnostics, not vetoes.** This covers the U87MG generic on HCASMC, the HCASMC
+   generic on U87MG, and any candidate on HepG2 / RPE1. U87MG's limitation is reported explicitly: its library is
+   kinases only, and moving it to HCASMC changes both lineage and target composition. That test cannot isolate
+   kinase-panel bias, and E's result speaks for kinase targets (21 of the 300 D/E/F targets are kinases).
+3. **Disjoint controls, group folds, batch and guide checks, representative targets:**
+   - Non-targeting control cells are split three ways, stratified by replicate / batch: generic estimation; the
+     fixture's visible (emission) controls; and the fixture's reference controls. No control cell serves two roles.
+   - 2 folds by target family (symbol-root families such as MAP2K*, MAPK*, AKT*, so paralogs stay together),
+     assigned deterministically.
+   - Destination = every perturbation in the held-out fold that meets the cell-count minimum (U87MG >= 25 vehicle
+     cells, HCASMC >= 40). No selection on knockdown or response; knockdown rates are reported.
+   - D/E/F panel genes are left out of every estimation fold, and destination results are reported with and without
+     them.
+   - Checks: generic stability across replicates / batches (U87MG replicate 1 vs 2; HCASMC sublibrary halves) and
+     across guides (odd vs even guides), each reported as a cosine.
+4. **Primary comparison in the f23a-style configuration:**
+   - Production cell blend, VM1 as in f23a where the v7 prediction for the new context can be produced, DC2 sizes
+     (production model, which never saw these data), nb_lib, 4,000-equivalent calls. Unrelated components are frozen.
+   - Final gene axis where measured; missing genes are reported.
+   - Raw metrics are reported alongside scaled ones; clipped or degenerate members are flagged.
+   - Any deviation forced by time is recorded before scoring.
+5. **U87MG first; HCASMC must not delay it.** Download limits and the 21:35 hard stop are kept. If only U87MG
+   finishes, E's evidence is reported and F stays unchanged.
+
+The minimum-improvement criteria on the intended destination are kept. Results, uncertainty and a separate
+recommendation for E and for F come before any production build.
+
+## 2026-10-23 (Claude, 15:19 UTC) — Bill: f23a stays counted, f23b not submitted; the categorical rule is REPLACED by one evidence standard
+
+Bill (10-23): keep f23a (`dQwyCmGvietAwU0CXVid`) as the counted entry; do not submit the staged jz-l1opt f23b. The
+paired results support retaining DC2:
+- it beats jz-l1opt on both seeds in all eight reported views;
+- on H1 parity unmasked, its advantage over R1 (the configuration staged in f23b) is +0.00487 (+0.00516 / +0.00458 by
+  seed).
+
+**The standard for the rest of the Final Phase** (replaces the categorical rule of the 06:45 entry, section 5):
+- Leaderboard history guides priorities: which categories to try first, and how far to trust a proxy (the audit's
+  transfer ratios).
+- Comparisons on the current configuration decide whether a replacement is justified. A piece in the counted entry stays
+  unless a comparison on the current configuration favours its replacement. A new piece enters only when such a
+  comparison favours it.
+- The same standard applies to DC2, VM1 and LG1, with no one-off exceptions.
+- Comparisons are read paired by seed and per member. Independent biology is counted separately from repeated views: H1,
+  HepG2 and Jurkat are three independent pieces of evidence; masked / unmasked heads and Jurkat-20 / -32 are repeated
+  views of them.
+
+**Applied now:**
+- **DC2** retained: the current-configuration comparison favours it (above).
+- **VM1** retained on its current-configuration comparisons (VM1 and VMLG, 10-22).
+- **LG1** retained. D passed its bar; E/F failed its pre-registered no-harm condition on HEK293T (an fid-anchor
+  artefact) and is kept by Bill's 10-22 override. E/F is the piece with the weakest current-configuration support,
+  which makes it the target of the next experiment (below).
+- f23b stays staged (`submissions/20261023_claude_final_dh_lg_vm_jz/`, sha `485604479e8d...`), marked not to submit.
+  The 10-23 quota stays at 1 of 2 used. Nothing is built or submitted to use the slot.
+
+### Diagnostic pass (15:40; existing outputs only, nothing rerun)
+**1. DC2 vs jz-l1opt on f23a-like heads, paired by seed** (harness-scaled DC2 minus jz-l1opt as built; tables in
+`campaign/20261023/f23b_check/`):
+
+| biology (views) | overall by seed | nmae | fid | reach | jac | pds |
+|---|---|---|---|---|---|---|
+| H1 parity, unmasked head | +0.0052 / +0.0035 | +0.0195 / +0.0194 | +0.0099 / +0.0087 | +0.0022 / -0.0064 | -0.0008 / -0.0007 | +0.0002 |
+| H1 parity, masked head | +0.0024 / +0.0019 | +0.0121 / +0.0121 | +0.0118 / +0.0115 | -0.0087 / -0.0113 | -0.0004 / -0.0002 | -0.0007 |
+| HepG2 (2 heads) | +0.048 to +0.053 | +0.113 to +0.123 | +0.089 to +0.101 | +0.069 to +0.109 | +0.003 | 0 to +0.0015 |
+| Jurkat (Jurkat-20 / -32, 2 heads each) | +0.021 to +0.030 | +0.047 to +0.071 | +0.022 to +0.051 | +0.032 to +0.087 | -0.003 to +0.0003 | 0 to +0.006 |
+| RPE1 (LG1 head without VM1; 10-22 DM4 run) | +0.0334 / +0.0343 | | | | | |
+
+- The mse member is pinned at 0 in every fixture view, so it carries no information here. K562 has no DC2 run.
+- **Independent biology: four** (H1, HepG2, Jurkat, RPE1). The eight f23a-like views are repeated views of three of
+  them.
+- nmae changes by <= 0.0003 between seeds. reach is the noisy member: on the H1 unmasked head it changes sign
+  between seeds.
+- **VM1 under the same standard** (unmasked minus masked, same heads, paired by seed):
+  - DC2 sizing: H1 +0.0092 / +0.0093, HepG2 -0.0031 / -0.0034, Jurkat-20 -0.0031 / -0.0020, Jurkat-32 -0.0057 /
+    -0.0024.
+  - jz-l1opt sizing: RPE1 -0.0042 / -0.0046, K562 +0.0019 / +0.0013.
+  - Mixed by biology. H1, the only full-axis view (the shape of D/E/F's axis), favours unmasked, so no
+    current-configuration comparison favours replacing it.
+- vs R1 (f23b's configuration) on H1 parity unmasked: +0.00516 / +0.00458 (nmae +0.020, fid +0.012 / +0.011, reach
+  -0.001 / -0.004).
+
+**Magnitude by correctness** (H1 parity unmasked, matched head; DC2 and jz-l1opt share every finished sign; entries that
+are reference-DE, live and tested; the last three columns are mean L1 error):
+
+| group | n | sign accuracy | DC2 / jz size, right sign | DC2 / jz size, wrong sign | jz | R1 | DC2 |
+|---|---|---|---|---|---|---|---|
+| all live | 64,469 | 0.705 | 1.069 | 0.946 | 0.2967 | 0.2967 | 0.2920 |
+| support (masked twin non-zero) | 59,032 | 0.712 | 1.079 | 0.971 | 0.2768 | 0.2767 | 0.2728 |
+| newly filled by v7 | 5,437 | 0.631 | 0.976 | 0.790 | 0.5138 | 0.5141 | 0.5006 |
+| ... with ncov 0 | 137 | 0.445 | 0.523 | 0.456 | 0.5670 | 0.5661 | 0.5403 |
+| ... with ncov >= 1 | 5,300 | 0.636 | 0.985 | 0.803 | 0.5124 | 0.5127 | 0.4995 |
+| flipped by the shared response | 9,496 | 0.527 | 1.022 | 0.918 | 0.3890 | 0.3871 | 0.3841 |
+
+- In every group DC2 gives right-sign predictions relatively larger sizes and wrong-sign predictions smaller ones.
+- The separation is strongest on the newly filled v7 entries: wrong-sign entries shrink 21%, right-sign 2%. The ncov-0
+  fills, whose signs are right only 44.5% of the time, are halved.
+- Mean L1 error on reference-DE entries falls 1.6%.
+- This fits DC2's lead growing with VM1, since VM1 adds fills for DC2 to discount, but it does not establish the full
+  score difference: fid and reach move through the emitted cells and the call order. Sizing before vs after the
+  shared-response flips is a plausible contributor, not the whole explanation.
+
+**2. ncov == 0 newly filled entries under DC2: not material, so no ablation.** (Entries with |jz| < 1 and ncov >= 1
+are left untouched.)
+- H1 parity: 4,204 entries (0.4% of live tested). 10 of 388,000 calls. P2 0.394 vs 0.629 on the support; |L| 0.178 vs
+  0.372 under jz-l1opt.
+- D/E/F: 10.1-12.1k entries per context (0.35-0.42% of live tested). P 0.345-0.354 vs 0.62 on the support; |L| 0.150-
+  0.153. They hold 0.20-0.25% of the size mass and 38-141 of 1.2M calls.
+
+**3. Breadth correction:** HCASMC has not been tested; "+0.003" was a target-overlap heuristic (15:10 entry and the
+report corrected). The two uses are distinct. As a corpus source, HCASMC reaches only the 33 targets it covers. As a
+shared-response generic, one direction acts on all 300 E/F targets through sign flips, so its reach is not limited
+by target overlap. That use is untested.
+
+### PROPOSED next experiment SR-EF (not started; needs Bill's go-ahead and approval of the downloads)
+**Question:** is there a reliable lineage-matched shared response for E and/or F that beats both the current epithelial
+generic and no generic (0.0)?
+
+**Data:** GSE225775 (sci-Plex-GxE), UMI matrix 5.6 GB + cell annotations 110 MB. IGVF HCASMC-hTERT `IGVFFI5999NXAF`,
+42.9 GB (second arm).
+
+**Phase 0, feasibility gates** (a candidate that fails a gate stops there):
+- U87MG: vehicle cells only, all eight drug conditions excluded. At least 200 kinases with >= 25 vehicle cells and a
+  negative on-target log2 ratio; at least 300 non-targeting vehicle cells.
+- HCASMC: at least 300 perturbations with >= 40 cells and on-target knockdown.
+- Each fixture's anchors must be non-degenerate (unlike HEK293T's fid); otherwise that member is reported raw only.
+- Generic stability: the generics estimated on the two folds must agree at cosine >= 0.5 on tested genes.
+
+**Held-out perturbations:** 2-fold cross-fitting. The generic from one fold is scored only on the other fold's
+perturbations, and vice versa.
+
+**Kinase-panel bias protection** (U87MG):
+- Folds are assigned by kinase group (Manning groups, balanced), so no held-out kinase has close paralogs in its
+  estimation fold.
+- The 21 D/E/F panel kinases are left out of every estimation fold; destination results are reported with and without
+  them.
+- The U87MG generic must also not hurt on the HCASMC destination (non-kinase genes).
+- Report its cosine with the epithelial and HCASMC generics.
+
+**Arms:** strength 0.4 as in production: none (0.0) | epithelial (current) | U87MG generic | HCASMC generic.
+- Sizes: production DC2 (its model never saw these data), with jz-l1opt reported alongside.
+- Official scorer, nb_lib, seeds 0 / 1.
+- Destinations: the two new held-out fixtures. No-harm views: HepG2 and RPE1.
+
+**Acceptance, fixed now** (per candidate):
+1. It passes its gates.
+2. On its own held-out destination it beats epithelial by >= +0.003 AND none by >= +0.003 (mean over folds x seeds),
+   positive in every fold x seed.
+3. On the other new destination and on HepG2 / RPE1 it is no more than 0.003 worse than epithelial.
+- A passing U87MG generic becomes E's candidate. A passing HCASMC generic becomes F's, and E's too only if it also passes
+  on the U87MG destination.
+- If nothing passes but none beats epithelial by >= 0.003 on both new destinations, the proposal is E/F at 0.0.
+- Any candidate build or submission still needs Bill's approval.
+
+**Fixed runtime:** 6 h wall clock after approval.
+- Downloads <= 1.5 h; if HCASMC's alone exceeds that, the run falls back to U87MG only (pre-registered).
+- Ingestion, fixtures and generics <= 2 h; scoring <= 2 h (<= 4 GPU streams); write-up <= 0.5 h.
+- Hard stop at 6 h: report the completed arms.
+
 ## 2026-10-23 (Claude, 15:10 UTC) — f23b BUILT and STAGED (not submitted): jz-l1opt, R1 edges; but DC2 beats jz-l1opt on all 8 fixture views of f23a-like heads
 
 ### 1. Edge check: R1, per the pre-registered rule
@@ -76,7 +3031,8 @@ the strict-rule alternative, staged and validated.
 **Breadth search** (side session; report `campaign/20261023/breadth_search/report.md`):
 - No lineage-matched public screen covers more than 33 of the 300 D/E/F targets (HCASMC-hTERT 33, the U87MG kinome
   screen 21, THP-1 18).
-- The HCASMC bar is drafted, not run; at most ~+0.003 even if it passed.
+- HCASMC has NOT been tested (bar drafted, not run). The report's "+0.003" scales BREADTH's +0.0117 by target
+  overlap (33 of 130): a heuristic, not a measured gain, and not an upper bound (corrected 15:40, Bill).
 - Unmatched coverage route: DLD-1 (75) + iPSC-cardiomyocyte TFs (71) = 128 targets.
 - Side finding (category 4, needs its own pre-registration): the glioma and HCASMC screens could give E and F
   lineage-matched generics in place of the epithelial one.
@@ -224,7 +3180,7 @@ the screen, mse 5-16x (sign from the own-gene-kept screen 4/4). DE fixtures (H1 
 sign held, and six sign errors (SHeg, S7, G3, NB, E7's forecast, r20b's reach member). Held-out source picks 0/6.
 Extrapolation past measured points 0/4.
 
-### 5. BINDING RULE for the rest of the Final Phase (Bill, 10-23)
+### 5. SUPERSEDED the same day (15:19 entry) by one evidence standard; kept as the record. Was: BINDING RULE (Bill, 10-23)
 From now until the Nov 5 deadline we ONLY pursue or ship changes from the board-proven categories that consistently
 matched the leaderboard, in the form the board measured:
 1. **Scorer-exact mechanics inside measured ranges:** B/claim calibrated to ~1.00 per context; carrier spread 0.3;

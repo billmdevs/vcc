@@ -97,6 +97,25 @@ def evidence(c, sources, targets, genes, with_identity=False):
             'ident': ident}
 
 
+# 10-24 (Bill: investigate reproducible near-tie ranks separately; the counted entry is NOT changed). 0 = production's
+# argsort rank, whose order among near-equal row norms (e.g. DH1 rows set to exactly the median norm) follows ~1e-8
+# float noise. > 0: values within this relative tolerance of their neighbour share the group's average rank.
+TNORM_TIE_RTOL = 0.0
+
+
+def tie_robust_rank(x, rtol):
+    """0-based ranks where consecutive sorted values closer than rtol * max(|x|, tiny) form one group (average rank)."""
+    x = np.asarray(x, dtype=np.float64)
+    order = np.argsort(x, kind='stable')
+    xs = x[order]
+    tol = rtol * max(float(np.max(np.abs(xs))) if len(xs) else 0.0, 1e-300)
+    breaks = np.flatnonzero(np.diff(xs) > tol) + 1
+    ranks = np.empty(len(x), dtype=np.float64)
+    for grp in np.split(np.arange(len(xs)), breaks):
+        ranks[order[grp]] = grp.mean()
+    return ranks
+
+
 def features(V, ev, log_cpm, nonzero, cis1k, cis10k, rows_t, rows_g):
     """The model's feature table at the (target index, gene index) pairs `rows_t`, `rows_g` (columns of V)."""
     sign = np.sign(V)
@@ -105,7 +124,7 @@ def features(V, ev, log_cpm, nonzero, cis1k, cis10k, rows_t, rows_g):
     order = np.argsort(np.argsort(absv, axis=1), axis=1)
     abs_pct = order / max(V.shape[1] - 1, 1)
     tn = np.linalg.norm(V, axis=1)
-    tnorm_pct = np.argsort(np.argsort(tn)) / max(len(tn) - 1, 1)
+    tnorm_pct = (tie_robust_rank(tn, TNORM_TIE_RTOL) if TNORM_TIE_RTOL > 0 else np.argsort(np.argsort(tn))) / max(len(tn) - 1, 1)
     jz = sign * ev['zsum'] / np.sqrt(np.maximum(ev['ncov'], 1.0))
     agree = np.where(sign > 0, ev['npos'], ev['nneg'])
     disagree = np.where(sign > 0, ev['nneg'], ev['npos'])

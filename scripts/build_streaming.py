@@ -41,7 +41,10 @@ def claim_ratio(block, context):
     counts = challenge.controls(context)
     counts = sp.csr_matrix(counts, dtype=np.float64)
     rng = np.random.default_rng(7)
-    sel = np.concatenate([rng.choice(counts.shape[0], 400, replace=False) for _ in range(40)])
+    # Fewer than 400 controls (fixture bundles only, 10-31: GSE294098 has 188 visible): draw with replacement. With
+    # >= 400 (every challenge context) the call and its random stream are unchanged.
+    small = counts.shape[0] < 400
+    sel = np.concatenate([rng.choice(counts.shape[0], 400, replace=small) for _ in range(40)])
     cap = float(np.mean(jackknife_correction(counts[sel], np.repeat(np.arange(40), 400), 40, TS)))
     claim = float((w * np.minimum(jk, cap)).sum())
     return {'B': B, 'claim_capped': claim, 'B_over_claim': B / claim,
@@ -65,15 +68,29 @@ def main():
     p.add_argument('--call-cpm-alpha', type=float, default=0.0,
                    help='if > 0, choose and order each target\'s calls by |call_lfc| x CPM^alpha (Wilcoxon power)')
     p.add_argument('--contexts', default='')
+    p.add_argument('--carriers', type=int, default=16,
+                   help='carrier cells per target (16 = every challenge build; 10-31: more only for shallow fixtures)')
+    # 10-31 (Bill): a candidate must END inside the tolerance; the shipped two-round loop could stop outside it.
+    # 11-01 (Bill): hard convergence is now the default, after the first HFF build pair silently shipped at
+    # B/claim 1.16 from a missing alpha_start. --no-require-tolerance restores the shipped lenient behaviour, which
+    # is the only way to reproduce a pre-11-01 build that ended outside tolerance; a build that converged is
+    # byte-identical either way. --max-rounds still defaults to the shipped 2, so nothing silently re-calibrates.
+    p.add_argument('--max-rounds', type=int, default=2, help='calibration rounds per context (shipped: 2)')
+    p.add_argument('--seed', type=int, default=0, help='emission seed (shipped: 0; fixtures pair seeds across arms)')
+    p.add_argument('--require-tolerance', action=argparse.BooleanOptionalAction, default=True,
+                   help='fail unless every context ends with |B/claim - target| <= tolerance (default: on)')
     a = p.parse_args()
+    if a.max_rounds < 1:
+        raise SystemExit('--max-rounds must be >= 1')
     alpha = {k: float(v) for k, v in (x.split(':') for x in a.alpha.split(','))}
     genes = challenge.axis().astype(str)
     targets = list(challenge.panel())
     contexts = list(a.contexts) if a.contexts else list(challenge.contexts())
-    report = {'emitter': dict(engine='emit', seed=0, calls=a.calls, push=0.6, grade=0.9, carriers=16,
+    report = {'emitter': dict(engine='emit', seed=a.seed, calls=a.calls, push=0.6, grade=0.9, carriers=a.carriers,
                               carrier_depth=1_000_000, carrier_exempt=20, base=a.base, carrier_spread=a.carrier_spread,
                               call_cpm_alpha=a.call_cpm_alpha),
-              'target': a.target, 'contexts': {}, 'inputs': {}}
+              'target': a.target, 'tolerance': a.tolerance, 'max_rounds': a.max_rounds,
+              'require_tolerance': a.require_tolerance, 'contexts': {}, 'inputs': {}}
     obs = None
     for i, ctx in enumerate(contexts):
         started = time.time()
@@ -85,21 +102,32 @@ def main():
         prio = load_effects(a.call_priority_dir / f'{ctx}.npz', targets, genes, key='priority') \
             if a.call_priority_dir else None
         report['inputs'][ctx] = {'cell': file_identity(cell), 'bulk': file_identity(a.bulk_dir / f'{ctx}.npz')}
+        if a.call_priority_dir:
+            report['inputs'][ctx]['priority'] = file_identity(a.call_priority_dir / f'{ctx}.npz')
         rounds = []
-        for rnd in range(2):
-            block = build_context(ctx, lfc, targets, genes, 'emit', 0, calls=a.calls, push=0.6, grade=0.9,
-                                  bulk_lfc=bulk * alpha[ctx], carriers=16, carrier_depth=1_000_000, base=a.base,
+        for rnd in range(a.max_rounds):
+            block = build_context(ctx, lfc, targets, genes, 'emit', a.seed, calls=a.calls, push=0.6, grade=0.9,
+                                  bulk_lfc=bulk * alpha[ctx], carriers=a.carriers, carrier_depth=1_000_000, base=a.base,
                                   carrier_exempt=20, call_lfc=call, carrier_spread=a.carrier_spread,
                                   call_cpm_alpha=a.call_cpm_alpha, call_priority=prio)
             m = claim_ratio(block, ctx)
             m['alpha'] = alpha[ctx]
             rounds.append(m)
             print(ctx, f'round {rnd}', json.dumps({k: round(v, 4) for k, v in m.items()}), flush=True)
-            if abs(m['B_over_claim'] - a.target) <= a.tolerance or rnd == 1:
+            if abs(m['B_over_claim'] - a.target) <= a.tolerance or rnd == a.max_rounds - 1:
                 break
             alpha[ctx] = alpha[ctx] * float(np.sqrt(a.target / m['B_over_claim']))
             del block
             gc.collect()
+        final = rounds[-1]['B_over_claim']
+        if a.require_tolerance and abs(final - a.target) > a.tolerance:
+            # alpha[ctx] is the alpha the final round was built from, so this is the loop's own update rule
+            # applied once more: the start value that would have converged. Printing it makes recovery mechanical
+            # instead of hand-computed (10-31: the 2.0008 that fixed the HFF arms was derived this way).
+            raise SystemExit(f'{ctx}: B/claim {final:.4f} is outside {a.target} +/- {a.tolerance} after '
+                             f'{len(rounds)} round(s); nothing more is written. Re-run with '
+                             f'--alpha {ctx}:{alpha[ctx] * float(np.sqrt(a.target / final)):.4f} '
+                             f'(or raise --max-rounds).')
         if float(block.X.max()) > 1_000_000:
             raise ValueError(f'{ctx}: a cell exceeds the count cap')
         if i == 0:

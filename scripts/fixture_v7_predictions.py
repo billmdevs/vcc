@@ -43,6 +43,12 @@ HELD = {'H1W': (None, frozenset({'vcc2025_h1_full'})),
         'JURKAT32': ('nadig_jurkat', frozenset({'nadig_hepg2', 'nadig_jurkat'})),
         # VMLG extra views (10-22): the fixture's own family out of hosts and sources
         'RPE1': ('replogle_rpe1', frozenset({'replogle_rpe1'})),
+        # SR-EF (10-23): U-87 MG is in no corpus screen; nothing held out
+        'U87MG_F0': (None, frozenset()), 'U87MG_F1': (None, frozenset()),
+        # THP-1 D proxy (10-24): in no corpus screen; nothing held out
+        'THP1_R1': (None, frozenset()), 'THP1_R2': (None, frozenset()),
+        # HEK293T robustness (10-24): the Orion lab out of hosts and sources, as DC2's model_HEK293T fold
+        'HEK293T': ('orion_hek293t', frozenset({'orion_hek293t', 'orion_hct116'})),
         'K562': ('replogle_k562_gwps', frozenset({'replogle_k562_gwps', 'replogle_k562_essential',
                                                   'viperturb_k562_filtered'}))}
 
