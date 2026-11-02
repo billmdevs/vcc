@@ -13,6 +13,7 @@ from pathlib import Path
 import argparse
 import gc
 import json
+import os
 import time
 
 import numpy as np
@@ -124,6 +125,16 @@ def main():
     # alpha. Off (the default) is every shipped build, byte for byte.
     p.add_argument('--cis-repair', action='store_true',
                    help='emit erased cis-neighbour entries at the H1 Flex spreading profile (O5); off = shipped')
+    # 11-02 (O8, JOURNAL 2026-11-02 07:07Z): in D/E/F one row per context (SLC30A1) has a metallothionein gaining 17-34%
+    # of the row's mass in the emitted profile (every board-scored A/B/C row <= 0.7%), and the shift it forces on every
+    # other gene is baked into the blend stage's normalised lfc. --mass-cap d caps any gene's mass gain at d per row of
+    # the emitted profile and renormalises the rest (`pooled_mass_cap.mass_cap_rows`); rows below d are untouched.
+    p.add_argument('--mass-cap', type=float, default=0.0,
+                   help='cap any single gene\'s gain of a row\'s emitted pooled mass at this share (O8); 0 = shipped')
+    # 11-02 (O9, JOURNAL 2026-11-02 07:18Z): with --mass-cap-evidence a runaway gain is capped only when its emitted log2 fold
+    # exceeds by > 1 the largest fold any covering corpus source measured for that (target, gene).
+    p.add_argument('--mass-cap-evidence', action='store_true',
+                   help='gate --mass-cap on source evidence (O9): supported gains are never capped')
     a = p.parse_args()
     if a.max_rounds < 1:
         raise SystemExit('--max-rounds must be >= 1')
@@ -155,11 +166,34 @@ def main():
             print(ctx, 'cis repair:', json.dumps(report['cis_repair'][ctx]), flush=True)
         if a.call_priority_dir:
             report['inputs'][ctx]['priority'] = file_identity(a.call_priority_dir / f'{ctx}.npz')
+        share, fmax = None, None
+        if a.mass_cap > 0 and a.mass_cap_evidence:
+            from pooled_mass_cap import source_max_fold
+            from panel_screen_v3 import BREADTH
+            from xcontext_gate import Corpus
+            corp = Corpus(Path(os.environ.get('VCC_CORPUS_DIR', str(Path.home() / 'vcc-data/corpus_xctx'))))
+            cn = {'viperturb_k562': 'viperturb_k562_filtered'}
+            srcs = sorted({cn.get(n, n) for n in BREADTH} & set(corp.screens))
+            fmax = source_max_fold(corp, srcs, targets, len(genes))
+            report.setdefault('mass_cap_evidence', {})[ctx] = {'sources': srcs}
+        if a.mass_cap > 0:
+            import anndata as ad
+            ctl = sp.csr_matrix(ad.read_h5ad(challenge.CHALLENGE / f'context_{ctx}.h5ad').X)
+            share = np.asarray(ctl.sum(axis=0)).ravel().astype(np.float64)
+            share /= share.sum()
+            del ctl
         rounds = []
         for rnd in range(a.max_rounds):
+            emit_bulk = bulk * alpha[ctx] if repair is None else np.where(repair[0], repair[1], bulk * alpha[ctx])
+            if a.mass_cap > 0:
+                from pooled_mass_cap import evidence_allow, mass_cap_rows
+                emit_bulk = np.clip(emit_bulk, -8.0, 8.0)
+                allow = evidence_allow(emit_bulk, fmax, 1.0) if fmax is not None else None
+                emit_bulk, touched = mass_cap_rows(emit_bulk, share, a.mass_cap, allow=allow)
+                report.setdefault('mass_cap', {})[ctx] = {'dmax': a.mass_cap, 'rows': [targets[i] for i in touched]}
+                print(ctx, f'round {rnd} mass cap {a.mass_cap}: rows touched', [targets[i] for i in touched], flush=True)
             block = build_context(ctx, lfc, targets, genes, 'emit', a.seed, calls=a.calls, push=0.6, grade=0.9,
-                                  bulk_lfc=(bulk * alpha[ctx] if repair is None
-                                            else np.where(repair[0], repair[1], bulk * alpha[ctx])),
+                                  bulk_lfc=emit_bulk,
                                   carriers=a.carriers, carrier_depth=1_000_000, base=a.base,
                                   carrier_exempt=20, call_lfc=call, carrier_spread=a.carrier_spread,
                                   call_cpm_alpha=a.call_cpm_alpha, call_priority=prio)

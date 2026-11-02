@@ -1,3 +1,204 @@
+## 2026-11-02 07:27Z — O9 RESULT: FAILS its bar -> RETIRED; the SLC30A1 risk is left as documented (stop rule)
+
+`scripts/o9_screen.py`, `campaign/20261102/o9/`. Production precondition met first: with production's sources O9
+touches only SLC30A1 in each of D/E/F (emitted +8.0 log2 vs the largest measured fold +4.74 (MT1X, D) / +5.81 (MT2A,
+E, F)) and no row of r21a's A/B/C. Screen, vs f24a's emission (O9 = alpha fixed; O9+B = alpha re-raised to restore the
+destination's total B, as the builder would):
+| set | destination | rows O9 touched | O9: d pds / d mse_off | O9+B: alpha, d pds / d mse_off |
+|---|---|---|---|---|
+| S | KOLF panel | CAND1, NAIF1, RBM18, SYVN1, TMEM79 | +0.00001 / **+0.000019** | 1.685, **-0.00033** / -0.000002 |
+| S | TeloHAEC panel | SYVN1 (SIN3B now exempt) | 0 / **+0.002836** | 1.672, +0.00036 / **+0.002729** |
+| S | Whitehead H1, VCC2025 H1 | none | 0 / 0 | 1.650, 0 / 0 |
+| C | KOLF resp | **SLC30A1**, HSPA5 | +0.00059 / -0.002269 | 1.895, +0.00065 / -0.003486 |
+| C | TeloHAEC resp | UPF2, HSPA5 | 0 / -0.001342 | 1.700, -0.00012 / -0.001564 |
+| C | HCT116, HEK293T, GWPS resp; VIPerturb | none | 0 / 0 | 1.650, 0 / 0 |
+- Bar (BOTH arms): O9 fixed-alpha S mse_off not raised **2/4 (needs 3/4) -> FAIL**; O9+B S 3/4 + 3/4 and C 6/6 + 6/6
+  would pass, and the SLC30A1 row improves again -- but both arms were pre-registered as gating, so O9 fails.
+- Reading: the evidence gate separates most artefacts from real gains (it exempted SIN3B, and every artefact row it hit
+  improved), but a real large gain that the sources happen not to measure (TeloHAEC panel SYVN1) is still capped, and
+  that costs mse. With three variants already tried on the same screens, more attempts would be selection, not evidence.
+**Decision (pre-registered stop rule): no further variant this campaign. f24a ships the SLC30A1 row exactly as f23cf
+did; the risk to E's mse member stays documented above (E 45% of pooled energy and of B in one row whose emitted
+metallothionein gain exceeds every measurement), with the KOLF held-out row (norm 61 vs truth 15) as the best estimate
+that it is an overshoot.**
+
+## 2026-11-02 07:18Z — O9 PRE-REGISTERED (new hypothesis after O8's failure): an EVIDENCE-GATED mass-gain cap
+
+**Why a revision is justified.** O8 showed that capping every runaway gain hurts where the gain is real (TeloHAEC panel
+SIN3B / SYVN1, UPR-like), while the D/E/F pathology (SLC30A1: metallothioneins ~256x emitted, 49% of E's pseudobulk) is
+a gain far beyond anything measured (sources 3-63x). The distinguishing quantity is the evidence, so O9 gates on it.
+**Candidate O9.** f24a + per row of the EMITTED pooled profile: a gene is capped (at control share + 0.02 of the row's
+mass, rest renormalised, exactly `pooled_mass_cap.mass_cap_rows`) only if BOTH (a) it gains > 2% of the row's mass and
+(b) its emitted log2 fold exceeds by more than 1 (2x) the LARGEST log2 fold measured for that (target, gene) in any
+covering source (corpus split-half mean, source control profile, genes at source control >= 10 CPM; no measurement =
+no support). Sources: production's corpus sources for D/E/F; for a screen destination, its allowed (other family/lab)
+sources only. Rows with no such gene are untouched. 0.02 and the 1-log2 margin are fixed now.
+**Production behaviour included.** Removing an artefact row lowers the spread B the builder calibrates to the claim
+(E: SLC30A1 is 45% of B), so the builder re-raises alpha. The screen therefore scores two O9 arms: alpha fixed, and
+alpha rescaled so the destination's total B (own gene excluded, as `_across_pert_budget`) equals the reference's.
+**Bar (both arms vs f24a's emission):** S pds not down >= 3/4 and mse_off not raised >= 3/4; C pds not down >= 4/6 and
+mse_own not raised >= 4/6; KOLF responders' SLC30A1 row mse contribution falls; production check: no row touched in
+r21a's A/B/C, and in D/E/F only rows whose runaway gain is unsupported. **Stop:** any part fails -> the SLC30A1 risk is
+left as documented and no further variant is tried this campaign.
+**Disclosed:** S and C have informed O5b, O7 and O8 (no fresh confirmation set exists); KOLF responders are the only
+destination that reproduces E's artefact row.
+
+## 2026-11-02 07:16Z — O8 RESULT: FAILS its bar (S mse 2/4) -> RETIRED; what it established
+
+`scripts/pooled_mass_cap.py` (self-tested), `scripts/o8_screen.py`, `campaign/20261102/o8/`. Precondition met: at the
+emitted scale the 2% cap touches NO row of r21a's board-scored A/B/C builds and only SLC30A1 in each of D, E, F.
+| set | destination | rows touched (emulated chain) | d pds | d mse_off | d mse_own |
+|---|---|---|---|---|---|
+| S | KOLF panel | CAND1, NAIF1, RBM18, SYVN1, TMEM79 | +0.00001 | **+0.000019** | +0.000002 |
+| S | TeloHAEC panel | SIN3B, SYVN1 | 0 | **+0.002843** | +0.002875 |
+| S | Whitehead H1, VCC2025 H1 | none | 0 | 0 | 0 |
+| C | KOLF resp | MRPL35, **SLC30A1**, HSPA5 | +0.00059 | -0.002268 | -0.002362 |
+| C | TeloHAEC resp | 12 rows (UPF2, PHB, HSPA5, CHD4 ...) | +0.00027 | -0.000509 | -0.000543 |
+| C | HCT116, HEK293T, GWPS resp; VIPerturb | none | 0 | 0 | 0 |
+- Bar: S pds 4/4 ok, **S mse_off 2/4 (needs 3/4) -> FAIL**; C pds 6/6, mse_own 6/6; KOLF's SLC30A1 row: norm 61 -> 21
+  (truth 15), its mse contribution +0.0019 -> -0.0004.
+- Reading: the emulated chain runs at higher scales than production (s 40-63 on the panel destinations vs 15-20 in
+  D/E/F) and so creates more runaway rows; where the runaway gain is REAL (TeloHAEC panel SIN3B / SYVN1, UPR-like), a
+  mass cap that ignores the evidence hurts. SLC30A1 differs in kind: its predicted metallothionein gain (~300x in the
+  emitted cells) far exceeds every source measurement (3-11x). A rule must separate the two by source evidence; a
+  plain cap cannot. Recorded as failed; not shipped.
+- Second effect, measured before any build: in E the SLC30A1 artefact supplies 45% of the builder's spread B, so any
+  fix of that row makes B/claim = 1 re-calibrate E's alpha ~1.69 -> ~2.18 (x1.29) for every other row (D x1.00, F x1.02).
+  That global change in E is untested by every screen so far and must be part of any future candidate's evidence.
+**Status of the risk:** the SLC30A1 overshoot remains in f24a exactly as in f23cf / f23a / f22b; it is a known,
+unresolved risk to E's mse member, documented here, not a reason to pull f24a (whose repair does not touch it).
+
+## 2026-11-02 07:07Z — O7 RESULT: blanket cap FAILS -> RETIRED; mechanism isolated; O8 (per-gene mass-gain cap) PRE-REGISTERED
+
+**O7 (emitted |log2| <= 3) fails** (`scripts/o7_screen.py`, `campaign/20261102/o7/`): S pds not down 1/4 and mse_off
+not raised 2/4 (TeloHAEC panel +0.0066); C pds not down 2/6 (mse_own 6/6 better). It truncates legitimate large folds.
+But on KOLF, whose responders include SLC30A1, the production chain reproduces the overshoot (SLC30A1 row norm **61 vs
+the truth's 15**) and the cap turns that row's mse contribution from harmful to helpful (+0.0019 -> -0.0004).
+**Mechanism, measured on the bulk itself.** The blend stage saves an already-normalised profile, so the
+renormalisation shift is baked into every other gene's lfc; the cause is ONE gene's runaway mass gain. Largest single-
+gene mass gain per row (alpha 1): r21a A/B/C (board-scored) <= 0.7% in every row; D/E/F <= 0.7% in every row EXCEPT
+SLC30A1 -- MT1X +17.2% of the row (D), MT2A +34.3% (E), MT2A +30.5% (F). Sources put SLC30A1's metallothionein
+induction at +1.0..+3.5 (pooled space), i.e. a gain of a few percent of the row.
+**Candidate O8.** f24a + in the builder, per row of the EMITTED profile (alpha x lfc, clip 8, after the cis repair):
+if any gene gains more than 2% of the row's mass, those genes are capped at control share + 0.02 and the rest of the
+row is renormalised, which divides the baked-in shift back out; rows without such a gene are passed unchanged
+(byte-identical emission). 0.02 is fixed now (A/B/C's maximum is 0.7%); 0.05 reported as sensitivity only.
+**Checks / bar.** (1) zero rows touched in r21a's A/B/C builds at their own alphas (outside the validated regime
+only); (2) production-chain screen (`o7_screen.py` machinery, f24a as reference): on KOLF responders the SLC30A1 row's
+mse contribution must fall, and S pds not down >= 3/4 with mse_off not raised >= 3/4, C pds not down >= 4/6 with
+mse_own not raised >= 4/6; (3) in D/E/F only rows whose largest gain exceeds 2% change. **Stop** on any failure.
+
+## 2026-11-02 06:58Z — RISK FOUND in the pooled amplitude of D/E/F; O7 (pooled fold-change cap) PRE-REGISTERED
+
+**The finding (measured on the submitted cells).** In f23cf / f24a, one target dominates E's pooled channel:
+SLC30A1 holds 45% of E's realised pooled energy (row norm 47 vs median 1.5; max/median 31). Its bulk lfc puts MT2A at
++13.6 and MT1X at +13.9 log2 (alpha-scaled; the emitter clips to +8), so in the emitted cells metallothioneins are
+**48.9% of the pseudobulk (controls: 0.15%)** and every other expressed gene drops by a median -0.46 in log1p (-37%):
+a renormalisation artefact over ~10k genes. All 8 source screens show SLC30A1 knockdown raising MT2A by +1.0..+3.5
+(their pooled space) and none ranks SLC30A1 above 1.3x the median target's response. The board never saw this regime:
+in r21a's A/B/C builds the largest row held 6-7% (max/median ~9); in D/E/F the top row holds 21% (D, LTO1), 45% (E,
+SLC30A1), 22% (F, LTO1). mse is a ratio of sums, so if E's truth looks like the sources this one row's error could
+exceed E's whole true response energy (E's mse member at its clamp, of order -0.02 overall). pds and the DE members
+are scale-free per target or unaffected.
+**Cap check (no scoring yet):** clipping the emitted pooled log2 change at +-3 or +-4 leaves A/B/C's allocation as the
+board scored it (largest row 6-7%, top-10 39-42%; binds on 43-120 expressed entries/context) and removes the E artefact
+(E's largest row 45% -> 20%, max/median 31 -> 16). LTO1's ~21% in D/F is broad essential-gene amplitude, not extreme
+folds; the cap does not touch it and it is not targeted here.
+**Candidate O7.** f24a + emitted pooled |log2 change| capped at 3 (the 09-29 `trans_cap` value the board validated for
+effects); cap 4 reported as sensitivity only. Implemented as a builder clip, nothing else changes.
+**Test (production chain, `o5b_screen.py` machinery with the cis repair as the reference):** S (4 clean) and C (6
+confirm; KOLF responders include SLC30A1). mse at the reference arm's fitted scale and at each arm's own scale.
+**Bar.** S: pds not down >= 3/4 and mse_off not raised >= 3/4; C: pds not down >= 4/6 and mse_own not raised >= 4/6; and
+on KOLF the SLC30A1 row's own mse contribution must not rise. **Stop** otherwise; no re-tuning of the cap.
+
+## 2026-11-02 06:52Z — O6 RESULT: FAILS its bar -> RETIRED (DE-side cis magnitudes do not pay on H1 end to end)
+
+`scripts/o6_cis_head.py` + `scripts/h1_reach_emission_check.py --arms shipped --head ...`,
+`campaign/20261102/o6/{h1_base,h1_o6,h1_o6c}.json`. The baseline arm reproduces the 10-20 production-faithful H1
+numbers exactly (fid 0.53471, reach 0.24048, jac 0.05675, nmae 0.87864), so the arms are cleanly paired. O6 changed
+16 entries in 16 of 97 targets (head median -0.31 -> -2.56 log2).
+| arm | d fid | d reach | d jac | d nmae (raw; lower = better) | board-scale sum |
+|---|---|---|---|---|---|
+| O6 (H1 profile) | -0.00001 | -0.00172 | 0 | -0.00097 | **-0.00035** |
+| O6c (weak profile) | 0 | -0.00258 | 0 | +0.00083 | **-0.00425** |
+- Bar (sum >= +0.010, no member worse by > 0.002 raw, O6c >= 0): fails on the sum for O6 and on every part for O6c.
+- Reading: nmae moved the predicted way with the realistic magnitude, but reach lost about as much -- re-tilting one
+  gene per row re-ranks the realised p-values of the others, and only 16 rows carry the change. No DE-side cis
+  change ships; the DE head keeps its shipped cis sizes. This does not touch f24a, whose repair is pooled-only and
+  leaves the per-cell moment unchanged (~1e-7 relative).
+
+## 2026-11-02 06:49Z — f24a upload complete and verified by the server; entry `EwXQGc8TYMUitqOUwQB5` is `launching`
+
+Client receipt (`submit_f24a.log`): bytes_uploaded 3,208,263,680 (= the package), **md5_verified true**, scoring job
+`vcc-metrics-prod-ewxqgc8tymuitqouwqb5`; upload 06:44:31Z -> ~06:49Z. `vcc status` at 06:49:09Z: `launching`,
+holds_slot true, no error. Counted entry is still f23cf until the leaderboard's "Latest Submission" shows f24a.
+
+## 2026-11-02 06:47Z — O6 PRE-REGISTERED (before any arm is built): the DE head's cis-neighbour magnitudes
+
+**Mechanism.** Arc's stack for this data (dual-guide dCas9-KRAB, 10x Flex) silences genes next to the target's TSS.
+In the six deep screens with official Wilcoxon tables, neighbours within 0.5 kb are knocked down in every system
+(median log2: VCC2025 H1 -3.05 with 89% DE-significant; RPE1 -1.55; HCT116 -0.61; K562 GWPS -0.55; HEK293T -0.44),
+0.5-1 kb weaker (H1 -0.90, 83% significant). f23cf's / f24a's DE head emits expressed <1 kb neighbours at a median of
+-0.29 log2: its L1-optimal sizes shrink toward 0 without knowing these signs are near-certain. nmae reads them
+(reference-significant genes), reach reads them in our order, and the pooled repair is floored by them (f24a realises
+-1.84 instead of -2.56 at <= 0.5 kb).
+**Candidate O6.** On tested genes (control CPM > 5) within 2 kb of the row target's TSS (own gene excluded): per-cell lfc
+= min(current, profile) with the H1 Flex profile (log2 -2.556 / -0.916 / -0.415 at <= 0.5 / 1 / 2 kb); call_lfc =
+min(current, -10) so the gene is called; call priority = the row's maximum + 1 so it leads the call order. Nothing else.
+**Robustness arm O6c (reported, gating):** the same with weaker magnitudes (-1.0 / -0.6 / -0.3), as other CRISPRi
+systems would give.
+**Test.** `scripts/h1_reach_emission_check.py` (official compute_de vs the fixture's held-out scoring controls, official
+fid / reach / jac / nmae vs H1's real DE table, shipped emission) on the production-faithful H1 head
+`campaign/20261021/w2/h1_w3_base.npz`; arms = that head unchanged vs O6 vs O6c, emission and seeds identical.
+**Bar.** O6 minus baseline: sum of the four DE members on the board scale >= +0.010, AND no member worse by > 0.002 raw;
+AND O6c's board-scale sum >= 0. **Stop** otherwise -> O6 retired, no re-tuning.
+**Disclosed limits.** The H1 profile was measured on Arc's H1 2025 data, which is also this fixture's truth, so O6's
+size on H1 is partly circular; O6c and the cross-screen agreement in sign are the guard. H1 has mis-priced DE changes
+against the board before (G2, r20b), so a pass bounds direction, not size.
+
+## 2026-11-02 06:44Z — f24a SUBMITTED: entry `EwXQGc8TYMUitqOUwQB5` (id persisted 6 s after start)
+
+Pre-check 06:43:53Z: `spent=0 limit=2 in_flight=0`, accepting, final phase, deadline 2026-11-06T00:00:00Z, no blockers,
+no pending uploads (the lock file was f23cf's dead client, pid 532876). `scripts/vcc_submit_tracked.sh` launched under
+`setsid` (f23cf's client died with a session teardown; this one cannot) at 06:44:29Z: sha256 verified before any
+network call; `vcc submit -m f24a --json` without --wait; the entry id was read from `pending_uploads` (written by the
+CLI at create, before the transfer) and saved to `entry_f24a.txt` at 06:44:35Z; an entry-level `vcc status --wait`
+monitor runs separately. Model name `f24a`, no description. Upload in progress; the counted entry remains f23cf until
+f24a publishes. Monitoring by entry id, with the leaderboard's "Latest Submission" checked separately.
+
+## 2026-11-02 06:43Z — PROMOTION DECISION: f24a replaces f23cf (written comparison; Bill's 11-02 authorization)
+
+**Candidate.** f24a = f23cf + `build_streaming.py --cis-repair` and nothing else. Package
+`~/vcc-data/submissions/20261102_claude_f24a/submission.vcc`, 3,208,263,680 bytes, sha256
+`46cb413a039e415a509e105e256ff684dbd4d2a3178c4774f03b126f73263c3f`; built by `scripts/build_f24a.sh` from the exact
+files f23cf's build record names (sha256-verified before and after); every build script = commit `f593711`.
+Model name `f24a` (opaque), no description.
+
+**Expected benefit.** Restores a measured, context-independent CRISPRi effect that f23cf emitted as "no change":
+120-137 pooled entries per context in ~100 targets (37-41 per context within 0.5 kb). Arc's documented stack for this
+data (dual-guide dCas9-KRAB, 10x Flex) knocks down neighbours within 0.5 kb hard: in VCC2025 H1, 89% are DE-significant
+at median -3.05 log2 (six deep screens all agree in sign). Realised in f24a (pseudobulk vs released controls, expressed
+entries): <= 0.5 kb -1.84 log2 (floored by the per-cell moment; intended -2.56), 0.5-1 kb -0.91 (intended -0.92),
+2-10 kb -0.235 (-0.234), 10-50 kb -0.121 (-0.120); f23cf: -0.001 at all of them. O5b (production's chain, 10 pooled
+destinations): pds +0.0004..+0.0077 raw and mse -0.00003..-0.00055, 10/10 on both members. Rough expectation for the
+final: of order +0.001..+0.002 overall (pooled screens have reached the board at ~0.6x on pds, sign-only on mse) --
+a stated expectation, not a calibrated forecast.
+**Measured regressions.** None: 0/10 O5b destinations worse on either member; O5's shallow fixtures moved by noise
+(<= 0.0005); every row the repair does not touch is byte-identical to f23cf in all three contexts; repaired rows'
+per-cell means moved by ~1e-7 relative (DE members unchanged by design); 0 wrong-way entries (count-based check, shown
+to reject planted wrong-way moves; its first 1e-9 tolerance fired on float renormalisation of 3 entries with identical
+counts and was corrected, JOURNAL 06:37Z). Calibration converged in one round at f23cf's own alphas (B/claim 1.003 /
+0.999 / 1.003). 0 control copies; emitted-calls gate pass (3,242-3,318 per target); `validate_vcc` ok; metadata =
+f23cf's except nnz (1,978,967,410, = the build's own count).
+**Unresolved.** D/E/F's own spreading magnitude is unmeasured (H1 2025 is the same lab and stack); pooled screen gains
+transfer imperfectly; the DE head still under-sizes cis neighbours (median -0.29 log2) -- a separate candidate (O6).
+**Production differences.** One builder flag; same inputs, generator, DE head, priority, alphas.
+**Operational risk and why now.** Replacing the counted entry; whether a FAILED newer entry falls back to f23cf is
+unconfirmed; one f23cf upload took ~22h to appear. Submitting now (Nov 2, ~07Z) leaves three days to detect and recover
+from any failure; the tracked path persists the entry id before any wait; one submission in flight at a time.
+**Decision: SUBMIT f24a.** Forecast: f24a scores at least f23cf, by ~+0.001..+0.002 overall; final scores and rank
+cannot be known before the results are released.
+
 ## 2026-11-02 06:23Z — O5b RESULT: PASSES every part of its bar -- the cis repair improves pds AND mse on 10/10 destinations
 
 `scripts/o5b_screen.py`, `campaign/20261102/o5b/{select,confirm}.{json,log}`. Production's chain (incumbent direction ->
