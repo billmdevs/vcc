@@ -52,6 +52,43 @@ def claim_ratio(block, context):
             'frac_targets_below_cap': float(np.mean(jk < cap)), 'cap': cap}
 
 
+CIS_PROFILE = [(0.5, 0.17), (1, 0.53), (2, 0.75), (10, 0.85), (50, 0.92)]   # blend_bulk_abc.H1FLEX_PROFILE
+
+
+def cis_repair_mask(ctx, bulk, targets, genes, max_kb=50):
+    """(mask, emitted log2) for erased cis-neighbour entries: exact 0 in the bulk, control share > 0, within max_kb of
+    the row target's TSS (own gene excluded). Emitted log2 = log2(fraction remaining) of the H1 Flex profile."""
+    import anndata as ad
+    import pandas as pd
+    import scipy.sparse as sp
+    X = sp.csr_matrix(ad.read_h5ad(challenge.CHALLENGE / f'context_{ctx}.h5ad').X)
+    vn = list(ad.read_h5ad(challenge.CHALLENGE / f'context_{ctx}.h5ad', backed='r').var_names.astype(str))
+    if vn != list(genes):
+        raise ValueError(f'{ctx}: control gene axis differs from the challenge axis')
+    share = np.asarray(X.sum(axis=0)).ravel().astype(np.float64)
+    ann = pd.read_csv(Path.home() / 'vcc-data/raw/annotation/ensembl110_genes.tsv', sep='\t')
+    ann = ann.drop_duplicates('gene_name').set_index('gene_name')
+    chrom = ann.chrom.astype(str).reindex(genes).to_numpy()
+    tss = ann.tss.reindex(genes).to_numpy(dtype=np.float64)
+    mask = np.zeros(bulk.shape, dtype=bool)
+    val = np.zeros(bulk.shape)
+    for r, t in enumerate(targets):
+        if t not in ann.index:
+            continue
+        d = np.abs(tss - float(ann.at[t, 'tss']))
+        near = np.flatnonzero((chrom == str(ann.at[t, 'chrom'])) & np.isfinite(d) & (d <= max_kb * 1000)
+                              & (genes != t) & (share > 0) & (bulk[r] == 0.0))
+        lo = 0.0
+        f = np.ones(len(near))
+        for edge, frac in CIS_PROFILE:
+            m = (d[near] > lo * 1000 - 1e-9) & (d[near] <= edge * 1000)
+            f[m] = frac
+            lo = edge
+        mask[r, near] = True
+        val[r, near] = np.log2(f)
+    return mask, val
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('out', type=Path)
@@ -79,6 +116,14 @@ def main():
     p.add_argument('--seed', type=int, default=0, help='emission seed (shipped: 0; fixtures pair seeds across arms)')
     p.add_argument('--require-tolerance', action=argparse.BooleanOptionalAction, default=True,
                    help='fail unless every context ends with |B/claim - target| <= tolerance (default: on)')
+    # 11-02 (O5, JOURNAL 2026-11-02 06:13Z): blend_bulk_abc saves bulk lfc = log2(qq / share) with -inf -> 0, so an
+    # entry predicted past zero expression is emitted as NO change -- on cis neighbours that erases the strongest
+    # CRISPRi knockdowns (63-67% of expressed <1 kb neighbours in f23cf). With --cis-repair those entries (exact 0 in
+    # the bulk, control share > 0, within 50 kb of the row's target) are emitted at the H1 Flex spreading profile
+    # instead (fraction remaining 0.17 / 0.53 / 0.75 / 0.85 / 0.92 at <= 0.5 / 1 / 2 / 10 / 50 kb), independent of
+    # alpha. Off (the default) is every shipped build, byte for byte.
+    p.add_argument('--cis-repair', action='store_true',
+                   help='emit erased cis-neighbour entries at the H1 Flex spreading profile (O5); off = shipped')
     a = p.parse_args()
     if a.max_rounds < 1:
         raise SystemExit('--max-rounds must be >= 1')
@@ -102,12 +147,20 @@ def main():
         prio = load_effects(a.call_priority_dir / f'{ctx}.npz', targets, genes, key='priority') \
             if a.call_priority_dir else None
         report['inputs'][ctx] = {'cell': file_identity(cell), 'bulk': file_identity(a.bulk_dir / f'{ctx}.npz')}
+        repair = None
+        if a.cis_repair:
+            repair = cis_repair_mask(ctx, bulk, targets, genes)
+            report.setdefault('cis_repair', {})[ctx] = {'entries': int(repair[0].sum()),
+                                                       'rows': int(repair[0].any(axis=1).sum())}
+            print(ctx, 'cis repair:', json.dumps(report['cis_repair'][ctx]), flush=True)
         if a.call_priority_dir:
             report['inputs'][ctx]['priority'] = file_identity(a.call_priority_dir / f'{ctx}.npz')
         rounds = []
         for rnd in range(a.max_rounds):
             block = build_context(ctx, lfc, targets, genes, 'emit', a.seed, calls=a.calls, push=0.6, grade=0.9,
-                                  bulk_lfc=bulk * alpha[ctx], carriers=a.carriers, carrier_depth=1_000_000, base=a.base,
+                                  bulk_lfc=(bulk * alpha[ctx] if repair is None
+                                            else np.where(repair[0], repair[1], bulk * alpha[ctx])),
+                                  carriers=a.carriers, carrier_depth=1_000_000, base=a.base,
                                   carrier_exempt=20, call_lfc=call, carrier_spread=a.carrier_spread,
                                   call_cpm_alpha=a.call_cpm_alpha, call_priority=prio)
             m = claim_ratio(block, ctx)

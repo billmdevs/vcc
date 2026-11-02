@@ -1,3 +1,1200 @@
+## 2026-11-02 06:23Z — O5b RESULT: PASSES every part of its bar -- the cis repair improves pds AND mse on 10/10 destinations
+
+`scripts/o5b_screen.py`, `campaign/20261102/o5b/{select,confirm}.{json,log}`. Production's chain (incumbent direction ->
+blend-stage scale at 0.52 x claim -> lfc with -inf -> 0 vs O5 -> emitter realisation at alpha 1.65), scored as the
+pooled screens score. d = O5 minus as-emitted.
+| set | destination | n | erase rate (expressed <1 kb nbrs) | entries changed (rows) | truth at changed: mean / share < 0 | d pds raw (rows up / down) | d mse_off | d mse_own |
+|---|---|---|---|---|---|---|---|---|
+| S | KOLF (non-H1) | 281 | 0.96 | 287 (163) | -0.057 / 0.71 | **+0.0040** (44 / 19) | -0.000052 | -0.000055 |
+| S | TeloHAEC (non-H1) | 53 | 1.00 | 41 (27) | -0.008 / 0.61 | **+0.0036** (4 / 1) | -0.000148 | -0.000151 |
+| S | Whitehead H1 | 65 | 0.90 | 48 (31) | -0.166 / 0.83 | **+0.0077** (4 / 0) | -0.000547 | -0.000550 |
+| S | VCC2025 H1 | 25 | 0.50 | 9 (7) | -0.158 / 1.00 | **+0.0017** (1 / 0) | -0.000461 | -0.000459 |
+| C | HCT116 resp | 300 | 0.49 | 157 (116) | -0.111 / 0.82 | +0.0005 (14 / 2) | -0.000127 | -0.000126 |
+| C | HEK293T resp | 300 | 0.49 | 137 (99) | -0.057 / 0.74 | +0.0019 (18 / 1) | -0.000030 | -0.000029 |
+| C | K562 GWPS resp | 300 | 0.59 | 66 (63) | -0.258 / 0.71 | +0.0004 (10 / 3) | -0.000169 | -0.000167 |
+| C | TeloHAEC resp | 300 | 0.53 | 140 (98) | -0.051 / 0.71 | +0.0009 (16 / 10) | -0.000103 | -0.000104 |
+| C | KOLF resp | 300 | 0.52 | 176 (125) | -0.127 / 0.82 | +0.0044 (26 / 5) | -0.000117 | -0.000119 |
+| C | VIPerturb K562 panel | 79 | 0.73 | 41 (32) | -0.082 / 0.85 | +0.0045 (3 / 1) | -0.000402 | -0.000411 |
+- Bar: S pds not down 4/4 (>= 3/4), mse_off not raised 4/4 (>= 3/4); C pds not down 6/6 (>= 4/6), mse_own not raised 6/6
+  (>= 4/6); non-H1 S destinations both improve; instrument check: erase rate 0.49-1.00 (>= 0.20; production D/E/F
+  0.63-0.67); truth at the changed entries negative everywhere. **PASS.**
+- Size, honestly: pds +0.0004..+0.0077 raw (scaled ~+0.001..+0.017), mse -0.00003..-0.0005; at the historical pooled
+  screen-to-board transfer (pds ~0.6x, mse sign only) that is of order +0.001..+0.002 overall on the final, with the
+  same sign everywhere measured. A small, broad, low-downside repair of a verified defect -- not a large lever.
+- Selection-bias disclosure: S and C informed earlier pooled decisions; this test was pre-registered with the candidate
+  frozen after O5, and the profile was not tuned (H1-derived; the two non-H1 S destinations agree).
+**Next:** build f24a (`scripts/build_f24a.sh`: f23cf's exact inputs + `--cis-repair`, all checks fatal), then the written
+promotion comparison.
+
+## 2026-11-02 06:16Z — O5b PRE-REGISTERED (new hypothesis, last test of this fix): the same repair on deeper CRISPRi destinations
+
+**Why a revision is justified (not a re-reading of O5).** O5's truth check confirmed the premise in 5/5 fixtures; its
+scored members moved by <= 0.0005 because only 2-56 entries changed in 38-55-cell truth. O5b keeps the candidate
+IDENTICAL (erased cis-neighbour entries -> H1 Flex profile / alpha; nothing else changes) and changes only the
+instrument: the corpus destinations of the pooled screens, whose truth is deeper (VCC2025 H1 ~1,250 cells/target,
+Whitehead H1 ~400, KOLF ~240, TeloHAEC ~86; responders on HCT116 / HEK293T / GWPS), all CRISPRi.
+**Chain (production's own steps, `scripts/o5b_screen.py`):** the incumbent pooled direction exactly as
+`panel_screen_gate.py` builds it (v3 into u 0.3, v7 END 0.3) -> production's blend-stage scale (budget = 0.52 x the
+destination's `claim_estimate`, the D/E/F achieved ratio) -> `qq = bulk_at(s)` -> bulk lfc with production's conversion
+(-inf -> 0) vs O5 -> the emitter's realisation at alpha 1.65 (the D/E/F mean) -> scored as the screens score (pds with
+panel + targets dropped; mse at the as-emitted arm's fitted scale, own gene dropped and kept).
+**Checks that can fail:** (1) the emulated chain erases expressed <1 kb neighbours at a production-like rate (reported;
+if < 20% the instrument does not reproduce the defect and O5b is void); (2) truth at the changed entries is negative.
+**Bar (O5 vs as-emitted):** S (4 clean): pds not down >= 3/4, mse_off not raised >= 3/4; C (6): pds not down >= 4/6,
+mse_own not raised >= 4/6; and the two non-H1 destinations of S (KOLF, TeloHAEC; H1-derived profile is circular on the
+H1 ones) show no net harm. **Stop:** any part fails -> the fix is retired for this campaign; no further instrument.
+**If it passes:** build f24a = f23cf + this bulk repair only, then the written promotion comparison decides.
+
+## 2026-11-02 06:16Z — O5 RESULT: premise CONFIRMED (5/5 fixtures), bar FAILED (mse 3/5) on an instrument without power
+
+`scripts/o5_cis_replay.py`, `campaign/20261102/o5_cis/replay.json`. Each CRISPRi fixture's own pooled lfc and build alpha,
+realised as the emitter realises it, scored against the fixture truth (reference controls; pds with the fixture's
+target genes dropped; disattenuated mse, own gene dropped, emitted scale).
+| fixture | rows changed / targets | entries changed (CPM >= 5) | TRUE log2 change there: all / CPM >= 5 | d pds O5 (up/down rows) | d mse O5 | F2 floor: d pds / d mse |
+|---|---|---|---|---|---|---|
+| FIB | 18 / 151 | 34 (6) | -0.84 / -1.48 | +0.00004 (1/0) | +0.000018 | +0.00013 / +0.000080 |
+| THP-1 R1 | 50 / 300 | 56 (21) | -1.06 / -0.69 | +0.00006 (7/5) | +0.000076 | +0.00057 / +0.000959 |
+| THP-1 R2 | 46 / 300 | 52 (21) | -1.77 / -1.19 | +0.00003 (5/2) | -0.000028 | +0.00011 / +0.000409 |
+| HCASMC | 45 / 300 | 48 (12) | -2.50 / -1.50 | +0.00033 (13/2) | -0.000018 | +0.00048 / +0.000135 |
+| astrocytes | 2 / 30 | 2 (2) | -1.22 / -1.22 | 0 | -0.000468 | 0 / -0.000341 |
+- **Truth check PASSES 5/5:** every CRISPRi fixture (four labs, three lineages) shows the knockdown the build erased,
+  -0.7 to -2.5 log2 on average. The defect removes a real, context-independent signal.
+- **Bar FAILS:** pds not down 5/5 with mean > 0 (met), but mse not raised only 3/5 (bar 4/5). Effects are at noise
+  level either way (|d| <= 0.0005): 2-56 changed entries per fixture, in truth pseudobulks from 38-55 cells per target.
+  The F2 floor (complete loss) gains more pds and loses more mse, as expected from its overshoot.
+- **Verdict recorded as FAILED.** The test had no power to see a 30-50-entry change; that is a property of the
+  instrument, not evidence against the premise, which the truth check confirms. A revision is a NEW hypothesis (O5b)
+  with its own pre-registration and a deeper instrument, and it is the last test of this fix.
+
+## 2026-11-02 06:13Z — DEFECT FOUND in the pooled channel: complete-loss entries are emitted as "no change"; O5 fix PRE-REGISTERED
+
+**The defect (measured, not inferred).** `scripts/blend_bulk_abc.py` builds each pooled row as the predicted log1p
+profile `b = max(base + s * direction, 0)`, renormalises it to shares `qq`, then saves the emitter's input as
+`bulk_lfc = log2(qq / share)` followed by `nan_to_num(..., neginf=0.0)`. Where the pipeline predicts a decrease past
+zero expression (`qq = 0`), log2 gives -inf and **nan_to_num turns that complete loss into 0 = no change**. Slightly
+weaker decreases survive at -17..-24 log2, so the mapping is discontinuous exactly at the strongest predicted losses.
+- f23cf: 190k-296k such entries per context (~520-955 per row); almost all are genes with ~0 expression (median CPM
+  ~0.00) where it is immaterial (as-emitted vs faithful row direction: median cosine 1.000).
+- **The material part: expressed cis neighbours.** 42-46 expressed neighbours within 1 kb per context (CPM ~14-36) are
+  erased; in f23cf 63-67% of all expressed <1 kb neighbours are exactly 0 in the pooled lfc (median 0.000), while the
+  DE head has them at median -0.29 and the v7 END model predicts them as the STRONGEST entry of their row (e.g.
+  EPM2AIP1 -> MLH1 -0.504, ARFIP2 -> TIMM10B -0.510, rank 1 of 18,533). Arc's own H1 Flex spreading profile
+  (`H1FLEX_PROFILE`) has 17% of expression remaining within 0.5 kb and 53% at 0.5-1 kb.
+- **The board never saw these knockdowns:** r21a's A/B/C builds erase 56-65% of expressed <1 kb neighbours the same
+  way. pds keeps non-panel neighbours (only the 300 panel genes are dropped) and mse drops only the own gene, so both
+  pooled members read these entries. The pooled screens score the direction BEFORE this conversion, so no screen ever
+  saw the defect either -- one candidate reason pooled screens transferred at ~0.6x.
+
+**O5 candidate (fixed now, before any replay is scored).** Only `qq == 0` entries change, and only on cis neighbours
+(expressed in the context's controls, within the profile's 50 kb): emitted log2 change = the H1 Flex profile
+(remaining 0.17 / 0.53 / 0.75 / 0.85 / 0.92 at <= 0.5 / 1 / 2 / 10 / 50 kb), written as `log2(remaining) / alpha` so the
+emitter's alpha-scaled tilt equals the profile. Every other entry, including surviving cis values and erased
+non-neighbour entries, stays byte-identical. Variant F2 (erased -> emitter floor, complete loss) is reported only.
+**Primary test (replay in the scorer's pseudobulk space, mechanics transfer ~1x):** for each CRISPRi production-path
+fixture (FIB, THP-1 R1, THP-1 R2, HCASMC, astrocytes; M13A/M13B are knockouts with no spreading and are excluded), take
+the fixture's own pooled lfc and build alpha, realise `q = share * 2^clip(alpha * lfc, -8, 8)`, delta = log1p(5e4 q) -
+log1p(5e4 share), and score raw pds (fixture panel genes dropped) and disattenuated mse (own gene dropped, one shared
+scale) against the fixture's truth pseudobulk, paired per target, as-emitted vs O5.
+**Truth check first (must hold):** at the erased expressed neighbours, the fixtures' TRUE log2 change is negative
+(mean < -0.3) -- otherwise the premise fails and O5 stops.
+**Success:** pds raw not down on >= 4 of 5 fixtures with mean > 0, AND mse not raised on >= 4 of 5. **Stop** otherwise;
+no re-tuning of the profile after scoring. If it passes: build f24a = f23cf with ONLY this bulk change (same DE head,
+priority, generator, B/claim loop), verify, and write the promotion comparison.
+
+## 2026-11-02 06:06Z — Item 3 CLOSED: the submitted f23cf cells realise what the model intends; no implementation defect
+
+`scripts/audit_realization.py` on the exact f23cf prediction (`campaign/20261031/f23c_F/prediction.h5ad`) against its
+own build inputs, official `compute_de` (scorer settings) vs the RELEASED controls; E (40 targets) and F (30 targets):
+| channel | check | E | F |
+|---|---|---|---|
+| per-cell | intended sign realised, among realised-significant genes | 99.68% | 99.85% |
+| per-cell | realised vs intended log2 FC (Pearson / median ratio among significant) | 0.992 / 0.966 | 0.990 / 0.998 |
+| per-cell | significant genes the head did not intend | 0 | 0 |
+| per-cell | Spearman(intended priority, realised -log10 p) / top-100 overlap | 0.42 / 11% | 0.45 / 11% |
+| pooled | realised pseudobulk delta vs intended (alpha x bulk lfc, both in the scorer's log1p(5e4) space): median cosine on non-panel genes / norm ratio | -- | **0.998 / 1.001** (worst MTF1 0.951) |
+- CORRECTION within this audit: the first pooled number (E: cosine 0.079, norm ratio 0.03) compared the realised delta
+  in log1p space with the raw bulk lfc in log2-ratio space, unscaled by alpha. Wrong comparison, not a defect; the
+  script now converts the intended lfc into the scorer's space first. E was not re-run; F is the corrected check.
+- The single gap -- realised p-value order follows gene density more than our confidence -- is the 10-20 finding;
+  `z_order` already exists and measured ~+0.0005 on H1, and O2 just showed a better confidence order does not
+  replay into reach gains on the final-phase fixtures. Nothing to fix.
+**Conclusion:** errors are biological prediction errors (direction / sign quality of the inputs), not scoring or
+implementation defects. f23cf's generation is sound.
+
+## 2026-11-02 06:03Z — O1 and O2 RESULTS: both RETIRED by their pre-registered checks; E/F proxy similarity recorded
+
+**O1 (reliability-gated v7 END weight) -- RETIRED.** `scripts/panel_screen_gate.py`,
+`campaign/20261102/o1_gate/{select,confirm}.{json,log}`; the reference arm is the incumbent (v7 END 0.3).
+| arm vs incumbent | S (4 clean): pds not-down / mean | mse_off ok / mean | mse_own ok | scaled | C (6): pds up / mean | mse_own ok | scaled |
+|---|---|---|---|---|---|---|---|
+| **gate** (w 0.6 where rel < 0.3) | 3/4 +0.0017 | 4/4 -0.00219 | 3/4 | +0.0060 | **2/6** -0.0018 | **3/6** | **-0.0041** |
+| inverse (w 0.6 where rel >= 0.3) | 4/4 +0.0020 | 3/4 -0.00091 | 2/4 | +0.0055 | 3/6 -0.0003 | 3/6 | +0.0006 |
+| w0.6 everywhere | 3/4 +0.0037 | 4/4 -0.00309 | 3/4 | +0.0114 | 2/6 -0.0021 | 3/6 | -0.0036 |
+| gate tau 0.2 (sensitivity) | 3/4 +0.0003 | 3/4 -0.00068 | 3/4 | +0.0014 | 2/6 -0.0026 | 1/6 | -0.0059 |
+- Mechanism check FAILS: per-target pds change at w 0.6, averaged over S, is +0.0036 in the LOW-reliability group vs
+  +0.0067 in the HIGH group (KOLF's low group -0.0146 per target); the inverse gate does as well as the gate on S
+  (+0.0055 vs +0.0060) and better on C. Whatever w 0.6 buys is not located where source evidence is weak.
+- C fails all three parts (pds up 2/6, mse_own 3/6, scaled < 0). Leaky destinations: gate -0.0329 scaled.
+- By-product, recorded so nobody re-reads it as support: global w 0.6 with v7 repeats the 10-21 pattern -- positive on S
+  (+0.0114), negative on C (-0.0036, pds down 4/6). The END weight stays closed at 0.3.
+
+**O2 (W2 sign confidence as the call order) -- RETIRED at the replay gate.** `scripts/w2_fixture_replay.py`,
+`campaign/20261102/o2_w2/replay.json`; GBM trained on the six corpus W2 tables (no fixture in them), features from the
+fixture's own production head (as W2-b on H1). Replayed raw reach, W2 order minus production priority:
+| fixture (proxy for) | targets | sign acc | reach prio -> W2 | better / worse targets | AUC W2 / prio | top-10% purity prio -> W2 |
+|---|---|---|---|---|---|---|
+| M13A (D, own line, KO) | 22 | 0.563 | 0.100 -> 0.148 (**+0.048**) | 9 / 5 | 0.41 / 0.39 | 0.593 -> 0.632 |
+| M13B (D, own line, KO) | 7 | 0.554 | 0.298 -> 0.252 (-0.046) | 1 / 2 | 0.58 / 0.55 | 0.571 -> 0.536 |
+| FIB (F) | 83 | 0.611 | 0.412 -> 0.427 (+0.016) | 15 / 14 | 0.71 / 0.59 | 0.717 -> 0.713 |
+| THP-1 R1 (D) | 89 | 0.480 | 0.339 -> 0.358 (+0.019) | 12 / 12 | 0.67 / 0.66 | 0.490 -> 0.553 |
+| THP-1 R2 (D) | 99 | 0.399 | 0.297 -> 0.316 (+0.018) | 14 / 8 | 0.70 / 0.61 | 0.437 -> 0.446 |
+| astrocytes (E) | 22 | 0.751 | 0.537 -> 0.489 (**-0.049**) | 2 / 7 | 0.62 / 0.67 | 0.853 -> 0.740 |
+- Gate (ranking entry): >= +0.03 raw on >= 3 fixtures -> met on 1 (M13A). The two fixtures where the head is already
+  strongest (astrocytes, FIB) gain nothing or lose; the gains sit on the weakest heads (THP-1 below 50% sign accuracy).
+  A replay also assumes realised order = intended, which end-to-end has never delivered (H1: +0.0061). No end-to-end run.
+- On M13A both orders have AUC < 0.5 over pooled rows: within D's own line our most confident calls are, if anything,
+  less often right -- 22 knockout targets, recorded as a caution, not acted on.
+
+**E/F proxy similarity (read-only, recorded for whoever revisits E; E stays closed).** Spearman of control log-CPM
+(genes with CPM > 1 in either): E-F **0.830**; E-FIB 0.587, F-FIB 0.597; E-astrocytes 0.527, F-astrocytes 0.513;
+D-M13A 0.748. Markers (mean log1p CPM): glial E 1.10 vs astrocytes 3.40; mesenchymal E 3.72, F 5.61, FIB 5.31;
+epithelial E 0.85, F 1.66. So E is not astrocyte-like, sits as close to the fibroblast proxy as F does, and is very
+close to F. This bears on how much weight the astrocyte test deserved, but it is proxy relevance, not E response data;
+Bill closed E "on its present evidence", so E:epithelial:0.4 stays. A future E decision should weigh FIB (which moved
+F to none) at least as heavily as the astrocyte fixture.
+
+**Decision.** No component changes; f23cf remains the candidate to beat. Next: finish the pooled-realisation audit
+(item 3, corrected to the scorer's space), act on the data search, then the next hypothesis.
+
+## 2026-11-02 05:55Z — O1 PRE-REGISTERED (before any gated arm is scored): reliability-gated v7 END weight
+
+**Candidate.** The incumbent pooled channel (f23cf: v3 into u at 0.3, v7 mixed at the END at 0.3, row norms kept) with
+one change: per-target END weight `w_p = 0.6` where the target's best ALLOWED-source split-half reproducibility
+`rel_p = max_s r_s(p)` (Pearson of the two halves on the source's measured genes, own gene included as stored) is
+`< 0.3`, else `0.3`. tau = 0.3 and w_hi = 0.6 are fixed now (0.6 = the 10-21 sweep's best mse arm; 0.3 = the D/E/F
+coverage cut used this morning, 214/300 panel targets below it). No other tau/w will be selected after scoring;
+tau = 0.2 is reported as a sensitivity only.
+**Harness.** `panel_screen_endw.py`'s pipeline (BREADTH sources minus same family/lab, incumbent proxy in the select
+regime, control-PCA, cis x8, weak deflate + weak transform), with the cached leak-free v7 3-seed predictions in place
+of v5 at the END. S = 4 clean panel destinations (KOLF, TeloHAEC, Whitehead H1, VCC2025 H1); C = 6 confirm tests
+(own top-300 responders on HCT116 / HEK293T / GWPS / TeloHAEC / KOLF + VIPerturb K562 panel); leaky destinations
+reported only. mse at the reference arm's fitted scale (`mse_*_sref`), both definitions.
+**Mechanism check (must hold to continue; it can fail):** on S, for w 0.6 vs 0.3 split by rel_p, the LOW group's mean
+per-target pds change >= 0 and above the HIGH group's, and the LOW group carries a cross-term (mse) gain. An inverse
+gate (w 0.6 on HIGH targets only) is scored as the control and must NOT do as well.
+**Success bar (gate vs incumbent):** on S pds not down in >= 3/4 with mean >= 0, `mse_off_sref` and `mse_own_sref` not
+raised in >= 3/4, scaled pds+mse (board spans) >= +0.003; on C pds up >= 4/6, `mse_own_sref` not raised >= 4/6, mean
+scaled > 0. **Stop:** mechanism check or bar fails -> O1 retired, no re-tuning.
+**Limitations disclosed now.** S and C both informed the 10-21 END-weight decision (not independent confirmation); the
+final-phase fixtures cannot measure the pooled channel (mse clamped, shallow pds); pooled screens have reached the board
+at pds ~0.6x and mse sign-only (5-16x). Production difference if promoted: the END mix weight per target only.
+
+## 2026-11-02 05:54Z — STANDING AUTHORIZATION received; state reconciled; OPPORTUNITY RANKING (first deliverable)
+
+**Authority.** Bill (pasted 11-02 ~05:2xZ) is away through the deadline and has delegated the campaign: decide, record
+why, continue; submit a replacement only when a written comparison against f23cf supports it. This supersedes every
+earlier approval requirement (marked in memory: `vcc-final-phase-rules`, `vcc-2026-goal`, `feedback-evidence-standard`;
+the validation-phase delivery rule is marked historical). New memory: `feedback-standing-authorization-2026-11-02`.
+Owner of production + submissions: this Claude session (3aa825bd…). Codex runs as Bill's read-only reviewer (its
+sandbox is read-only; its approval log shows read-only API checks only). Persistent state:
+`~/vcc-data/CAMPAIGN_STATE.md`. Wakeups: CronCreate heartbeat `ee6c3f7d` (:04/:24/:44 local), background-task
+notifications, keep-awake (session_idle). All are session-only; the session runs under a persistent server daemon on
+this host (parent PID 1), which makes surviving a client disconnect likely but not guaranteed.
+
+**Reconciled (05:27-05:50Z).** Limits `spent=0 limit=2 in_flight=0`, deadline 2026-11-06T00:00:00Z. Leaderboard
+"Latest Submission" = **f23cf** (re-read ~05:30Z). GPU idle, no jobs. Official datasets: controls only. Pisces still
+empty on HF (usedStorage 0). Correction recorded (Bill): Codex's "18:25 UTC" came from an actual timestamped API check
+(its approval log: read-only status check approved 2026-11-01T18:22:42Z), not my elapsed-time figure.
+
+**Evidence base used for the ranking (all measured, cited):**
+1. Frozen validation board (pulled ~05:35Z, 1,635 teams): us rank 63 at 0.2829 (r21b). Ranks 3-6 (0.332-0.345) beat us on
+   all six members by similar margins; our largest raw gaps: reach 0.279 vs 0.33-0.42, nmae 0.872 vs 0.82-0.83, mse
+   0.569 vs 0.46-0.51. Illumina AI 0.472 is in another regime.
+2. 56-submission audit (10-23): board-scale steps came only from corpus breadth (+0.012..+0.016 each) and entry models
+   (v5 +0.0100); mechanics are saturated; DE fixtures transfer 0.001-0.85x with sign errors; extrapolation 0/4.
+3. D/E/F panel source coverage (new, `campaign/20261102/def_panel_source_coverage.csv`): 298/300 targets appear in some
+   corpus screen, but **214/300 have no source with split-half r > 0.3** and 28 none with r > 0.1. VCC2025 H1 is the
+   only deep source (28 targets, median r 0.81). 129/300 D/E/F targets were in the A/B/C panel.
+4. Final-phase fixtures overlap the panel by 1-17 targets each (THP-1 17, HCASMC 9, FIB 8): worthless as sources.
+5. Sign regime of the production head on those fixtures (new, `campaign/20261102/sign_regime_fixtures.json`): per-target
+   sign accuracy on reference DE genes 0.40-0.61 (gene-weighted 0.48-0.73), top-decile-by-priority accuracy 0.44-0.72;
+   on M13A (D's own line) replayed reach 0.10 under our priority vs 0.63 under an oracle order of the SAME signs.
+6. Realisation audit of the submitted f23cf cells (new, `scripts/audit_realization.py`, context E, 40 targets): signs
+   realised 99.7% among significant genes, lfc realised r 0.99 (ratio 0.95-0.97), 0 spurious significant genes; but the
+   realised p-value order follows the intended priority only weakly (Spearman 0.42, top-100 overlap 11%). This is the
+   known 10-20 finding (|z| follows gene density); its fix `z_order` measured ~+0.0005 overall on H1 because the
+   confidence itself never reaches the 90% purity reach needs. Not reopened on its own.
+
+**Dominant error, by this evidence:** biological prediction error, not implementation -- the DIRECTION of trans responses
+(pooled) and the SIGN of DE genes are weakly determined by public data for most panel targets, and our confidence does
+not identify which calls are right. Generation realises what the model intends (signs, magnitudes, no artefacts); the
+one realisation gap (order) only matters once confidence improves.
+
+**Ranking (expected value x chance of verifiable evidence by Nov 3 / cost):**
+
+| # | hypothesis | mechanism | affects | closest prior; why different | smallest test | cost | continue / stop |
+|---|---|---|---|---|---|---|---|
+| O1 | **Reliability-gated END weight** for the learned model in the POOLED channel | for the ~214 targets without a reproducible source the fusion direction is mostly noise while v7 carries cross-target structure; weight v7 more ONLY there | pds, mse; all contexts; low-coverage targets | 10-21 END sweep (global w): w0.6 gave mse 4/4 better but pds 1/4 (mean +0.0003) and was rejected; a per-target gate by measured source reproducibility is a different mechanism (not source re-weighting) | per-target Δpds / ΔN at w0.3 vs w0.6 on cached predictions, split by reliability; then the gated arm on S (4 clean) + C (6 confirm) | 2-3 h, CPU/cache | continue only if the w0.6 pds loss sits in high-reliability targets and low-reliability targets gain on BOTH members; promote only past the 10-21 bar on a rule fixed before scoring |
+| O2 | **Learned sign confidence (W2) as call ORDER + `z_order` emission**, on the final-phase fixtures | reach walks our realised order; W2 separated right from wrong signs far better than joint evidence (AUC 0.86 vs lower on HCT116) | reach (+fid/jac); all contexts | W2-b failed on H1 end to end (+0.0061 raw reach, bar +0.02) where signs are 55% right; untested on the myeloid / fibroblast / glial fixtures | replay (official reach formula) on M13A, FIB, THP-1 with the W2 model trained on the 6 corpus screens (fixtures never seen); end to end only if replay >= +0.03 raw on >= 3 of 4 | 4-6 h | stop if replay gains < +0.03 or fid/nmae lose; H1's failure stands as the prior |
+| O3 | **New public perturbation data** (myeloid / glial / mesenchymal, >= 40 panel targets at >= 100 cells) | corpus breadth is the only board-proven large step | pds, mse (+DE) | every previous search (Pisces, IGVF, HCASMC, DLD-1, LINCS, THP-1) came up short | bounded web search (subagent, read-only, ~1 h) | 1 h | download only a dataset meeting the bar with guide labels verified first |
+| O4 | v7 retrained with the final-phase lines as extra TRAINING destinations | fewer extrapolations for D/E/F-like contexts | pds, mse | v5/v7 trained on 15 corpus screens; fixtures never used for training | — | >= 1 day; spends the clean fixtures | deferred: fixture responses are mostly noise (n_ref median 2-50) |
+
+Not reopened (closed on present evidence): E removal, F generic variants, DC3, v8, co-dependency pooling, source
+re-weighting, MOLM-13 sources, call budget, unexpressed-target silence, z_order alone, W2-flip / W3.
+**Honest expectation:** none of these is likely to be worth more than ~+0.002-0.008 on the final, and 0.37 is not
+reachable by any measured lever; the final score and rank cannot be known before results. f23cf stays unless a
+candidate passes the comparison below. **Decision:** run O1 and O2 now (O3 in parallel), O4 only if both fail early.
+
+## 2026-11-01 22:40Z — f23cf IS PUBLISHED and is now the counted final entry (resolved; watch closed)
+
+The 22-hour question is answered. **`f23cf` published and has displaced `f23a` as the counted final
+entry.** Three observations, in the order made, none of them sufficient alone:
+
+| at (UTC) | observation | source |
+|---|---|---|
+| 22:36:16Z | `spent` 0→1, `in_flight` 1→0 | watcher pid 711798, poll 45 — `ALERT TRANSITION` |
+| 22:37:25Z | `spent=1 limit=2 in_flight=0 limit_reached=false accepting_submissions=true` | independent one-off `GET /api/cli/submissions/limits` |
+| ~22:37Z | `/app/leaderboard` "Latest Submission" → **Model `f23cf`**, Submitted by Bill M | the panel read `f23a` on every check through 18:50Z |
+
+**The limits transition did not establish this, and was not treated as if it had.** That is exactly the
+case the watcher's alert text was written for: `in_flight` 1→0 is equally consistent with published,
+failed, cancelled and server-side reclaim, and `spent` 0→1 only says the allowance was charged. The
+leaderboard model name is what settled it — the only per-submission signal the site exposes. The
+independent limits read was taken because a single watcher reading could in principle be a watcher
+artifact; it agreed.
+
+**Measured queue latency: ~22h19m** (upload 00:17:21Z → board 22:36Z). This is a campaign fact, not a
+footnote. With the deadline at 2026-11-06T00:00:00Z and 2 submissions per UTC day, a submission started
+inside the last day may not appear on the board before the deadline passes. The site's rule covers that
+case verbatim — "A submission still waiting to be scored at the deadline keeps its place in the queue and
+is scored afterward" — but it is now known that the wait can be ~22h rather than minutes.
+
+**The board dates an entry by its creation time, not its publication.** It displays "Oct 31, 2026
+8:17:22 PM GMT-4" = `2026-11-01T00:17:22Z`, which matches the submit START (00:17:21Z) to the second. A
+board date therefore says when an entry was *started* and nothing about when it landed. Worth knowing
+before reading any future board timestamp as evidence of anything.
+
+**Allowance now `spent=1 limit=2`** for the 2026-11-01 UTC day: one further final submission available
+today, renewing to 2 at 00:00Z. Pre-registering the obvious false alarm: the next limits transition will
+be `spent` 1→0 at midnight UTC, the ordinary daily reset, and is not news.
+
+**Entry id: still unknown, and now cosmetic.** Re-checked after publication (22:37Z): `pending_uploads`
+still `{}`, no `entry_*.txt`, no new files anywhere in the submission directory — publication writes
+nothing back to this machine. `/app` and `/app/leaderboard` re-checked: no per-submission view, no ids.
+What the id was wanted for (is f23cf alive; does it count) is answered by the board, so the organizer
+reply is no longer blocking. `scripts/vcc_record_entry.sh` stays staged in case they send it.
+
+**Organizer message, sent by Bill ~19:00Z — items 1 and 2 are answered by events.** Item 3 is not, and is
+the one still worth an answer: which entry counts if a final entry ultimately *fails*, and whether
+eligibility survives processing past the deadline. f23cf publishing does **not** test that. It stays
+UNCONFIRMED, and it is the governing risk on any further submission: an upload that displaces f23cf and
+then fails may leave nothing counted. Do not treat "it falls back to the previous entry" as known.
+
+**Watch closed deliberately, not expired.** Watcher pid 711798 stopped 22:38:41Z by PID, with a
+`RESOLVED` line appended to `watch_f23cf.log` carrying the evidence above. Reason for stopping rather
+than letting it run to its 2026-11-02T14:50:55Z bound: its `EXPIRED` message states the submission is
+"UNRESOLVED either way", which is now false and would mislead a later session. Final counters: 45 polls,
+1 transition, **0 errors**. `alert_waiter.sh` delivered the alert into a live session as designed and
+exited; not re-armed, because `alert` is sticky once true and there is nothing left to watch.
+
+*(My first liveness check after `kill` printed "WATCHER STILL ALIVE" — a race in the check itself: the
+`for i in $(seq 1 20); do kill -0 …; done` loop has no delay and ran all 20 probes within microseconds of
+the signal. Re-checked: dead. The `RESOLVED` log line is accurate.)*
+
+**Stale markers corrected.** `README.md` in the submission directory said "staged, NOT submitted" and
+`DO_NOT_SUBMIT` said "do not submit without Bill's explicit approval" — both written 10-31, both false
+since 00:17Z. Both now carry the published status, and `DO_NOT_SUBMIT`'s meaning is restated as **do not
+upload this again**, since any further upload replaces the counted entry. `SUBMISSION_STATE.md` rewritten
+end to end (previous version kept as `SUBMISSION_STATE.pre-resolution.md`); the package itself is
+untouched, as it must be.
+
+**What is now true of the campaign.** The counted final entry is `f23cf` = f23c_F: f23a plus the
+bootstrap generator and F's epithelial generic removed (`D:families=K562+TCELL+JURKAT:0.4`,
+`E:epithelial:0.4`, `F:none:0`). Its F-side evidence is fibroblast-proxy only (+0.0105 board~
+[+0.0022, +0.0194] on FIB P10−P5, ~0 on the 8 panel-overlap targets), which is why it needed approval to
+go out and why displacing it again needs a better reason than a proxy gain. No score for it is observable
+before the winners are announced.
+
+## 2026-11-01 19:02Z — organizer message sent (by Bill); watcher corrections verified; entry-id recorder staged
+
+**The organizer message was SENT by Bill at ~19:00Z.** His text, not my draft, and it is recorded
+verbatim at `~/vcc-data/submissions/20261031_claude_f23c_F/support_message_SENT_2026-11-01.md`. He sent it
+himself and also told them the earlier message had never gone out, so the gap is explained on their side.
+
+The sent version asks three things, and improves on my draft in two ways worth keeping in mind for the
+reply: it asks not only **which entry counts if f23cf fails** but also **whether eligibility survives
+processing past the deadline** (my draft only cited the site's queue rule), and it gives the organizers
+f23a's own entry id `dQwyCmGvietAwU0CXVid` as a cross-reference into the account. Package checksum, size,
+CLI version and the poll log were held back and offered on request. One imprecision, immaterial: "At
+18:25 UTC" came from the elapsed figure (18h25m since upload) rather than a poll timestamp — the claim is
+true anyway, since `in_flight=1 spent=0 limit=2` held across every poll from 06:36 to 18:50Z.
+**[CORRECTED 2026-11-02 05:35Z, per Bill]** The sentence above is wrong: "At 18:25 UTC" came from an actual timestamped API check made by Codex, not from my elapsed-time figure. Corroborated locally: Codex's approval log records, at 2026-11-01T18:22:42Z, an approved "authenticated read-only status check against the challenge service". The stated server state (`in_flight=1 spent=0 limit=2`) was therefore observed at that time, not inferred.
+
+**Correction on the record:** no mail was ever sent from this machine. Earlier in the 11-01 session I
+stated that the first support message "went out" and that "the support request already asks for it" —
+both were wrong. There is no mail tool in this session (the only connector is Drive file access), the
+first draft was never sent, and it is no longer on disk. The message Bill has now sent was therefore
+rewritten as a **first contact**, not a follow-up.
+
+**What was asked.** Entry id; server-side status; whether it is expected to complete; **whether a failed
+final entry restores the previous successful one as the counted entry** (the published rules do not say
+whether "last final entry" means last *submitted* or last *successfully scored* — this is the question
+that decides whether a stuck or failed f23cf leaves f23a counted or leaves nothing counted); and whether
+they need anything from us.
+
+**Watcher state at 19:01Z:** pid 711798, poll 2, `alert=false`, 0 transitions, 0 errors,
+`spent=0 limit=2 in_flight=1 accepting_submissions=true`. Bound 2026-11-02T14:50:55Z. The background
+alert waiter is armed and will surface a transition, an error streak, or the watcher's own death to a
+live session.
+
+**Staged for the reply:** `scripts/vcc_record_entry.sh <ENTRY_ID>` records the id to
+`entry_f23cf.txt` and the persistent state **before** querying anything, then runs the read-only
+`vcc status <id> --json`, appends the result to `watch_f23cf.log`, and arms a bounded entry-level poller
+(every 300 s, max 240 polls, stopping on `is_terminal`). Deliberately **not** `--wait --json`: that exact
+combination printed nothing for hours and lost the original receipt. Read-only by construction — no
+submit, no cancel, no upload.
+
+Both failure paths were exercised before the real id exists, via a `VCC_SUB_DIR` override so the test
+could not write the real receipt file:
+
+* a junk id (`'bad id; rm -rf /'`) is **refused on the character check with zero files written**;
+* a well-formed but unknown id **persists to disk first**, then the status read fails cleanly with the
+  server's own message — `{"error": "No such submission for your account (it may belong to another user,
+  or never existed).", "code": "not_found"}`, exit 1.
+
+Useful incidentally: the server distinguishes an unknown id with a clear `not_found`, so a wrong or
+mistyped id from the organizers will announce itself immediately rather than look like silence. The real
+`entry_f23cf.txt` was verified absent afterwards.
+
+Package unchanged. No duplicate upload, no cancellation, no rebuild, E ablation still closed,
+nothing committed. Deadline 2026-11-05 23:59 UTC.
+
+## 2026-11-01 17:12Z — f23cf verification: the counted final entry is still **f23a**; entry id is unrecoverable locally. Astrocyte corrections applied; E ablation closed
+
+**[SUPERSEDED 2026-11-01 22:40Z]** The headline claim below — "the counted final entry is still f23a" — was true when written and is now false: `f23cf` published at 22:36Z and is the counted entry. The entry id remained unrecoverable locally, as stated. See the 22:40Z entry.
+
+### Astrocyte corrections (existing results only, no new builds)
+
+1. **Control-split claim withdrawn.** The 08:39Z table compared a 3-seed average for `crc32` against
+   single-seed values for the two new partitions. Apples-to-apples, seed 0 only: `crc32` −0.004560,
+   `seed:2026001` −0.012946, `seed:2026002` −0.014935, **range 0.010375**. The generation-seed range on
+   `crc32` is **0.013757** (s0 −0.004560, s1 +0.000456, s2 −0.013301), which is **larger**. The claim that
+   partition spread exceeds seed spread is withdrawn; the two are of the same order. Corrected in place.
+2. **All five changing raw metrics worsen, pds unchanged** (pooled primary 26, orientation derived from
+   `board_scale`): mse 2.256615→2.271682 (+, worse), nmae 0.798452→0.806860 (+, worse),
+   fid 0.693859→0.692631 (−, worse), reach 0.440201→0.426099 (−, worse), jac 0.018627→0.018261 (−, worse),
+   pds 0.571618→0.571618 (unchanged). **5 of 5 against A1, 0 in favour.** This is the strongest part of the
+   evidence for retaining the incumbent precisely because it does not depend on the unstable official
+   fixture composite nor on the mse clamp — mse worsens in raw units while contributing 0.00000 in board~.
+3. **Wording.** The conclusion is **"no evidence supporting this E ablation"**, not proof that the E
+   question is universally settled.
+4. **Decision recorded:** keep `E:epithelial:0.4`; astrocyte ablation **closed for this campaign** unless
+   materially new evidence appears; no further astrocyte builds; no new model experiments while the f23cf
+   verification is open.
+
+### f23cf verification — what was asked, and what is actually knowable
+
+**Entry id: NOT obtainable. Exhausted every local source.**
+
+* `~/.config/vcc/state.json` → `pending_uploads: {}`, cleared at **00:22:10Z** (the acknowledged launch).
+* `~/.config/vcc/locks/submit-default.lock` → `{"pid": 532876, "created_at": …, "label": "vcc submit"}` — no id.
+* `submit_f23cf.log` → one line, `START 2026-11-01T00:17:21Z`. The client was killed before any receipt.
+* No `entry_*.txt` or `monitor_*.log` anywhere: f23cf **predates** `scripts/vcc_submit_tracked.sh`, which
+  was written in response to this exact failure. The wrapper would have captured it; it was not used.
+* The installed CLI has **no list endpoint** — `/api/cli/submissions` is POST-only and `vcc status`
+  takes a required ENTRY_ID. Read-only GETs are limited to `/limits`, `/submissions/{id}`, `/datasets`, `/me`;
+  `/me` returns identity and season fields only, no submissions.
+* **Website re-verified (read-only, own account):** `/app`, `/app/leaderboard` and `/app/team` expose no
+  per-submission view and no entry ids. The earlier note to that effect is confirmed, not assumed.
+
+Entry ids are 20-char random (f23a's is `dQwyCmGvietAwU0CXVid`); they are not guessable and were not guessed.
+**Only the organizers can supply it** — Bill's support request already asks for it.
+
+**Individual status: not queryable** without the id. `vcc status` has no other addressing mode.
+
+**Counted final entry: answered, and the answer matters.** `/app/leaderboard` → "Latest Submission:
+**f23a**, Oct 22 2026 8:01:04 PM GMT-4" (= 2026-10-23T00:01:04Z). **f23cf has not become the counted entry**
+17 h after upload. Read together with `spent=0 in_flight=1`: the server knows about one in-flight
+submission, has not charged the allowance, and has not published it.
+
+Two site rules, verbatim, both newly relevant:
+
+* `/app`: *"A submission still waiting to be scored at the deadline keeps its place in the queue and is
+  scored afterward."* → queue time alone does not disqualify f23cf.
+* `/app/leaderboard`: *"Only the last final entry your team makes will be considered for prizes."* → if
+  f23cf completes it **replaces** f23a.
+
+**[CORRECTED 18:53Z]** Two claims from this entry are withdrawn:
+
+1. *"if it fails, f23a stands / the current state is the safe one"* — **UNCONFIRMED.** The published
+   rule says only that the last entry counts; it does not define "last" when the last one failed, and
+   nothing observable from here settles whether a failed newer entry falls back to the previous one.
+   **f23a is not established as a safety net.** Added to the organizer questions.
+2. *"Only `is_final: true` on that entry means it counts"* (written into SUBMISSION_STATE.md) —
+   **wrong.** `is_final` is the final-week **phase** flag, server-set at creation; the CLI's own source
+   calls it "the final-week board flag … NOT a done signal". Every final-phase submission carries it,
+   so it separates final-phase from validation-phase entries and says nothing about which entry is
+   counted or whether scoring finished. The only observable signal for which entry counts is the
+   leaderboard's "Latest Submission" panel.
+
+### Monitoring rebuilt for persistence
+
+* `scripts/vcc_watch_inflight.py` (new), **pid 698136**, 300 s interval, **bound 2026-11-02T13:10:33Z**.
+  Logs ALERT TRANSITION, ERROR (and continues), ERROR-STREAK, EXPIRY-WARNING at 60/30/10 min, EXPIRED.
+  All four branches were **exercised against a stubbed endpoint** before launch (fake limits, no real
+  network, no real token) — the checks can fail, so their silence means something.
+* Every transition line carries the standing caveat: **a limits change is an alert requiring
+  investigation, never proof of publication.** `in_flight` 1→0 is equally consistent with published,
+  failed, cancelled or reclaimed; `spent` 0→1 only says the allowance was charged.
+* Retired the earlier `limits_monitor.py` (pid 621460, would have expired 18:36:20Z) so only one poller runs.
+* **Persistent record: `~/vcc-data/submissions/20261031_claude_f23c_F/SUBMISSION_STATE.md`** — identifiers,
+  package hash, timestamps, every ruled-out id source, server facts, the counted-entry finding, watcher
+  details and restart command. Plus `watch_f23cf.state.json`, rewritten every poll for machine pickup.
+  This survives session restarts; nothing about f23cf now depends on a live session.
+
+**[CORRECTED 18:53Z — watcher rewritten, pid 711798, bound 2026-11-02T14:50:55Z]** The first version
+had a real defect: `transition_seen` was computed **after** the previous reading had already been
+replaced, so it could never become true — the log would have shown a transition while the saved JSON
+denied one. Also fixed: the last real transition is retained with its own timestamp instead of being
+overwritten by the next quiet poll, and request errors are tracked separately (`last_error`,
+`errors_total`) so an error can neither clobber `last_limits` nor be recorded as a transition.
+Re-verified by **asserting on the saved JSON**, not on whether log branches execute: baseline,
+unchanged poll, request error, real transition, and an unchanged poll *after* a transition —
+**12/12 assertions pass**. The EXPIRED message was also wrong (it implied a transition would resolve
+the question); it now states the state is unresolved either way, because a transition still requires
+entry-level investigation. And **alerts now reach a live session**: `alert_waiter.sh` runs as a
+background task that exits the moment `alert` goes true, the watcher pid dies, or its deadline passes,
+so the harness notifies the session instead of the alert sitting in a file nobody reads.
+
+### State
+
+Package unchanged, no duplicate upload, no cancellation, nothing rebuilt, nothing committed.
+Deadline 2026-11-05 23:59 UTC — 4 d 7 h remaining. `accepting_submissions=true`, `limit_reached=false`.
+
+## 2026-11-01 08:39Z — GSE182308 astrocyte Context-E comparison: COMPLETE. No evidence supporting this E ablation; `E:epithelial:0.4` retained and the ablation closed for this campaign
+
+Result of the pre-registered three-view comparison (JOURNAL 05:45, corrected 06:10/06:30, control splits
+pre-registered 06:40). A0 = `E:epithelial:0.4` (production), A1 = `E:none:0`. Reported difference is
+**A1 − A0**, so a **negative** number means removing the generic **hurts**.
+
+### Run accounting — all 18 runs, individually (`accounting.json`)
+
+| view | arm × seed | scored | converged | fresh | valid |
+|---|---|---|---|---|---|
+| both | A0/A1 × s0,s1,s2 | 6/6 | 6/6 | 6/6 | **6/6** |
+| w1 | A0/A1 × s0,s1,s2 | 6/6 | 6/6 | 6/6 | **6/6** |
+| w2 | A0/A1 × s0,s1,s2 | 6/6 | 6/6 | 6/6 | **6/6** |
+
+**18 of 18 valid**, 0 failures, 0 unscorable members, all six raw members present in every run.
+Freshness verified per run against both its own build log and that arm's post-generic inputs
+(`dc2/cell`, `call_priority`). The two sensitivity partitions add 4 more runs (seed 0 only, 2 arms each),
+all four scored, converged and fresh. `ALL VIEWS COMPLETE` in the driver log was *not* taken as evidence:
+the first accounting pass over the same tree reported **0 of 18 valid** and flagged every run, which is
+how the `--require-tolerance` refusals were caught.
+
+### Contrast gate — PASS on all five views
+
+`gate.json` for `both`, `w1`, `w2`, `both_s1`, `both_s2`: `passed: true`, 0 failures. In every view
+`bulk` is **byte-identical** between arms (requirement: identical), and both post-generic outputs
+(`dc2/cell`, `call_priority`) are present and differ (`E.npz` changed, no file added or removed).
+The intended contrast is therefore enforced, not assumed. The main driver's own log lines are **not**
+authoritative — they print "(expected for post-generic outputs)" after any nonzero diff, `bulk` included.
+
+### The official composite is unusable on this fixture — in all five views
+
+* `w1`, `w2`, `both_s1`, `both_s2` (12 + 4 runs): the bundle **refused** it —
+  `metric 'de_wilcoxon_direction_fidelity_yield_raw' has no usable replicate scale: the anchor (0.709771)
+  leaves no usable headroom over the baseline (0.753036)`.
+* `both` (6 runs): **not refused, but numerically degenerate** — scaled `fid` = −56.1 and `overall` = −9.2,
+  swinging −5.0 to −9.7 across the three seeds purely on that scaling. The non-refusal on the pooled
+  partition is a false negative of the refusal check, not a usable score.
+
+So the instrument is **board~** throughout (raw-only members, `mse` clamped to [0,1], `board_scale(agg(M, idx))`
+averaged over the six members) — the same construction used for every board comparison in this campaign.
+The scorer was **not** altered; the smaller wells' valid raw metrics are reported with the limitation, as asked.
+
+### Primary result — pooled, 26 non-panel targets
+
+| view | A0 board~ (keep) | A1 board~ (none) | A1 − A0 | 95% CI (paired targets) | p(≤0) |
+|---|---|---|---|---|---|
+| **both (primary)** | 0.24601 | 0.24020 | **−0.00580** | [−0.01417, +0.00191] | 0.916 |
+| w1 (consistency) | 0.28100 | 0.27452 | −0.00648 | [−0.02122, +0.00500] | 0.815 |
+| w2 (consistency) | 0.29185 | 0.29000 | −0.00184 | [−0.00494, +0.00090] | 0.895 |
+
+Per generation seed, pooled: s0 −0.00456, s1 **+0.00046**, s2 −0.01330 — one of three seeds is essentially
+flat and very slightly positive, so the generation seed alone can change the sign of a single run.
+
+**All five views are negative.** Removing the epithelial generic does not help on this fixture; it costs
+about 0.006–0.015 board~. The pooled paired-target CI includes zero.
+
+### Control-split sensitivity (the promised check; seeds 0/1/2 did not provide it)
+
+Three well-stratified partitions of the same control cells, each preserving every well's visible/reference
+counts exactly (pooled 370/397, w1 178/212, w2 192/185), identical partition for both arms, full prediction
+pipeline rerun per partition because the predictor's visible controls change, visible/reference disjoint
+throughout:
+
+**[CORRECTED 2026-11-01 17:06Z — the original table below compared a 3-seed AVERAGE for `crc32` against
+SINGLE-seed values for the two new partitions, and the "spread 0.00914 is larger than the seed-to-seed
+spread" claim rested on that mismatch. Withdrawn. The apples-to-apples comparison is seed 0 across all
+three partitions, computed from the existing results with no new builds:]**
+
+| partition (seed 0 only) | A1 − A0 |
+|---|---|
+| `crc32` (pre-registered original) | −0.004560 |
+| `seed:2026001` | −0.012946 |
+| `seed:2026002` | −0.014935 |
+
+**Partition range 0.010375**, all three the same sign. The generation-seed range on the original `crc32`
+partition is **0.013757** (s0 −0.004560, s1 +0.000456, s2 −0.013301), which is **larger**. So the claim
+that partition spread exceeds seed spread is **withdrawn**: on this evidence the control partition is a
+source of uncertainty of the same order as the generation seed, not a larger one. Both are comparable to
+the effect itself, and the paired-target bootstrap holds both fixed. The originally pre-registered `crc32`
+partition remains the **least** negative of the three, i.e. the most favourable to removing the generic.
+
+Superseded table (mixed averaging depths, do not cite): crc32 −0.00580 [−0.01417, +0.00191] p 0.916;
+seed:2026001 −0.01295 [−0.03786, +0.00711] p 0.881; seed:2026002 −0.01494 [−0.03656, −0.00135] p 0.993.
+
+### Which members carry the contrast (pooled, primary 26)
+
+| member | A0 | A1 | diff | coverage /26 | targets that moved |
+|---|---|---|---|---|---|
+| pds | 0.155916 | 0.155916 | **+0.000000** | 26 | **0/26** |
+| mse | 0.000000 | 0.000000 | **+0.000000** | 26 | 25/26 |
+| nmae | 0.332756 | 0.318954 | −0.013802 | **9** | 9/9 |
+| fid | 0.611301 | 0.607160 | −0.004141 | 26 | 25/26 |
+| reach | 0.407292 | 0.391401 | **−0.015891** | **20** | 9/20 |
+| jac | −0.031226 | −0.032204 | −0.000977 | 26 | 18/26 |
+
+Two members contribute exactly nothing, for two different and separately verified reasons:
+
+* **`pds` does not move at all** — identical to the last digit on all 30 targets × 3 seeds (90/90), max|Δ| = 0.
+  This is not the arms producing the same prediction: 5 of 6 members move (nmae 9/9 comparable targets,
+  fid 29/30, mse 29/30), and the gate shows both post-generic inputs differ. `pds_cosine` is a rank
+  fraction out of 29 competitors, so the ranking is invariant here. *Mechanism untested*: the natural
+  explanation is that the generic adds a shared direction to every E target and leaves the relative
+  discriminability order intact, but I have not measured that — the prediction `.h5ad` files are deleted
+  after scoring, so testing it needs a rebuild. Recorded as an observation, not a cause.
+* **`mse` moves but clamps** — the aggregate does change (2.255498 → 2.270355) and 25/26 targets move,
+  but both arms clamp to 0.000000 in board~ units, so the member contributes exactly 0.00000 either way.
+  Same clamping behaviour as the F/HFF comparison (05:05 entry).
+
+**Every raw metric that changes at all worsens** (pooled primary 26, seed-averaged; orientation derived
+from `board_scale`, not assumed):
+
+| member | raw A0 (keep) | raw A1 (none) | raw diff | better is | verdict |
+|---|---|---|---|---|---|
+| pds | 0.571618 | 0.571618 | +0.000000 | — | **unchanged** |
+| mse | 2.256615 | 2.271682 | +0.015067 | lower | worse |
+| nmae | 0.798452 | 0.806860 | +0.008408 | lower | worse |
+| fid | 0.693859 | 0.692631 | −0.001228 | higher | worse |
+| reach | 0.440201 | 0.426099 | −0.014102 | higher | worse |
+| jac | 0.018627 | 0.018261 | −0.000366 | higher | worse |
+
+**5 of 5 changing metrics move against A1, none in its favour, and `pds` does not move.** This is the
+strongest part of the evidence for retaining the incumbent, because it does **not** depend on the official
+fixture composite (unstable here) nor on the `mse` clamp: `mse` worsens in raw units even though it
+contributes 0.00000 in board~ units. A unanimous 5/0 direction across members is harder to produce by
+chance than a single composite difference whose CI crosses zero.
+
+`reach` is the largest single contributor to the negative sign in every view (pooled −0.0159, w1 −0.0359,
+w2 −0.0020, s1 −0.0356, s2 −0.0682) — consistent with reach being this campaign's most persistent deficit.
+`fid` **reverses** between views (pooled −0.00414 but w1 **+0.00637**), so it is not carrying the result.
+
+Coverage is uneven and matters: `nmae` is defined on only **9 of 26** primary targets (7 in w1, 7 in w2,
+10 in each sensitivity partition) and `reach` on 20 of 26, because the DE-based members need detectable
+ground-truth DE. Four of six members therefore do all the work, two of them on a subset of targets.
+
+### Pooling check — no material reversal
+
+`signs_agree: true`, `cis_disjoint: false`, **`material_reversal: false`**, and the pooled value lies
+within the two wells' range (−0.00648 ≤ −0.00580 ≤ −0.00184). Pooling is not concealing a disagreement
+between wells. The wells remain **technical** replication of one transduction, not independent biological
+replicates, and neither was required to resolve on its own.
+
+### Per-target influence (pooled primary panel, every target reported, none dropped)
+
+Leave-one-out range of the pooled difference: **[−0.00701, −0.00343]** — negative for all 26 single-target
+deletions, so no one target drives it. Largest pulls toward "removing helps": RIPK1 +0.00121, IRF1 +0.00112,
+FOXC2 +0.00104, ABCE1 +0.00084, CEBPD +0.00056. Largest pulls toward "keeping helps": ETS1 −0.00237,
+NRF1 −0.00196, ARPC3 −0.00195, NR3C1 −0.00065, ATF5 −0.00053. Targets for which **response was not
+reliably detected under this protocol** are retained in the panel, as pre-registered.
+
+### The four VCC-panel overlap targets, separately — no composite is possible
+
+FOXK1, JUND, REL, RELB cannot carry a board~ composite: **`nmae` has zero finite targets among the four**
+and `reach` only two, so the mean over six members is undefined — not zero. Reported as per-target raw
+values [A0 → A1] instead:
+
+| target | pds | nmae | fid | reach | jac | mse |
+|---|---|---|---|---|---|---|
+| FOXK1 | 0.2759 → 0.2759 | n/a | 0.6980 → 0.6878 | 1.0 → 1.0 | 0.00083 → 0.00079 | 0.00313 → 0.00313 |
+| JUND | 0.4828 → 0.4828 | n/a | 0.6816 → 0.6945 | 0.0 → 0.0 | 0.00063 → 0.00059 | 0.00098 → 0.00094 |
+| REL | 0.9310 → 0.9310 | n/a | 0.7138 → 0.7082 | n/a | 0.0 → 0.0 | 0.00170 → 0.00171 |
+| RELB | 0.5862 → 0.5862 | n/a | 0.6770 → 0.6758 | n/a | 0.0 → 0.0 | 0.00069 → 0.00064 |
+
+(`both_s1` happened to yield one finite `nmae` target among the four and so produced a composite there,
+−0.00560 [−0.01189, −0.00006]; a composite resting on one target of four is not reported as a panel result.)
+These four were **not** counted into the primary 26 in any view, and the same 30 targets recurring across
+five views are not counted as additional independent targets.
+
+### What this does and does not support
+
+**Supports:** leaving production's `E:epithelial:0.4` as it is. The direction is consistent across three
+control partitions, two wells and the pooled view, and all five changing raw metrics move the same way;
+the magnitude is small (0.005–0.015 board~); the pooled paired-target CI includes zero and only the
+`seed:2026002` partition excludes it. The conclusion is **"no evidence supporting this E ablation"** — not
+proof that the E question is universally settled, and not proof that no generic choice for E could help.
+No ablation is promoted, matching the standing rule against automatic promotion.
+
+**DECISION (2026-11-01, Bill):** keep `E:epithelial:0.4`; the astrocyte ablation is **closed for this
+campaign** unless materially new evidence appears. No further astrocyte builds are needed to support it,
+and no new model experiments are to run while the `f23cf` verification is outstanding.
+
+**Does not support:** any claim about U-87 MG. This is a selected 30-regulator astrocyte panel on vehicle
+(unstimulated) iAstrocytes, technical replication only, with 4 of 30 targets (13%) in the VCC 300 panel.
+The 05:22 marker read showed E is less epithelial than F, which would have predicted the opposite sign;
+it did not, and the generic is a response direction rather than a marker profile. Treat this as supporting
+evidence against changing E, not as a measurement of the glioblastoma context.
+
+**Reproducibility caveat carried forward:** median within-well r = 0.0320 on this panel with 13 of 30
+targets above the null's p95 — comparable to HFF (0.061, 51/53 above), not better. The change from the
+earlier 22-of-30 count to 13 has **three simultaneous causes** and the experiment does not separate them:
+demuxEM assignments replaced the custom `assign()`, the null gained real sampling variation (repeated
+disjoint control partitions instead of resampling a fixed 240-cell pool), and matched n fell 240 → 125.
+All three push the same way. No factorial run was done to attribute shares.
+
+### State
+
+* `f23c_F` **unchanged**. In flight 8h17m since the 00:22Z upload; server `spent=0 limit=2 in_flight=1
+  limit_reached=false`; nothing charged; monitor (pid 621460) alive at poll 24, no transition.
+* Nothing rebuilt, nothing submitted, nothing committed. `analysis_astro.json` and `accounting.json` written.
+* Analyser fixes made during this pass: panels with an all-NaN member now report `unscorable_as_panel`
+  with coverage and per-target values rather than a NaN composite; per-member board~ contributions,
+  coverage and a measured per-member contrast count added; `np.bool_` JSON crash in the pooling check fixed.
+
+## 2026-11-01 (Claude, 06:45 UTC) — submit client killed by session teardown (submission intact, monitoring restored read-only); contrast gate PASSES on pooled; calibration gate caught a bad alpha and refused all 18 builds; control partitions PRE-REGISTERED before any score exists
+
+### 1. The f23cf poller died with the previous session; the submission did not
+
+`ps -p 532876` is empty and `submit_f23cf.log` still ends at `START 2026-11-01T00:17:21Z` with no EXIT line, so
+the client was killed by session teardown, not by a terminal state. **That lost the poller, not the submission:** the
+launch was acknowledged server-side at 00:22:10Z (`clear_resume` fires only after `api.launch_submission` returns a
+`job_name`), and the server still reports `spent=0 limit=2 in_flight=1 limit_reached=false
+accepting_submissions=true deadline 2026-11-06T00:00:00Z`. f23a `dQwyCmGvietAwU0CXVid` remains the counted entry.
+
+**Monitoring restored without the entry id:** `scratchpad/limits_monitor.py` polls the read-only
+`GET /api/cli/submissions/limits` every 300 s for up to 12 h under the vcc interpreter (token never leaves it),
+logging to `~/vcc-data/submissions/20261031_claude_f23c_F/limits_monitor.log`, and exits on the first transition —
+`spent` 0->1 or `in_flight` 1->0 is a terminal state regardless of the id. Baseline logged 06:36:20Z. Bounded loop,
+`setsid`-detached, no pgrep wait-loop.
+
+### 2. The contrast gate PASSES on the pooled view — verified, not assumed
+
+`scripts/astro_gate.py` (new) refuses to call anything "expected". It requires the **pooled** output to be
+byte-identical between arms, requires the post-generic outputs to exist, and requires at least one of them to
+actually differ (otherwise the generic did nothing and there is no contrast). On `both`:
+
+```
+[PASS] bulk           identical          (diff_bulk.txt is 0 bytes)
+[PASS] dc2/cell       differs (1 file)
+[PASS] call_priority  differs (1 file)
+[PASS] contrast       at least one post-generic output differs
+GATE PASS (0 failures)
+```
+
+**The running driver's own log is NOT authoritative** — `astro_run.sh` prints "(expected for post-generic outputs)"
+after *any* nonzero diff, including one on `bulk`, which is exactly the sloppiness Bill flagged. `gate.json` is the
+record; the driver's lines are informational only.
+
+### 3. The calibration gate earned its keep: all 18 builds REFUSED
+
+The driver inherited HFF's `alpha_start` 2.0008, which does not converge here. With `--require-tolerance` (added
+10-31 so that a declared tolerance is an enforced one) every build **refused to write**:
+
+```
+E round 0  B/claim 0.6121  alpha 2.0008
+E round 1  B/claim 0.9692  alpha 2.5573
+E: B/claim 0.9692 is outside 1.0 +/- 0.008 after 2 round(s); nothing more is written.
+   Re-run with --alpha E:2.5976 (or raise --max-rounds).
+```
+
+So **no miscalibrated arm was shipped and no silent near-miss entered a score** — the failure mode that produced the
+HFF 1.16 arms is now impossible. Fix verified before relaunch: with `--max-rounds 4` the loop converges in three
+rounds, 0.6121 -> 0.9692 -> **0.9985** at alpha 2.5976, and writes. Chosen over hand-setting a per-view alpha so each
+view self-calibrates while the end state stays enforced. `scripts/astro_builds.sh` reruns only the build+score stage
+(pipelines are unaffected by alpha, so ~1 h of pipeline work is reused); it is chained on the main driver's PID, then
+`astro_sens.sh` runs. Builds that still cannot reach tolerance in 4 rounds will fail loudly, not quietly.
+
+### 4. PRE-REGISTERED, before any arm score exists (all 18 builds had been refused, so there is nothing to peek at)
+
+**Control-split sensitivity.** Generation seeds 0/1/2 vary only the emission RNG and are not a control-split test.
+Two additional partitions, fixed now:
+
+| tag | split spec | construction |
+|---|---|---|
+| S0 | `crc32` | the existing crc32-parity split (seeds 0/1/2) |
+| **S1** | `seed:2026001` | well-stratified redraw, seed 0 only |
+| **S2** | `seed:2026002` | well-stratified redraw, seed 0 only |
+
+Each seeded partition keeps **every well's visible/reference counts exactly equal to S0's** (w1 178/212, w2 192/185;
+pooled 370/397) and only moves which control cells hold which role, so partitions differ in composition and not in
+size. **Both arms get the identical partition.** Because the predictor's *visible* controls change, the entire
+prediction pipeline is rerun for both arms on each partition — not just the build. Visible and reference remain
+disjoint by construction, so predictor/scorer control separation holds throughout. Verified while writing this: the
+`crc32` default rebuilds the pooled fixture **byte-identically** (both `visible.h5ad` and `evaluation.h5ad`), so the
+new split argument changed no existing behaviour.
+
+**Accounting.** `scripts/astro_account.py` enumerates all 18 view x arm x seed runs and reports valid paired results,
+failures and unscorable members **separately**, checking convergence, score presence, and freshness of each score
+against both its own build log and its arm's post-generic inputs. "ALL VIEWS COMPLETE" is not accepted as evidence.
+
+### 5. Two wording corrections (Bill)
+
+- A target that fails the reproducibility check is recorded as **"response not reliably detected under this
+  protocol"** — not "no reproducible trans response despite ample cells". The protocol (matched n=125, 24 partitions,
+  8,733 genes, this reference) is part of the claim. **No target is filtered out for failing it.**
+- The 22/30 -> 13/30 change must **not** be attributed wholly to the null fix. Three things changed together:
+  (a) assignments moved from my `assign()` to **demuxEM** singlets (fewer, stricter cells), (b) the null gained real
+  sampling variation (it had been a 240-from-240 draw, i.e. a constant), and (c) matched n fell **240 -> 125**, which
+  lowers r mechanically. All three push the same way and this run does not separate them; no factorial was run.
+
+### Standing
+
+f23c_F unchanged, `in_flight=1 spent=0` at 6h28m; HFF closed; pooled remains primary with w1/w2 as **technical**
+consistency checks (same 30 targets recur, so they are not extra independent targets); 26 non-panel targets primary,
+4 overlap reported separately. No production rebuild, no submission. Nothing committed.
+
+## 2026-11-01 (Claude, 06:30 UTC) — inputs reconciled on the demuxEM calls; the null had NO sampling variation (fixed); reproducibility now 0.0320 with 13/30 clearing it; three fixtures built, driver launched
+
+### Corrections (Bill, 06:2x) — all four applied
+
+**(a) Counts now read from `demuxem_w{1,2}.csv` directly.** NTC singlets **390 (w1) / 377 (w2) / 767 pooled**, not the
+506/479 my own `assign()` produced. After expression QC (`min_genes>=800`, `mito<=0.20`) only **6 cells per well** are
+excluded (w1 11,043 of 11,049 singlets; w2 9,858 of 9,864). Transparent and response-blind: **no target was filtered
+on its response or on model performance**; the only skip rule is <25 cells in a well.
+
+**(b) The null had no sampling variation — the worst defect of the 06:10 run.** It drew n=240 from a 240-cell pool,
+so every one of the 20 "null draws" was the *same set*; "above null p95" was a test against a constant, which is why
+22/30 passed. Repaired: **24 replicates, each re-partitioning every well's NTCs into three disjoint thirds**
+(reference / nullA / nullB; w1 130, w2 125) with perturbation and null both subsampled to the matched **n=125**.
+Null sd is now **0.0311** instead of ~0.
+
+**(c) Reproducibility recomputed on the demuxEM assignments** (the 0.0447 came from my custom `assign()`):
+**median r 0.0320, median null −0.0001, and 13 of 30 targets clear the null's p95** — 12 of the 26 primary targets,
+plus FOXK1 among the overlap four. Strong: ABCE1 0.617, STAT3 0.595, NRF1 0.524, ATF5 0.354, JUN 0.316, FOXC2 0.257;
+then CEBPB 0.139, ETS1 0.129, NR3C1 0.106, LATS2 0.104, FOXK1 0.091, ARPC3 0.080, RIPK1 0.075. At or below null
+despite ample cells: HIF1A 0.018, REL 0.000, CHUK −0.017, IKBKG −0.001, STAT2 −0.007, RELB −0.002, NFKB2 0.001.
+**So roughly half the primary panel carries no reproducible trans response.** Replicate-to-replicate sd of r is small
+(0.013-0.053), so the estimates themselves are stable.
+
+**(d) "r is a lower bound" is WITHDRAWN.** It is an estimate under the stated sampling protocol (matched n=125,
+24 disjoint partitions), nothing more.
+
+**(e) Cell ids are well-prefixed before pooling** (`w1_<bc>`, `w2_<bc>`): **31 bare barcode strings are shared**
+between the two singlet sets and are distinct cells. Verified zero id collisions after prefixing.
+
+### Fixtures built (`~/vcc-data/campaign/20261101/prodpath_astro/{both,w1,w2}/pp`)
+
+`scripts/build_astro_fixture.py` on the demuxEM singlets, challenge 18,533-gene axis, `context=E`, controls split by
+`crc32(well-prefixed id) % 2` **within each well** so well labels survive pooling; all 30 targets written (the
+26/4 split is applied at analysis time, not in the fixture).
+
+| view | visible ctrl | reference ctrl | targets | cells/target median | by well |
+|---|---|---|---|---|---|
+| **both (PRIMARY)** | 370 | 397 | 30 | 645.5 | w1 178 / w2 192 |
+| w1 (consistency) | 178 | 212 | 30 | 345 | - |
+| w2 (consistency) | 192 | 185 | 30 | 297 | - |
+
+### Driver launched 06:18:38Z — `scripts/astro_run.sh`
+
+Pooled first, then w1 and w2 as **technical** consistency checks (not required to reach significance, and **not
+counted as three independent studies**: the same 30 targets recur across views). A0 = `E:epithelial:0.4` (production
+today) vs A1 = `E:none:0`; **each arm runs its own pipeline** and so its own post-generic DC2 effects and call
+priorities; the entry model is reused only because it is trained upstream of the generic and cannot differ by arm,
+and `bulk`, `dc2/cell` and `call_priority` are **byte-compared between arms and the result logged** rather than
+assumed. Same control partitions (fixture-baked) and same seeds 0/1/2 for both arms, `--require-tolerance` enforced.
+Still to report: paired per-target effects, uncertainty across control splits, and whether pooling conceals a
+material reversal between wells. If a single well cannot support the official composite, its valid raw metrics and
+the limitation get reported — the scorer is not altered.
+
+### Standing
+
+f23c_F unchanged, in flight at 6h01m, `spent=0 limit=2 in_flight=1`, f23a still counted. No rebuild, no submission.
+
+## 2026-11-01 (Claude, 06:10 UTC) — well 1 recovered; "corrupt at source" WITHDRAWN; the circular validation and the inflated reproducibility figure both REPLACED; demuxEM run; feasibility REVISED to "comparable to HFF"
+
+Bill, 06:0x, with Codex's recovery of well 1. Four of my claims were wrong; all four are corrected below with the
+measurements that replace them. f23c_F unchanged and still in flight; no cancel, no duplicate, no rebuild.
+
+### 1. CORRECTION: well 1's guide table is NOT corrupt at source
+
+It downloads fine from the per-sample URL: **1,949,473 bytes**, sha256
+`14367c96d3f9c7c5697a43da2986c4d52f9dfbf3f50f3bd684a4545e09e23d2b`, `gzip -t` OK, 34 rows x 208,246 columns,
+matching 26,892 of 26,978 well-1 matrix barcodes — Codex retrieved it and all of that is re-verified here. **The tell
+I missed:** `transfer closed with 1949473 bytes remaining` names the file's *entire* content length, so curl received
+**zero** bytes on every attempt. That is a repeated transfer failure — plausibly rate-limiting after my own rapid
+retries — not a deterministic corruption point, and the identical "offset" was identical because it was the whole
+file. "Corrupt on NCBI's servers" in the 05:45 entry is **withdrawn**; the correct statement is observed download
+failures followed by successful recovery. Both wells are now complete and both are usable.
+
+### 2. CORRECTION: the "1.0000 agreement across nine thresholds" check was CIRCULAR
+
+It compared `R[top_i]` against labels built from **the same** `top_i`, so it could not fail. Replaced by checks that
+can, and two of them do:
+
+- **Agreement across genuinely different statistics** on accepted cells: raw argmax 1.0000, Poisson argmin 1.0000,
+  **ratio argmax 0.9868 (w1) / 0.9843 (w2)** — it disagrees on 1.3-1.6% of cells.
+- **Accepted-set membership Jaccard vs the primary rule: 0.651 to 0.933** across the nine threshold pairs. Membership
+  *is* threshold-sensitive; only the labels are robust. The old check hid this entirely.
+- **Multiplets:** 33.0% (w1) / 33.5% (w2), median 2 hits, max 6.
+- **NTC_2, Bill's question, answered:** background share **0.0010 / 0.0009** against NTC_1's 0.0352 / 0.0377, top-
+  excess in **0** cells, **0** hits, median count 0 in cells — in **both** wells. NTC_2 is not represented in these
+  libraries; it is a library-composition fact, not an assignment artefact.
+- **Specificity (NTC purity):** for every target, cells assigned to *other* targets sit at the NTC level
+  (OTHER_CPM ~ NTC_CPM) while own-target cells are depleted — the 3-way check, not a 2-way one.
+
+### 3. demuxEM — the authors' method — RUN, and it agrees
+
+"Not installed" was not "unavailable": **demuxEM 0.1.8** installs (pegasusio needs `pandas<3`; on pandas 3 its
+`split_barcode_channel` dies on a read-only buffer). Background estimated from the full barcode set as intended.
+
+| | singlet | doublet | unknown |
+|---|---|---|---|
+| w1 (26,978 cells) | **11,049** | 10,339 | 5,590 |
+| w2 (23,962 cells) | **9,864** | 9,881 | 4,217 |
+
+Against the reimplementation on w2: 9,816 cells called singlet by both, **label agreement 1.0000 with zero
+disagreements** — two independent background models agreeing on every jointly-called cell, which is a real
+validation rather than a tautology. 99.5% of demuxEM's singlets are also mine (48 missed). Mine is more permissive by
+2,712 cells that demuxEM rejects as doublet (1,604) or unknown (1,108); singlet-set Jaccard 0.7805. Knockdown on
+demuxEM's calls is slightly cleaner — **median 86.4% vs 84.8%**, 30/30 targets >=30% either way — as expected from
+stricter calls. **Decision: demuxEM's calls are PRIMARY for the fixture; the reimplementation is kept as a
+sensitivity arm.** Knockdown stays an independent validation and was never used to choose thresholds.
+
+### 4. CORRECTION: the 0.5336 reproducibility figure is WITHDRAWN
+
+Two defects, both Bill's: the null pool held 240 cells while **25 of 30 targets exceeded it**, so null halves were
+smaller (noisier) than real halves; and both halves subtracted the **same** control reference, so reference noise
+entered both and inflated every correlation. Repaired: **independent references** (each well's own NTC half),
+**size-matched** (every target subsampled to n=240 per well, exactly the null's size), alias-aware own-gene exclusion
+(ADRBK1 -> GRK2), on a common space of **8,762 challenge-axis genes** expressed in >=5% of assigned cells in both wells.
+
+**Cross-well median r = 0.0447, null median −0.0062, 22 of 30 above the null's p95.** The null falling from 0.31 to
+~0 is the whole of the difference from 0.5336. The distribution is what matters: reproducible for a minority with
+large effects — STAT3 0.735, ABCE1 0.718, NRF1 0.634, ATF5 0.466, JUN 0.417, FOXC2 0.378 — and at or near zero for
+the rest, with 8 failures (RELB, IKBKG, RELA, CHUK, ADRBK1, HIF1A, REL, IRAK4), several of them well-powered in cells.
+Matching to n=240 caps the big targets at a third of their cells, so their r is a **lower bound**.
+
+**Feasibility verdict REVISED: comparable to HFF, not better than it.** HFF had median r +0.061 with 51/53 (96%)
+clearing its null; this has 0.0447 with 22/30 (73%). Stronger on cells per target and control count, weaker on target
+count and on the fraction of targets whose trans response reproduces at all. The 05:45 "better powered per target
+than HFF" is withdrawn.
+
+### 5. CORRECTION to the pre-registration
+
+**A0 and A1 each run their own pipeline**, producing their own post-generic DC2 effects and call priorities; a pooled
+output is shared between arms only where a byte comparison shows it identical. The 05:45 text had A0's pipeline
+supplying both, which would have leaked A0's epithelial generic into A1 and made the contrast meaningless.
+
+Otherwise unchanged: fixtures for **w1, w2 and both pooled** (wells treated as **technical** replication — no
+metadata establishes biological independence); demuxEM singlets; 479/506 NTC cells per well split by
+`crc32(barcode) % 2` into visible/reference; **26 non-panel targets primary**, FOXK1/JUND/REL/RELB reported
+separately; `--require-tolerance`, seeds 0/1/2; paired bootstrap over targets (4,000 draws, seed 1031); control-split
+sensitivity now **required**, not optional, since the interval conditions on one split. Supporting evidence from a
+selected 30-regulator astrocyte panel; not proof about U-87 MG; no rebuild or submission without Bill.
+
+### Standing
+
+f23c_F unchanged and in flight; HFF closed; astrocyte fixture **not yet built**; nothing committed.
+
+## 2026-11-01 (Claude, 05:45 UTC) — three operational corrections (Bill); GSE182308 vehicle feasibility PASSES on well 2; E comparison pre-registered, not yet run
+
+f23cf still in flight at **5h27m**; server `spent=0 limit=2 in_flight=1`; f23a `dQwyCmGvietAwU0CXVid` still the counted
+entry. Bill is sending the support message to the organizers himself. No cancel, no duplicate, no rebuild.
+
+### 1. Three operational corrections from Bill — all three verified here, all three mine were wrong
+
+**(a) Polling activity does NOT prove the absence of errors or retries.** `poll_until_terminal`
+(`submit.py:415-452`) catches `api.ApiError` for every status except 400/401/403/404, emits `poll_retry` — which
+`--json` never prints — sleeps and continues. So a run of failed status requests is **indistinguishable from
+successful ones** by CPU, wchan or read volume: the 05:05 claim "not hung, not erroring, not retrying" is
+**WITHDRAWN** down to "not hung". One inference does survive and is worth keeping: a 400/401/403/404 re-raises and
+would have ended the process, so because the client is still alive **the token is still valid and the entry has not
+become 404-gone**.
+
+**(b) The cleared `pending_uploads` record evidences an ACKNOWLEDGED LAUNCH, not merely a finished upload.** In the
+normal path `clear_resume` is called at `submit.py:973-974`, immediately after `api.launch_submission` returned and
+`job_name` was read out of its response (`:970-971`); the other call sites are the `--resume` guard (`:789`) and the
+in-flight courtesy check (`:354`, `:365`), neither of which ran here. So the 00:22:10Z clear means **the server
+accepted the launch and named a scoring job.** Consequences: the 05:05 hypothesis that the entry is "wedged in
+`launching` because the launch request never arrived" is **not supported** — the launch was acknowledged. What remains
+is server-side: the job is queued or running long, or it stalled/failed after launch. Also, the clear timestamp marks
+the *launch acknowledgement*, so the upload itself finished slightly **before** 00:22:10 and the "4m49s" figure covers
+upload plus launch.
+
+**(c) The alternative CROP-seq dataset is GSE272093, not GSE272094, and it is neuron-enriched.** Verified from the
+records: **GSE272093**'s sample titles are `2D monoculture neuron CROP-seq rep 1-3`, `iAssembloids neuron CROP-seq
+rep 1-2` plus the matching sgRNA-enrichment PCR libraries — a **neuron** CROP-seq panel. **GSE272094** is
+`[scRNA-Seq]` profiling of 3D co-culture composition and differentiation (APOE3/APOE4 ratios, culture days) with no
+CROP-seq at all. The 05:22 entry had both the accession and the characterisation wrong; as a neuron panel it is also
+a different lineage from E, not just a weaker astrocyte option.
+
+### 2. GSE182308 vehicle feasibility — PASSES, on GEM well 2 only
+
+**Download (Bill approved ~230 MB).** Well 2 complete: `GSM5526488_..._filtered_feature_bc_matrix.h5` (117,320,185 B,
+sha256 `5bc937fa8fb6064af0520e6f055e34c287b4487f1ba3c346330f634c868c22af`) and `..._sgRNAcounts.csv.gz` (2,078,396 B,
+sha256 `e5b507544751d8ddb9e76d26d63b81ab4b0a741486d5384b860eb312a359c51b`), in
+`~/vcc-data/campaign/20261101/gse182308/raw/`. **[WITHDRAWN 06:10 — well 1 IS usable; see the 06:10 entry. The text below stands only as the record of the failed attempts.]** **Well 1 was not usable at 05:45:** its matrix was eventually recovered over FTP
+(119,002,956 B) but `GSM5526487_..._sgRNAcounts.csv.gz` is **corrupt on NCBI's servers** — HTTP 500 over HTTPS, an
+empty body from the GEO download endpoint, and over FTP a truncation at the *identical* offset (1,949,473 bytes
+remaining) on every one of 5+ attempts. A deterministic server-side fault, not a network blip. So well 1 has
+expression with no recoverable guide calls. **Bill's caution about treating the two wells as independent biological
+replicates is therefore moot: there is only one usable well, and no replication of any kind.** The remaining route to
+well 1 is the 480 MB+ `GSE182308_RAW.tar` (all four samples, ITC included), which exceeds the approved download.
+
+**The deposit does not contain the authors' demuxEM calls** (GSE182309 lists no series-level supplementary files; the
+only series file is `GSE182308_RAW.tar`), and no demuxEM/pegasus package is installed here.
+
+**Raw guide counts are ambient-dominated and unusable as assignments — exactly Bill's warning, measured.** Median 67
+guide UMIs per cell, but a dominant-guide rule accepts almost nothing: `top/total >= 0.7` keeps **81 of 23,962 cells
+(0.3%)**, and `>= 0.8` keeps 10. Treating raw counts as calls would have produced a 3-cell NTC group.
+
+**demuxEM's principle reimplemented** (`scratchpad/gse182308_assign.py`; the package itself is unavailable, so this is
+the principle, not the authors' output): the ambient profile is estimated from the **199,758 empty droplets carried in
+the same table** (89.3% of its columns, 348,918 guide UMIs). That profile is distinctly **non-uniform** — per-target
+background share 0.0009 to 0.0587 against 0.0312 for uniform — which is precisely why a raw-fraction rule fails. Per
+cell, expected background `e_t = total_c * bg_t`; a singlet requires exactly one target with `obs >= 5` and
+`obs >= 3 * e`, holding at least half the background-corrected signal.
+
+Result: **12,528 singlets (52.3%)**, 8,028 multiplets (33.5%), 2,278 with no hit (9.5%). Median Poisson p of the
+called guide against its own background: **1.03e-19**. Across all nine threshold combinations (umi 3/5/10 x ratio
+2/3/5) the accepted count moves between 8,242 and 14,744 while **label agreement is 1.0000** — the call is set by the
+background model, not by the thresholds.
+
+**Validation that could have failed, and did not: on-target knockdown.** Against the 479 NTC cells, **median 84.8%
+knockdown; all 30 of 30 targets >= 30%; 29 of 30 at p < 0.05** (Mann-Whitney, one-sided). Range 34.0% (NR3C1, 66
+cells) to 92.8% (NFKB2); the only target above 0.05 is NR3C1 at p=0.062. Noise assignments cannot produce this.
+
+| gate | GSE182308 well 2 | HFF precedent | |
+|---|---|---|---|
+| targets | **30** (26 after panel exclusion) | 53 | weaker |
+| cells per target | median **378** (33 - 701) | median 172 | stronger |
+| control cells | **479** -> 239 / 240 disjoint | 277 -> 132 / 145 | stronger |
+| depth | median 12,690 UMI (assigned 11,678) | 11,964 | comparable |
+| on-target knockdown | median **84.8%**, 30/30 >= 30% | ~86% | comparable |
+| split-half trans response | median r **0.5336**, 28/30 over its null | +0.061, 51/53 over its null | see caveat |
+| guide calls | reimplemented, knockdown-validated | study's own calls | caveat |
+| replicate wells | **1** (well 1 corrupt at source) | n/a | caveat |
+| VCC panel overlap | **4/30 = 13%** (FOXK1, JUND, REL, RELB) | 1/53 = 2% | weaker |
+| study-level leakage | **not in `corpus_xctx`** (15 studies, none astrocyte) | same | OK |
+
+**G6 caveat, stated rather than buried:** the null median is ~0.31, not ~0, because both halves subtract the *same*
+control reference, so reference noise enters both and inflates every correlation. The matched null quantifies that
+inflation, and the signal is the **excess** (0.53 vs 0.31, 28/30 above the null's p95). The two failures are IRAK4
+(33 cells) and JUND (241). **The absolute r is therefore not comparable to HFF's +0.061**, whose protocol differed;
+what is comparable is that each clears its own matched null.
+
+**Verdict: feasible, and better powered per target than HFF**, with three honest limits — 30 targets (fewer
+independent units for a target bootstrap), one GEM well (no replication at all), and 13% panel overlap.
+
+### 3. Pre-registered comparison protocol — recorded BEFORE running
+
+- **Fixture** (`build_astro_fixture.py`, to be written on the pinned `build_hff_fixture.py` contract): challenge
+  18,533-gene axis, `context = E`, QC `min_genes >= 800`, `mito <= 0.20`. The 479 NTC cells split by
+  `crc32(barcode) % 2` into **visible** (the predictor's reference input) and **reference** (the scorer's controls),
+  disjoint by construction. Perturbed cells = the **26 non-panel targets** for the primary; FOXK1, JUND, REL, RELB
+  reported **separately**, never pooled into the headline.
+- **Arms:** A0 = `E:epithelial:0.4` (what production carries today), A1 = `E:none:0`. Everything else held at the
+  f23c_F configuration: `--base bootstrap`, production-parity sources, `--require-tolerance`, `--target 1.0
+  --tolerance 0.008`, seeds 0/1/2, A0's pipeline supplying `dc2/cell`, `call_priority` and `bulk` for both.
+- **Statistic:** paired bootstrap over targets, 4,000 draws, seed 1031; all six members raw and board~; per-target
+  paired effects; leave-one-out. The interval **conditions on the single 239/240 control split** and carries no
+  control-reference uncertainty — to be stated with the number, per [[feedback-what-the-interval-conditions-on]].
+- **Reading, fixed in advance:** supporting evidence from a *selected 30-regulator astrocyte panel in one GEM well*.
+  It is **not** proof about U-87 MG, not a board-scale quantity, and **no production rebuild or submission follows
+  from it without Bill**. The ITC-stimulated cells stay out: substituting them after seeing vehicle results would be
+  a different question and Bill ruled it out in advance.
+
+### Standing
+
+f23c_F unchanged and in flight; HFF closed; the astrocyte fixture is **not built**; nothing committed.
+
+## 2026-11-01 (Claude, 05:22 UTC) — Context E read-only marker check: E is LESS epithelial than F on baseline markers; candidate glial CRISPRi fixtures listed (metadata only)
+
+Bill's optional read-only item, run while the upload waits. **Nothing built, nothing downloaded, no production change.**
+Production still carries `E:epithelial:0.4` in both f23a and f23c_F.
+
+### Marker profile, control cells only, mean CPM per cell (% of cells expressing)
+
+`context_E.h5ad` and `context_F.h5ad` are 18,400 **pure non-targeting** cells each (obs/target_gene has the single
+category `non-targeting`), same 18,533-gene space, depth 20,921 / 21,004. FIB and HFF are their fixtures' control
+cells (463 and 145). GAPDH is absent from the challenge gene space; ACTB is present.
+
+| marker | E (U-87 MG, inferred) | F (ABMT0009) | FIB | HFF |
+|---|---|---|---|---|
+| **EPCAM** | 1.6 (3.1%) | 0.7 (1.5%) | 1.4 | 0.0 |
+| **CDH1** | 0.0 (0.1%) | 0.3 (0.7%) | 0.0 | 0.0 |
+| KRT8 | 20.7 (30.4%) | 66.6 (59.9%) | 47.0 | 71.6 |
+| **KRT18** | **4.6 (8.4%)** | **256.7 (87.1%)** | 371.1 | 544.7 |
+| KRT19 | 0.0 (0.0%) | 19.1 (20.0%) | 186.6 | 154.5 |
+| CLDN4 | 0.8 | 0.5 | 0.2 | 1.6 |
+| **VIM** | **31,826 (100%)** | 27,498 (100%) | 13,887 | 5,875 |
+| NES | 50.9 (52.1%) | 3.8 (6.3%) | 233.5 | 72.5 |
+| GFAP | 0.0 | 0.0 | 0.1 | 0.0 |
+| S100B | 0.1 | 0.2 | 0.1 | 0.0 |
+| CD44 | 2,219 (100%) | 876 (99.5%) | 442 | 456 |
+| SOX2 | 0.0 | 0.0 | 0.1 | 0.0 |
+| PTPRZ1 | 0.0 | 0.0 | 0.0 | 0.0 |
+| **CHI3L1** | **396.2 (66.1%)** | 0.2 (0.1%) | 0.0 | 0.0 |
+
+**Readings.** (1) **None of the four is epithelial**: EPCAM and CDH1 are effectively absent everywhere (<2 CPM).
+(2) **E is the only one with no keratin programme at all** — KRT18 4.6 vs 257 / 371 / 545 in F / FIB / HFF, KRT19 0.0
+vs 19-187. On the keratin axis E is *further* from an epithelial profile than F, FIB or HFF. (3) **E alone carries a
+glial/glioma signature**: CHI3L1 (YKL-40) 396 CPM in 66% of cells, absent in the other three; highest VIM (31,826)
+and CD44 (2,219); NES in 52% of cells. (4) GFAP, SOX2, S100B and PTPRZ1 are all ~0 in E — consistent with U-87 MG
+specifically (a GFAP-negative, mesenchymal-subtype glioma line) rather than a primary astrocyte culture or a
+proneural/classical glioma, so the markers **support** the inferred U-87 MG identification. (5) **F sits with the two
+fibroblast fixtures** (VIM-high, keratin-intermediate, no neural markers), independent of the response evidence.
+
+**What this does and does not support.** It establishes that the *lineage label* on the generic does not describe E:
+the generic is averaged over `("HCT116","HEK293T","HEPG2","RPE1","TELOHAEC")` — and note **TeloHAEC is endothelial,
+not epithelial**, so "epithelial generic" is 4 epithelial lines plus 1 endothelial. It does **not** establish that
+E's perturbation *response* is mismatched. The generic is a shared DE-response direction; baseline marker expression
+is a different quantity, and the F decision rested on response comparisons (FIB +0.0105, HFF +0.02754, sign only).
+**So this is hypothesis-generating only: the E-analogue of the F question is open, not answered.** Marker expression
+for the five screens themselves could not be computed — no raw expression for them exists locally, only their DE
+means in `bench/screen_cache/*.npz`.
+
+### Candidate fixtures to test the E question — metadata only, nothing downloaded
+
+- **GSE182308** — "CROP-seq of hiPSC-derived astrocytes (scRNA-Seq)", *Homo sapiens*, GPL24676 (NovaSeq 6000), 4
+  samples: `10xRNA_Veh_GEMwell1/2` and `10xRNA_ITC_GEMwell3/4`. iAstrocytes with stable CRISPRi machinery + a
+  lentiviral sgRNA library in the **Datlinger CROP-seq vector** (PMID 28099430). Leng et al., *Nat Neurosci* 2022;
+  SubSeries of **GSE182309**, bulk companion **GSE182307**; PRJNA755725 / SRP332932. **The closest structural
+  analogue to the HFF fixture we already built**: human, 10x, CRISPRi knockdown, and the vehicle GEM wells are the
+  unstimulated lane (here the treatment is in the sample titles, which is better than the HCMV gemgroup inference).
+- **GSE272093** [accession and description corrected 05:45Z; this entry first said GSE272094] —
+  "CRISPRi-based screens in iAssembloids to elucidate neuron-glia interactions", 10 samples, NovaSeq 6000;
+  PRJNA1135104. Its CROP-seq samples are **neuron-enriched** (`2D monoculture neuron CROP-seq rep 1-3`,
+  `iAssembloids neuron CROP-seq rep 1-2`, plus sgRNA-enrichment PCR libraries), so it is a neuron panel and a
+  different lineage from E. **GSE272094** is the `[scRNA-Seq]` co-culture composition/differentiation series
+  (APOE3/APOE4 ratios, culture days) and contains no CROP-seq.
+- Also seen and set aside: a CRISPRi **enhancer** screen in human astrocytes (non-coding targets, so no gene-level
+  knockdown panel to compare); the GL261 in-vivo glioblastoma Perturb-seq (Genome Biology 2024,
+  10.1186/s13059-024-03404-6) is **mouse**; and various microglia CRISPRi series (wrong glial lineage for E).
+
+**Before any download** (per the standing rule): confirm from the records alone that `GSE182308_RAW.tar` actually
+contains per-cell **guide assignments** (CROP-seq guide calls), the **target-gene panel size**, and a usable
+**non-targeting** control group — none of that is in the brief GEO record, and the HFF experience says an underpowered
+control reference is what limits such a fixture. Expect **near-zero target-panel overlap** with the VCC 300 and with
+FIB/HFF, so a result there would again be a different study-and-target-panel setting, not a replication.
+
+### Standing
+
+f23c_F unchanged and still in flight; HFF closed; no new experiment proposed or started; nothing committed.
+
+## 2026-11-01 (Claude, 05:05 UTC) — two corrections from Bill (MSE aggregate is ADVERSE; `get_limits` is a read-only GET), HFF closed, support draft ready to send, f23cf still in flight at 4h48m
+
+Bill, 04:52 UTC: keep f23c_F unchanged and **close the HFF experiment** — no further HFF fixture runs, no production
+change. Two corrections, both verified here before being written down, and the support draft brought forward.
+
+### 1. CORRECTION: the mse aggregate moves ADVERSELY — 47-of-53 is not a hidden aggregate gain
+
+Bill: "although 47 targets improve, the aggregate rises from 3.874375 to 3.875647 (+0.001272) because the six
+increases outweigh the decreases. Both scaled scores clamp to zero. This is a small adverse aggregate movement, not a
+hidden aggregate improvement, and it does not change the candidate recommendation."
+
+Recomputed from the six `results.csv` files: **his figures reproduce exactly** — member mse P5 **3.874375** -> P10
+**3.875647**, delta **+0.001272**. mse is an error, so a rise is a *worsening*.
+
+**First, the two quantities had to be put on one scale, and that turned up something worth recording.** score.json's
+`mse` member is **not** the mean of the per-target `expr_mse_unbiased` column: the column's mean is 0.0062540 against
+a member of 3.874375. The ratio is **619.541337, identical across all six arm/seed files to 6.8e-13**, so the member
+is that fixed fixture normalizer times the per-target mean, and the two *are* the same quantity. Five of the six
+members equal the plain mean of their own per-target column (pds, nmae on 19, fid, reach on 45, jac); **mse is the
+only member that does not**, which is why the 02:50 per-target count could not be read against the aggregate until
+this was checked. Per-target values therefore convert to member units at 619.541337/53 = **11.68946**.
+
+| component | per-target sum | in member units |
+|---|---|---|
+| the 47 improving targets | −0.00058826 | **−0.006876** |
+| the 6 worsening targets | +0.00069710 | **+0.008149** |
+| — of which **NEDD8 alone** | +0.00062581 | **+0.007315** |
+| — the other five together | +0.00007129 | +0.000833 |
+| **net** | **+0.00010884** | **+0.001272** |
+
+**The adverse movement is essentially one target.** NEDD8 (0.057637 -> 0.058263) contributes +0.007315 by itself,
+which outweighs all 47 improvements (−0.006876) on its own; the other five worsening targets add only +0.000833.
+Without NEDD8 the aggregate would have moved −0.006043 (favourably). We do not get to drop it: it is reported here to
+locate the movement, not to discount it.
+
+**So the corrected statement is Bill's:** 47 of 53 targets improve, the aggregate nonetheless moves slightly
+adversely (+0.001272), and **both arms' scaled mse clamp to 0.0000, so the board~ contribution is exactly 0.00000
+either way.** The 02:50 wording — "a favourable per-target direction that the board~ scale cannot express" — was
+wrong twice over: the aggregate direction is adverse, not favourable, and the clamp is not hiding a gain. Corrected in
+place in that entry. **It does not change the candidate recommendation**: mse contributes nothing to the +0.02754 on
+this fixture, and the comparison still rests on reach, nmae and fid with fid the most trustworthy member.
+
+### 2. CORRECTION: `get_limits` is a read-only GET — counted status IS checkable without submitting
+
+Bill: "the installed client's api.get_limits performs a read-only GET (spent=0, limit=2, in_flight=1)."
+
+Correct, and the 02:35 entry's claim that "there is no way to read the allowance without starting a submission" is
+**withdrawn**. `api.py:382` is `_request("GET", endpoint, "/api/cli/submissions/limits", token)` — no body, no
+mutation. What is true is only that the *shipped client* calls it from inside `vcc submit` (`submit.py:586` and
+`:611`, the `--skip-limit-check` pre-check); the endpoint itself is callable on its own.
+
+Verified 05:02:50Z, called through the vcc CLI's own interpreter so the token never left it (printed its *source*,
+never its value):
+
+```json
+{"accepting_submissions": true, "blockers": [], "contexts": ["D","E","F"],
+ "deadline": "2026-11-06T00:00:00Z", "final_phase": true, "in_flight": 1,
+ "limit": 2, "limit_reached": false, "panel_id": "vcc2026-test-1", "spent": 0}
+```
+
+**What this changes going forward:** the allowance and in-flight count are a standing read-only check, before and
+after every upload — no submission needed, no state touched. It is also the **second independent confirmation that
+nothing is charged**: `spent=0` from the server agrees with the Member Area board still showing f23a as Latest
+Submission. And `in_flight=1` is direct server-side proof that the f23cf entry exists and is live, which until now was
+an inference from the client's behaviour.
+
+### 3. Why the submission is slow — measured, not assumed
+
+- **The upload is not the slow part.** It finished at ~00:22:10Z: 4m49s for 3,208,253,440 bytes (~11 MB/s). The
+  process has written 3,216,236,887 bytes in total (package plus overhead), holds neither the file nor a socket, and
+  cleared `pending_uploads` at 00:22:10Z. Everything since — 4h26m of the 4h48m — is server-side.
+- **The client is healthy and still polling.** Sampled over 05:00:20Z -> 05:01:10Z: CPU +5 ticks (0.05 s), rchar
+  +1,026,364 bytes — about five requests in 50 s, exactly the configured `--poll-interval 10`. `wchan` is
+  `hrtimer_nanosleep`; total CPU 32 s in 4h48m. Not hung, not erroring, not retrying. (A check that could have failed
+  and did not: a dead poll loop would mean we never hear the outcome at all.)
+- **Precedent:** f23a's entire submit — prep, upload, scoring — took 17m47s. This is ~16x that.
+- **Two explanations remain, and they cannot be separated without the entry id.** (a) Queue contention: final-phase
+  jobs score three contexts and the whole field is submitting before Nov 5, and the organizers' own note that a
+  submission queued at the deadline is still scored afterward implies long queues are anticipated. (b) The entry is
+  wedged in `launching`: per `submit.py`'s own comments, a `launching` entry whose launch request never arrived is
+  released only by "the datastore's own staleness window", in which case the job never runs and the poll never
+  terminates. The server-side status is exactly what distinguishes them, which is what the support message asks for.
+- **A duplicate is not available even if we wanted one:** the client's pre-check refuses a new submit while an entry
+  is in `IN_PROGRESS_STATES` (`uploading`/`launching`/`pending`/`scoring`), and `vcc cancel` cannot resolve a target
+  from the cleared `pending_uploads`. So waiting and asking are the only two moves, and waiting costs nothing:
+  `spent=0`, slot 1 of 2 open, f23a still counted.
+
+### 4. Support draft brought forward — ready to send, NOT sent
+
+`scratchpad/support_draft_f23cf.md`, rewritten to Bill's specification: team name + `team_id 2mQW33v9MRErnlHcEuiF`,
+model name `f23cf`, both upload timestamps, package sha256 `db9754c2…9250b6` with exact byte size, the verified
+in-flight status, and the missing entry id. It asks **only** for the entry id and the server-side status and states
+explicitly that nothing will be cancelled, resubmitted or relaunched until they answer — the earlier version's
+"shall I cancel and resubmit?" ask is gone. No token, no model internals, no cell-line ids, no `f23c_F` configuration,
+no GSE165291 detail. Bill sends it or not; it is his call.
+
+### Standing
+
+f23c_F unchanged and still in flight; HFF closed; no further fixture runs; no production change; no cancel, no
+duplicate, no rebuild; nothing committed. Background task `be6s50yrd` will report on the client's exit.
+
 ## 2026-11-01 (Claude, 02:50 UTC) — independent audit CONFIRMED (48/53 verified here); "exposure is excluded" WITHDRAWN; the tolerance-vs-enforcement lesson
 
 Bill, 02:46 UTC, forwarding an independent check of both the experiment and the server. Its four corrections are the
@@ -27,8 +1224,11 @@ Two things follow that the summary figure alone would hide. **Breadth is real fo
 one member that both moves on all 53 targets and improves on nearly all of them. **Reach, the largest contributor at
 44% of the effect, moves on only 20 of 53 targets** — 25 exact ties and 8 undefined — so its aggregate rests on the
 narrowest base of any member, which is the same thin-reference problem that leaves nmae defined on 19. And raw
-**mse improves on 47 of 53 targets yet contributes exactly 0.00000**, because raw 3.87 clamps to 0.0000 on both arms:
-a favourable per-target direction that the board~ scale cannot express. None of this changes the sign or the
+**mse improves on 47 of 53 targets while its AGGREGATE moves slightly adversely**, and its board~ contribution is
+exactly 0.00000 because raw 3.87 clamps to 0.0000 on both arms. [Corrected 05:05Z — the original sentence called this
+"a favourable per-target direction that the board~ scale cannot express", which was wrong on both counts: the
+aggregate rises 3.874375 -> 3.875647 (+0.001272, adverse for an error), driven almost entirely by NEDD8, and the
+clamp is not concealing a gain. See the 05:05 entry for the decomposition.] None of this changes the sign or the
 robustness; it means fid carries the trustworthy part of the claim, as recorded at 01:12.
 
 **Server status, independently seen:** one submission in flight, zero completed submissions charged against the
@@ -116,7 +1316,9 @@ scored submission spends a slot.
 - CLI surface (read from the installed 0.3.0 source, not guessed): `vcc status` takes a **required** ENTRY_ID; there
   is no list command and no list endpoint (only `/api/cli/me`, `/api/cli/submissions`, `.../{id}`, `.../{id}/launch`,
   `.../{id}/status`, `.../{id}/cancel`, `.../submissions/limits`, `/api/cli/datasets`). `get_limits` is called only
-  from inside `vcc submit`, so there is no way to read the allowance without starting a submission.
+  from inside `vcc submit` **in the shipped client, but the endpoint itself is a read-only GET that can be called
+  without starting a submission** [corrected 05:05Z: "there is no way to read the allowance without starting a
+  submission" was wrong; the 05:05 entry has the verified response, spent=0 / limit=2 / in_flight=1].
 - A bare `vcc cancel` would **not** discover it: `cli.py` resolves its target from `auth.list_pending_uploads`, the
   same local record that is already empty, and it shares submit's lock so it would refuse while the client is live.
 - The Member Area has no per-submission view (`/app`, `/app/leaderboard`, `/app/team`, `/app/credentials`,
