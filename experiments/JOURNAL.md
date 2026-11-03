@@ -1,3 +1,26 @@
+## 2026-11-03 11:51Z — Finalist draft: dataset licences checked against their sources
+
+Heartbeat 11:47Z: `spent=0 limit=2 in_flight=0`; f24a (`EwXQGc8TYMUitqOUwQB5`) is still the counted entry; Pisces
+still empty. The leaderboard was not read. The spare time went to the draft's open **[verify]** items.
+
+- **Replogle 2022 (K562 genome-wide, K562 essential, RPE1):** our h5ad files came from scPerturb's Zenodo 10044268
+  (download log), not figshare. The Zenodo API gives CC BY 4.0. The draft's source is corrected.
+- **KOLF2.1J:** figshare+ article 27261219 contains our file 64650261 (`KOLF_Pan_Genome_QC_Filtered.h5ad`); its
+  licence is CC BY 4.0.
+- **TeloHAEC (Schnitzler):** IGVF file `IGVFFI8645YMGX` is `released` (Engreitz lab, award HG011972); the record
+  has no licence field. It is open access.
+- **GEO (Saunders H1, Nadig Jurkat/HepG2), DepMap, Ensembl 110:** standard open terms (NCBI and Ensembl place no
+  restrictions on use; DepMap Public is CC BY 4.0). The T-cell atlas stays MIT, as recorded at download.
+- **Still open:** the terms of Arc's VCC 2025 release are not recorded locally. It is Arc's own data, so ask Arc if a
+  finalist description needs it stated.
+- **Completeness of the dataset table:** DC2's training tables (`campaign/20261021/dc2/tables_FINAL_*.log`), its
+  production config, the fusion and the shared-response generics (`SCREEN_FAMILY`) use only the 15 sources listed
+  in the draft. E's generic is the mean of the HCT116, HEK293T, HepG2, RPE1 and TeloHAEC families; the draft now
+  says so.
+- **Correction to the state file:** Bill's standing decision (journal 2026-09-12 entry) already covers non-commercial
+  data: "use NC-licensed assets with explicit disclosure if Pisces or X-Cell release before November 5". So a
+  Pisces release would be used under that decision, with disclosure; the licence is no longer an open question.
+
 ## 2026-11-03 05:29Z — f24a checked against the rules (no change needed); finalist description drafted; research stays closed
 
 **Machine-learning-only rule: compliant as built.** Lab data enter f24a in two ways only: as training data, and to fit
