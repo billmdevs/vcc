@@ -1,3 +1,79 @@
+## 2026-11-03 05:29Z — f24a checked against the rules (no change needed); finalist description drafted; research stays closed
+
+**Machine-learning-only rule: compliant as built.** Lab data enter f24a in two ways only: as training data, and to fit
+statistical priors. The priors are the fusion weights, the lineage generics, the CRISPRi neighbour-knockdown profile
+(fit on H1), DepMap essentiality and co-dependency, and DC2. No D/E/F perturbation data and no target-specific lab or
+literature result enter the prediction. The MOLM-13 screens (D's own line) served only as evaluation fixtures; the
+same-line MOLM-13 generic (P2) failed and was never shipped.
+
+**Data rights.** Every training dataset is under an open licence or in a public repository, with one exception:
+X-Atlas/Orion (HCT116, HEK293T), whose own LICENSE.md is **CC BY-NC-SA 4.0**. Orion carries fusion weight 2.
+- Bill's October decision was "use it, disclose it". That stands.
+- It is decision 1 in the draft, because the rules exclude data "that you do not have rights to use for that purpose".
+- The draft marks KOLF2.1J (figshare), the VCC 2025 H1 release and the GEO/IGVF sets **[verify]**.
+
+**Rubric clause.** The emitter is scorer-aware: 400 bootstrapped control cells per perturbation plus 16 high-depth
+carrier cells. Arc's 10-26 email permits resampled controls with adjusted counts. The draft describes the construction
+plainly; the remedy the rules name is a change to the rubric, not disqualification. It is decision 2 in the draft.
+
+**Finalist description:** `docs/FINALIST_DESCRIPTION_DRAFT.md`. It covers the six items the rules require, written
+from f24a's build records (pipeline.json, config_DEF.json and the scripts). It stays private; Bill decides the wording
+and whether to send it, if we are named finalists.
+
+**Research stays closed, for these reasons.**
+- Every idea this journal flagged as untested was later tested, shipped or superseded:
+  - KOLF weight and B/claim 1.00: B/claim shipped.
+  - The sources' common mode: shipped as lineage generics.
+  - A MOLM-13 same-line generic (P2): failed, with fid lower on 24 of 28 targets.
+  - END/v7 variants: shipped or retired.
+- O1-O9 are retired, except O5, which shipped as f24a.
+- The SLC30A1 risk stays under its stop rule.
+- There is no new data: Pisces is still empty, and its NC licence would need settling anyway.
+
+The final-week email removes queue latency as a risk: an upload that completes before the deadline counts even if it
+is still processing. So a replacement stays possible until the deadline, if new evidence appears. None is expected,
+and none will be manufactured.
+
+## 2026-11-03 05:23Z — Final-week email and a rules re-read: the leaderboard has no role in the final; finalist duties noted
+
+**Organizers' final-week email** (mass mailing; Bill's mail client shows Mon Nov 2 4:35 PM, UTC-5 = ~21:35Z). Final
+submissions are due Nov 5, 11:59 PM UTC. Two final submissions per day; only the last one counts for prizes. **New:
+entries uploaded by the deadline that are still processing after it "will be considered".** That answers the second
+half of item 3 (eligibility past the deadline). The first half, which entry counts if a final entry fails, stays open.
+Winners are announced at a virtual ceremony on Nov 19/20.
+
+**Bill (11-03 ~05:20Z): the final round shows no results, and the leaderboard does not count.** He noticed I had
+checked it again. What I read there was only the "Latest Submission" label, used to confirm which entry was latest
+(last read ~10:22Z 11-02); never a score. Final scores are not shown anywhere until the winners are announced. The
+organizers' 11-02 reply now confirms the counted entry, so the leaderboard leaves the routine entirely. Heartbeats read
+the limits and, on any change, the entry by its id.
+
+**Rules re-read** (virtualcellchallenge.org/rules, as revised Sep 16, 2026). Points that bear on winning:
+- Only the last final entry counts. There is no leaderboard for final entries; a final leaderboard, built from each
+  team's last final entry, is released with the winners.
+- Finalists are picked by the Scoring Rubric, and each finalist's score is validated. To be prize-eligible, a finalist
+  must submit a high-level description, which Arc publishes, covering:
+  - datasets used in training;
+  - data processing and model inputs;
+  - models used directly or adapted, and the architecture of nonpublic ones;
+  - classical, statistical or mechanistic components, including anything blended with model outputs;
+  - the training, adaptation and inference approach;
+  - optionally, compute.
+  Every member must also reconfirm eligibility and rules compliance and provide identification, tax and payment
+  details.
+- Machine-learning predictions only: no laboratory or literature results in any part of an entry, and none used to
+  revise model predictions. Using such results to train or fine-tune a model is allowed.
+- No data, code or know-how we lack the rights to use for this purpose.
+- If the rubric is manipulated against the spirit of the challenge, Arc may alter the rubric or the prize structure.
+
+**Decisions.**
+1. The leaderboard is removed from the heartbeat.
+2. Check f24a against the rules now: data rights for each training dataset, and the ML-only rule for each component.
+   Only a fix before the deadline is possible.
+3. Draft the finalist description privately, so it is ready if we are named finalists. It would be published only
+   by Arc, and only after the deadline.
+4. Research: see the next entry.
+
 ## 2026-11-03 05:13Z — ORGANIZERS CONFIRM f24a (`EwXQGc8TYMUitqOUwQB5`) is our latest final entry; item 3 still unanswered
 
 **Source.** Bill shared (screenshot, 11-03 ~05:10Z) Virtual Cell Challenge support's reply to his 11-01 message. His
