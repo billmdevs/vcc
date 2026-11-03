@@ -1,3 +1,44 @@
+## 2026-11-03 05:13Z — ORGANIZERS CONFIRM f24a (`EwXQGc8TYMUitqOUwQB5`) is our latest final entry; item 3 still unanswered
+
+**Source.** Bill shared (screenshot, 11-03 ~05:10Z) Virtual Cell Challenge support's reply to his 11-01 message. His
+mail client shows it at Mon Nov 2 4:08 PM; that client runs at UTC-5 like this machine (its "8 hours ago" agrees with a
+~05:10Z screenshot), so the reply came at **~21:08Z 11-02**. Bill's own messages: 18:46Z 11-01 (mistyped address, per
+his follow-up) and 18:52Z 11-01 (reached them). The "~19:00Z" in the 11-01 22:40Z entry is consistent.
+
+**What the reply says.** f24a, submission ID `EwXQGc8TYMUitqOUwQB5`, was published on the platform and "is the latest +
+final entry from your account". The id matches `entry_f24a.txt` character for character. The f23a id quoted in Bill's
+message (`dQwyCmGvietAwU0CXVid`) matches our receipts.
+
+**What it settles: which entry counts.** Until now f24a's standing rested on our own observations: entry status
+`published`, `is_final: true`, and the leaderboard's "Latest Submission". The rules define none of these as the
+counted entry. This is the first direct statement from the organizers. With "only the LAST final entry counts",
+f24a is the counted entry unless we submit again.
+
+**What it does not settle.**
+- Item 1 (f23cf's entry id): not given; the reply covers only f24a. f23cf's id stays unknown. It no longer matters,
+  since f23cf is displaced.
+- Item 3: still unanswered. That item asked which entry counts if a final entry ultimately fails, and whether an entry
+  stays eligible if processing runs past the deadline. The failed-entry fallback therefore stays **UNCONFIRMED**. It
+  only matters if another entry is submitted, and none is planned.
+
+**Decision: no reply sent or drafted.** f24a needs nothing further from the organizers to count, and item 3 matters
+only for a replacement we are not planning. If a replacement is ever weighed, item 3's gap goes into its promotion
+comparison as a risk: an upload that displaces f24a and then fails may leave nothing counted. This session has no mail
+tool in any case.
+
+## 2026-11-02 10:23Z — f24a PUBLISHED and is the counted final entry (entry `EwXQGc8TYMUitqOUwQB5`)
+
+- Entry status (by id): `published`, terminal, no error, `holds_slot` false, partition `test`, anchors
+  `vcc2026-testD-r1+vcc2026-testE-r1+vcc2026-testF-r1`, score hidden. The setsid entry monitor recorded the terminal
+  status and exited at 08:24:32Z (~1 h 40 min after the 06:44:31Z start; f23cf took ~22 h).
+- Leaderboard, checked separately (~10:22Z): "Latest Submission" -> **Model `f24a`**, Submitted by Bill M, dated
+  Nov 2 2026 1:44:32 AM GMT-5 = 2026-11-02T06:44:32Z (creation time, as the board always shows).
+- Limits 10:21:51Z: `spent=1 limit=2 in_flight=0`, deadline 2026-11-06T00:00:00Z.
+- Detection lag: the session hit a usage limit while the notification and three heartbeats were queued, so the
+  08:24Z publication was read at ~10:21Z. Nothing was at stake in the lag; noted as a continuity limitation.
+**Counted entry:** f24a = f23cf + cis-neighbour repair, package sha256 `46cb413a...3c3f`. f23cf (sha `db9754c2...`)
+is displaced and remains on disk unchanged as the known-good fallback package.
+
 ## 2026-11-02 07:27Z — O9 RESULT: FAILS its bar -> RETIRED; the SLC30A1 risk is left as documented (stop rule)
 
 `scripts/o9_screen.py`, `campaign/20261102/o9/`. Production precondition met first: with production's sources O9
