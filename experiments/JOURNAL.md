@@ -1,3 +1,14 @@
+## 2026-11-05 18:08Z — Pre-deadline check: f24a stays the counted final entry; no submission
+
+- Limits at 18:07Z: `spent=0 limit=2 in_flight=0`, accepting submissions, deadline 2026-11-06T00:00:00Z, no blockers.
+- `vcc status EwXQGc8TYMUitqOUwQB5`: `published`, `is_final` true, terminal, no error, holds no slot, partition `test`,
+  panel `vcc2026-test-1` (anchors testD/E/F r1), submitted 2026-11-02T06:44:32Z. Scores are hidden in the final
+  phase, as the rules say; they were not read.
+- The package was re-hashed: sha256 `46cb413a039e415a509e105e256ff684dbd4d2a3178c4774f03b126f73263c3f`, unchanged.
+- **No submission.** The state file names no built candidate with a written promotion comparison (research closed on
+  11-02 and 11-03; Pisces is still empty). f24a stays the last final entry, so it is the one that counts.
+- The leaderboard was not read. Next: the final record at 00:37Z on Nov 6.
+
 ## 2026-11-03 11:51Z — Finalist draft: dataset licences checked against their sources
 
 Heartbeat 11:47Z: `spent=0 limit=2 in_flight=0`; f24a (`EwXQGc8TYMUitqOUwQB5`) is still the counted entry; Pisces
