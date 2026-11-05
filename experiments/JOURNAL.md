@@ -1,3 +1,34 @@
+## 2026-11-05 23:44Z — Deadline: final record. f24a stays the counted final entry; nothing submitted after it
+
+Bill (message before 23:42Z): "Deadline is in 20 minutes so do all you have to do before it is over. Heatbeat will
+not be needed after the deadline right?"
+
+- **Counted model: f24a**, entry `EwXQGc8TYMUitqOUwQB5`. Package
+  `~/vcc-data/submissions/20261102_claude_f24a/submission.vcc`, 3,208,263,680 bytes, sha256
+  `46cb413a039e415a509e105e256ff684dbd4d2a3178c4774f03b126f73263c3f` (re-hashed 23:42Z: unchanged); code commit f593711.
+- **Final check, 23:42Z** (by entry id; the leaderboard was not read): `vcc status` = published, is_final true,
+  is_terminal true, error_info none, holds_slot false, submitted 2026-11-02T06:44:32Z, partition test. Limits: spent 0
+  of 2 today, in_flight 0, accepting, no blockers, deadline 2026-11-06T00:00:00Z. Nothing was submitted after f24a,
+  so it is the last final entry. Other evidence: upload md5-verified 06:49Z 11-02, and the organizers' email (~21:08Z
+  11-02) confirming f24a as the latest and final entry.
+- **Decision: no submission.** No candidate reached a full build with a written promotion comparison against f24a
+  (entries 18:08Z and 20:10Z today).
+- **Remaining uncertainty:** the D/E/F score and rank stay hidden until Nov 19/20. Transfer to D/E/F is unmeasured.
+  f24a holds r21a's recipe (best A/B/C, 0.28406) plus five later changes backed by current-config comparisons, not by
+  D/E/F scores. The failed-entry fallback was never confirmed (moot: f24a published).
+- **Main findings:**
+  1. The largest board gains came from data and mechanics: the T-cell source (+0.0163), multi-source pooled
+     fusion (+0.0160), the deterministic emitter (+0.0158), source breadth (+0.0117) and the v5 entry model
+     (+0.0100). All five are in f24a.
+  2. Arc's STATE lost to the fusion approach. Local proxies mis-ranked changes in validation, so board history set
+     the priorities and current-config comparisons decided replacements.
+  3. The remaining gap to the top was about half DE and half pooled. Reach was the most consistent deficit.
+- **Scheduling:**
+  - Heartbeat de0fa64c and job 0c85fb50 were deleted.
+  - One-shot 4e0f8b70 runs at 00:07Z Nov 6. It confirms the close by entry id and limits, and nothing runs after it.
+  - If Arc names us a finalist, the private methods draft is docs/FINALIST_DESCRIPTION_DRAFT.md, with Bill's
+    decisions at its top.
+
 ## 2026-11-05 20:10Z — Bill's deadline-day review: best A/B/C entry vs f24a, every idea re-checked, Discord read; no change
 
 Bill (message after 18:15Z): recheck every idea, take the entry with our biggest and highest validation score, see whether it maps
