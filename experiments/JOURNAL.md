@@ -1,3 +1,42 @@
+## 2026-11-05 20:10Z — Bill's deadline-day review: best A/B/C entry vs f24a, every idea re-checked, Discord read; no change
+
+Bill (message after 18:15Z): recheck every idea, take the entry with our biggest and highest validation score, see whether it maps
+to D/E/F, and read Discord for anything new.
+
+**1. Best validation entry and biggest gains (`experiments/log.csv`, 53 scored A/B/C uploads; board audit 10-23 06:45Z).**
+- Highest: r21a `VWVoqpgH` **0.28406** (10-21), then r20b 0.28340.
+- Largest single board steps after the 09-09 format fixes: T-cell source +0.0163 (09-11), B2 multi-source pooled fusion
+  +0.0160 (10-03), deterministic emitter +0.0158 (09-13), BREADTH sources +0.0117 (10-18), v5 entry model END mix
+  +0.0100 (10-20). All five are in f24a (the emitter in its board-proven 4,000-call form, G4).
+- **Already mapped:** the 10-23 audit compared f23a with r21a piece by piece. Re-checked today with a full diff of the
+  build settings, `campaign/20261021/final_r21a_repro/pipeline.json` vs `campaign/20261023/final_dh_lg_vm/pipeline.json`
+  (f24a's base). They are identical except: `base` (generator; f24a emits with r21a's bootstrap generator, as f23cf),
+  `dc2=1`, `cell_model_w=0.3` (VM1), `dead_fallback=1` (DH1, ANG and DPY30) and `sr_unmatched=both` (E's epithelial
+  generic; F has none since f23c_F). Plus the verified cis-neighbour repair. Each deviation has a recorded
+  current-config comparison: DC2 beat r21a's jz-l1opt on 8/8 fixture views of f23a-like heads, with a measured
+  mechanism (10-23 15:10Z); VM1 and LG1 passed their pre-registered bars (10-22, Bill's approvals).
+- Ideas since 10-23 (DC3/DC3a/DC3b, v8, co-dependency, cx2k3, low-rank pooled, MOLM-13 sources, lineage weights, call
+  budgets, NB, P2/P4/P6/P8/P9, O1-O9, E-removal) are all closed with recorded results (state file "Closed" list).
+  The one board-scale category left, corpus breadth, has no eligible new source.
+
+**2. Discord, read-only (Bill's browser; nothing posted, reacted or changed).**
+- #announcements: 11-02 and 11-05 20:03Z reminders only (deadline 23:59 UTC; 2 a day, last counts; uploads finished
+  by the deadline but still processing "will be considered"; awards livestream 00:00 UTC Nov 20, recorded).
+- #challenge-status: no incident since 10-07. #changelog: nothing since 09-03. #platform-incidents: empty.
+- #submission: one post (11-02, a late joiner asking about post-deadline scoring; no reply). #metrics, #data: newest
+  threads >30 days old, no replies. #help-faqs: unchanged. #welcome: joins.
+- #project-discussion (11-03..11-04): newcomer chatter ("multiply the average borrowed response by 3 ... not well
+  enough"; "statistics + simple models worked better"). Nothing we lack.
+- #random: one data pointer (10-22) we had not assessed: **`ELEM-Bio/ELEM-1200RS`** on Hugging Face (~1,209 bulk RNA-seq
+  knockdown samples, 63 cell lines, 914 genes, TPM; 6.6 GB; gated with manual approval; licence "other"). Not usable
+  before 23:59Z: access needs ELEM's approval and accepting their terms (Bill's call), the licence is unknown, and it is
+  bulk RNA-seq rather than single-cell; the required on-panel screen, build and comparison could not finish in time.
+  Noted for after the deadline.
+
+**Decision: no replacement; f24a stays the counted entry.** Nothing found is both new and buildable in time. A
+deadline-day entry would replace a confirmed, published f24a with an unscreened build while the failed-entry fallback
+is still unconfirmed. The leaderboard was not read.
+
 ## 2026-11-05 18:08Z — Pre-deadline check: f24a stays the counted final entry; no submission
 
 - Limits at 18:07Z: `spent=0 limit=2 in_flight=0`, accepting submissions, deadline 2026-11-06T00:00:00Z, no blockers.
