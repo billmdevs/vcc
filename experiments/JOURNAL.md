@@ -1,3 +1,12 @@
+## 2026-11-06 00:07Z — Post-deadline confirmation: submissions closed with f24a as the counted final entry
+
+- Checked at 00:07Z Nov 6 by entry id; the leaderboard was not read. Limits: accepting_submissions false, blockers
+  [submissions_closed], spent 0, in_flight 0, deadline 2026-11-06T00:00:00Z.
+- f24a `EwXQGc8TYMUitqOUwQB5`: status published, is_final true, is_terminal true, error_info none, submitted
+  2026-11-02T06:44:32Z.
+- Nothing was submitted after f24a. The final record is in the 2026-11-05 23:44Z entry.
+- This was the last scheduled job; none remain.
+
 ## 2026-11-05 23:44Z — Deadline: final record. f24a stays the counted final entry; nothing submitted after it
 
 Bill (message before 23:42Z): "Deadline is in 20 minutes so do all you have to do before it is over. Heatbeat will
