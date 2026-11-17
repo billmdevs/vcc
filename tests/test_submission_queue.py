@@ -1,5 +1,5 @@
 import pytest
-from scripts.wait_and_submit import verify_board,verify_file,verify_policy
+from wait_and_submit import verify_board,verify_file,verify_policy
 from vcc26.provenance import file_identity
 
 
@@ -26,6 +26,6 @@ def test_missing_authorization_prevents_queue():
 
 
 def test_repeat_delivery_refused_before_network(tmp_path):
-    from scripts.submit_receipt import run
+    from submit_receipt import run
     (tmp_path/'prep.json').write_text('{}');(tmp_path/'decision.json').write_text('{}');(tmp_path/'delivery.json').write_text('{}')
     with pytest.raises(FileExistsError,match='already exists'):run(tmp_path,'model','description')

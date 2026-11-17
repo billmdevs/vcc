@@ -7,7 +7,7 @@ import polars as pl
 
 
 def test_batch_matched_null_removes_mixture_bias_without_changing_gene_coverage(tmp_path, monkeypatch):
-    script = Path(__file__).parents[1] / 'scripts/orion_matched_reference.py'
+    script = Path(__file__).parents[1] / 'scripts/data/orion_matched_reference.py'
     spec = importlib.util.spec_from_file_location('matched_reference', script)
     module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
     monkeypatch.setattr(Path, 'home', classmethod(lambda cls: tmp_path))

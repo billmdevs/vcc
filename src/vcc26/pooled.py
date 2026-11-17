@@ -39,7 +39,7 @@ def _embedding():
 def _corpus(corpus):
     meta = MATRIX / f'{corpus}.json'
     if not meta.exists():
-        raise FileNotFoundError(f'{meta} missing; run scripts/build_corpus_matrix.py {corpus}')
+        raise FileNotFoundError(f'{meta} missing; run scripts/data/build_corpus_matrix.py {corpus}')
     targets = np.array(json.loads(meta.read_text())['targets'], dtype=object)
     return np.load(MATRIX / f'{corpus}.npy', mmap_mode='r'), targets
 

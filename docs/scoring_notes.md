@@ -1,6 +1,6 @@
 # VCC 2026 scoring — exact semantics and strategic implications
 
-> September 10 comparator correction: `cell-eval2 baseline` defaults to dispersed cells, while the published VCC mean-response comparator uses identical cells. Always pass `--emit tile` for competition-style local anchors. The wrapper now records emission mode and keeps tile bundles separate. This changes metric weights; old dispersed-anchor scores are not comparable. See [the campaign report](../experiments/SEQUENCE_2026-09-10.md). Local cosine summaries do not bound the noise-corrected official MSE ratio.
+> September 10 comparator correction: `cell-eval2 baseline` defaults to dispersed cells, while the published VCC mean-response comparator uses identical cells. Always pass `--emit tile` for competition-style local anchors. The wrapper now records emission mode and keeps tile bundles separate. This changes metric weights; old dispersed-anchor scores are not comparable. See [the campaign report](../experiments/reviews/SEQUENCE_2026-09-10.md). Local cosine summaries do not bound the noise-corrected official MSE ratio.
 
 
 Distilled 2026-09-04 from `third_party/cell-eval2` @ main (pkg 0.16.0; spec doc dated 2026-08-19,

@@ -7,7 +7,7 @@ import numpy as np
 
 
 SPEC = importlib.util.spec_from_file_location(
-    "import_song_jurkat", Path(__file__).parents[1] / "scripts/import_song_jurkat.py")
+    "import_song_jurkat", Path(__file__).parents[1] / "scripts/data/import_song_jurkat.py")
 song = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(song)
 

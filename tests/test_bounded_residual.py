@@ -1,5 +1,5 @@
 import torch
-from scripts.bounded_residual import BoundedResidual
+from bounded_residual import BoundedResidual
 
 
 def test_residual_starts_at_identity_learns_and_cannot_invent_missing_transfer():

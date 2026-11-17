@@ -5,7 +5,7 @@ import pytest
 
 
 def test_export_effect_validation_follows_bundle_dimensions():
-    from scripts.export_effects import validate_effects
+    from export_effects import validate_effects
 
     targets = ['p1', 'p2']
     genes = np.array(['g1', 'g2', 'g3'])
@@ -22,7 +22,7 @@ def test_export_effect_validation_follows_bundle_dimensions():
 
 
 def test_export_validation_accepts_current_abc_shape_without_mutation():
-    from scripts.export_effects import validate_effects
+    from export_effects import validate_effects
 
     effects = np.zeros((300, 18_533), dtype=np.float64)
     validate_effects(effects, list(range(300)), np.arange(18_533))
@@ -30,7 +30,7 @@ def test_export_validation_accepts_current_abc_shape_without_mutation():
 
 
 def test_builder_default_contexts_follow_active_bundle(monkeypatch):
-    import scripts.build_from_effects as builder
+    import build_from_effects as builder
 
     monkeypatch.setattr(builder.challenge, 'contexts', lambda: ('D', 'E', 'F'))
     assert builder.resolve_contexts() == ('D', 'E', 'F')
@@ -38,7 +38,7 @@ def test_builder_default_contexts_follow_active_bundle(monkeypatch):
 
 
 def test_builder_loads_dynamic_effect_shape_and_preserves_values(tmp_path):
-    from scripts.build_from_effects import load_effects
+    from build_from_effects import load_effects
 
     targets = ['p1', 'p2']
     genes = np.array(['g1', 'g2', 'g3'])

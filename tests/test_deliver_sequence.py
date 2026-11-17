@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 def load_module():
-    path = Path(__file__).parents[1] / "scripts" / "deliver_sequence.py"
+    path = Path(__file__).parents[1] / "scripts" / "ops" / "deliver_sequence.py"
     spec = spec_from_file_location("deliver_sequence", path)
     module = module_from_spec(spec)
     spec.loader.exec_module(module)

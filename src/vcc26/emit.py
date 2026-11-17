@@ -265,7 +265,7 @@ class Emitter:
     # does. 'nb' draws every cell at one depth, but its own fit attributes part of Var(CPM) to the controls' depth
     # variation; at one depth its cells have too few zeros wherever real depths vary. HepG2 fixture (depth CV 0.59,
     # median 12k): ~2,500 spurious significant genes per zero-effect group with 'nb', 0-7 with bootstrap
-    # (`scripts/nb_diagnosis.py`).
+    # (`scripts/pipeline/nb_diagnosis.py`).
     nb_logdepth: tuple[float, float] | None = None
     # `z_order` makes the emitted SIGNIFICANCE of the called genes follow our confidence (10-20). Raw reach walks the
     # reference's DE genes in ascending p-value of OUR cells (gpudge Mann-Whitney on per-cell CPM), but `bulk_tilt`

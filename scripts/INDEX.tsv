@@ -1,0 +1,275 @@
+script	group	on_f24a_path	old_path	new_path	referenced_by
+abc_call_consensus.py	pipeline	yes	scripts/abc_call_consensus.py	scripts/pipeline/abc_call_consensus.py	6
+amp_model.py	models		scripts/amp_model.py	scripts/models/amp_model.py	0
+amplitude_alloc.py	pipeline		scripts/amplitude_alloc.py	scripts/pipeline/amplitude_alloc.py	0
+anchor_audit.py	eval		scripts/anchor_audit.py	scripts/eval/anchor_audit.py	0
+anchor_quality.py	eval		scripts/anchor_quality.py	scripts/eval/anchor_quality.py	0
+apply_jurkat_fusion_program.py	pipeline	yes	scripts/apply_jurkat_fusion_program.py	scripts/pipeline/apply_jurkat_fusion_program.py	3
+astro_account.py	eval		scripts/astro_account.py	scripts/eval/astro_account.py	1
+astro_analyze.py	eval		scripts/astro_analyze.py	scripts/eval/astro_analyze.py	0
+astro_builds.sh	research		scripts/astro_builds.sh	scripts/research/astro_builds.sh	0
+astro_gate.py	eval		scripts/astro_gate.py	scripts/eval/astro_gate.py	2
+astro_run.sh	research		scripts/astro_run.sh	scripts/research/astro_run.sh	0
+astro_sens.sh	research		scripts/astro_sens.sh	scripts/research/astro_sens.sh	0
+audit_jurkat_foundation_reconstruction.py	eval		scripts/audit_jurkat_foundation_reconstruction.py	scripts/eval/audit_jurkat_foundation_reconstruction.py	0
+audit_realization.py	eval		scripts/audit_realization.py	scripts/eval/audit_realization.py	0
+audit_s10_prediction.py	eval		scripts/audit_s10_prediction.py	scripts/eval/audit_s10_prediction.py	0
+audit_s12_prediction.py	eval		scripts/audit_s12_prediction.py	scripts/eval/audit_s12_prediction.py	0
+benchmark_song_jurkat.py	research		scripts/benchmark_song_jurkat.py	scripts/research/benchmark_song_jurkat.py	0
+blend_bulk_abc.py	pipeline	yes	scripts/blend_bulk_abc.py	scripts/pipeline/blend_bulk_abc.py	28
+blend_heldout.py	eval	yes	scripts/blend_heldout.py	scripts/eval/blend_heldout.py	2
+board_mse_budget.py	eval	yes	scripts/board_mse_budget.py	scripts/eval/board_mse_budget.py	1
+board_rescore.py	ops		scripts/board_rescore.py	scripts/ops/board_rescore.py	0
+bounded_residual.py	pipeline		scripts/bounded_residual.py	scripts/pipeline/bounded_residual.py	3
+build_astro_fixture.py	eval		scripts/build_astro_fixture.py	scripts/eval/build_astro_fixture.py	1
+build_candidate.sh	pipeline	yes	scripts/build_candidate.sh	scripts/pipeline/build_candidate.sh	1
+build_clean_generic_effects.py	pipeline		scripts/build_clean_generic_effects.py	scripts/pipeline/build_clean_generic_effects.py	0
+build_corpus_arm_effects.py	data		scripts/build_corpus_arm_effects.py	scripts/data/build_corpus_arm_effects.py	0
+build_corpus_matrix.py	data		scripts/build_corpus_matrix.py	scripts/data/build_corpus_matrix.py	1
+build_f23b.sh	pipeline		scripts/build_f23b.sh	scripts/pipeline/build_f23b.sh	0
+build_f23c.sh	pipeline		scripts/build_f23c.sh	scripts/pipeline/build_f23c.sh	0
+build_f24a.sh	pipeline	yes	scripts/build_f24a.sh	scripts/pipeline/build_f24a.sh	1
+build_from_effects.py	pipeline	yes	scripts/build_from_effects.py	scripts/pipeline/build_from_effects.py	11
+build_h1_e_effects.py	research		scripts/build_h1_e_effects.py	scripts/research/build_h1_e_effects.py	0
+build_jurkat_s10_effects.py	pipeline	yes	scripts/build_jurkat_s10_effects.py	scripts/pipeline/build_jurkat_s10_effects.py	3
+build_matched_effects.py	pipeline	yes	scripts/build_matched_effects.py	scripts/pipeline/build_matched_effects.py	8
+build_s10_streaming.py	pipeline	yes	scripts/build_s10_streaming.py	scripts/pipeline/build_s10_streaming.py	3
+build_s12_a.py	research		scripts/build_s12_a.py	scripts/research/build_s12_a.py	0
+build_s12_effects.py	pipeline	yes	scripts/build_s12_effects.py	scripts/pipeline/build_s12_effects.py	6
+build_shared_response_head.py	pipeline	yes	scripts/build_shared_response_head.py	scripts/pipeline/build_shared_response_head.py	3
+build_source_center.py	pipeline		scripts/build_source_center.py	scripts/pipeline/build_source_center.py	0
+build_streaming.py	pipeline	yes	scripts/build_streaming.py	scripts/pipeline/build_streaming.py	12
+build_xcontext_corpus.py	data		scripts/build_xcontext_corpus.py	scripts/data/build_xcontext_corpus.py	2
+calibrate_scale.py	pipeline		scripts/calibrate_scale.py	scripts/pipeline/calibrate_scale.py	0
+calibrated_calls.py	pipeline		scripts/calibrated_calls.py	scripts/pipeline/calibrated_calls.py	0
+cell_blend_effects.py	pipeline	yes	scripts/cell_blend_effects.py	scripts/pipeline/cell_blend_effects.py	12
+check_arm_gate.py	pipeline		scripts/check_arm_gate.py	scripts/pipeline/check_arm_gate.py	0
+check_no_control_copies.py	pipeline	yes	scripts/check_no_control_copies.py	scripts/pipeline/check_no_control_copies.py	3
+cis_boost_effects.py	pipeline	yes	scripts/cis_boost_effects.py	scripts/pipeline/cis_boost_effects.py	28
+cis_energy.py	eval		scripts/cis_energy.py	scripts/eval/cis_energy.py	0
+codep_pool.py	pipeline		scripts/codep_pool.py	scripts/pipeline/codep_pool.py	0
+compare_to_incumbent.py	pipeline	yes	scripts/compare_to_incumbent.py	scripts/pipeline/compare_to_incumbent.py	1
+confirm_atlas.py	eval		scripts/confirm_atlas.py	scripts/eval/confirm_atlas.py	0
+confirm_bounded_residual.py	eval		scripts/confirm_bounded_residual.py	scripts/eval/confirm_bounded_residual.py	0
+confirm_kolf_zscore.py	eval		scripts/confirm_kolf_zscore.py	scripts/eval/confirm_kolf_zscore.py	0
+confirm_production_residual.py	eval		scripts/confirm_production_residual.py	scripts/eval/confirm_production_residual.py	0
+consensus_calls.py	pipeline		scripts/consensus_calls.py	scripts/pipeline/consensus_calls.py	1
+context_response_depth.py	research		scripts/context_response_depth.py	scripts/research/context_response_depth.py	0
+control_coexpression_de.py	research		scripts/control_coexpression_de.py	scripts/research/control_coexpression_de.py	0
+control_generic_bench.py	eval	yes	scripts/control_generic_bench.py	scripts/eval/control_generic_bench.py	1
+control_geometry_bench.py	eval		scripts/control_geometry_bench.py	scripts/eval/control_geometry_bench.py	0
+corpus_coverage_audit.py	eval		scripts/corpus_coverage_audit.py	scripts/eval/corpus_coverage_audit.py	0
+crossfamily_generic_official.py	eval	yes	scripts/crossfamily_generic_official.py	scripts/eval/crossfamily_generic_official.py	6
+crossstudy_program.py	models		scripts/crossstudy_program.py	scripts/models/crossstudy_program.py	0
+ctx_alpha.py	pipeline	yes	scripts/ctx_alpha.py	scripts/pipeline/ctx_alpha.py	1
+dc2_production_confidence.py	pipeline	yes	scripts/dc2_production_confidence.py	scripts/pipeline/dc2_production_confidence.py	5
+dc3_calibration_check.py	eval		scripts/dc3_calibration_check.py	scripts/eval/dc3_calibration_check.py	2
+dc3_production_confidence.py	models		scripts/dc3_production_confidence.py	scripts/models/dc3_production_confidence.py	1
+dc3_recalibrate.py	models		scripts/dc3_recalibrate.py	scripts/models/dc3_recalibrate.py	2
+de_calibration_experiment.py	eval	yes	scripts/de_calibration_experiment.py	scripts/eval/de_calibration_experiment.py	9
+de_call_order_check.py	eval		scripts/de_call_order_check.py	scripts/eval/de_call_order_check.py	0
+de_ranking_replay.py	eval		scripts/de_ranking_replay.py	scripts/eval/de_ranking_replay.py	1
+deliver_sequence.py	ops		scripts/deliver_sequence.py	scripts/ops/deliver_sequence.py	3
+design_audit.py	eval		scripts/design_audit.py	scripts/eval/design_audit.py	0
+direction_bench.py	eval		scripts/direction_bench.py	scripts/eval/direction_bench.py	0
+dm1_membership.py	models		scripts/dm1_membership.py	scripts/models/dm1_membership.py	0
+download_corpora.sh	data		scripts/download_corpora.sh	scripts/data/download_corpora.sh	0
+download_feng.py	data		scripts/download_feng.py	scripts/data/download_feng.py	0
+download_nadig.py	data		scripts/download_nadig.py	scripts/data/download_nadig.py	0
+download_tcell.py	data		scripts/download_tcell.py	scripts/data/download_tcell.py	0
+download_viperturb.py	data		scripts/download_viperturb.py	scripts/data/download_viperturb.py	0
+emission_probe.py	eval	yes	scripts/emission_probe.py	scripts/eval/emission_probe.py	24
+emitted_calls.py	pipeline	yes	scripts/emitted_calls.py	scripts/pipeline/emitted_calls.py	2
+entry_model_abc.py	pipeline	yes	scripts/entry_model_abc.py	scripts/pipeline/entry_model_abc.py	5
+epithelial_generic_hepg2.py	research		scripts/epithelial_generic_hepg2.py	scripts/research/epithelial_generic_hepg2.py	0
+esm_model.py	models		scripts/esm_model.py	scripts/models/esm_model.py	3
+eval_e5_h1_de.py	eval		scripts/eval_e5_h1_de.py	scripts/eval/eval_e5_h1_de.py	0
+eval_kd_weight_loso.py	eval		scripts/eval_kd_weight_loso.py	scripts/eval/eval_kd_weight_loso.py	0
+eval_state_jurkat.py	eval		scripts/eval_state_jurkat.py	scripts/eval/eval_state_jurkat.py	0
+eval_state_orion.py	eval		scripts/eval_state_orion.py	scripts/eval/eval_state_orion.py	0
+evidence_weighted_transfer.py	models		scripts/evidence_weighted_transfer.py	scripts/models/evidence_weighted_transfer.py	1
+export_effects.py	pipeline	yes	scripts/export_effects.py	scripts/pipeline/export_effects.py	1
+extract_tcell_de.py	data		scripts/extract_tcell_de.py	scripts/data/extract_tcell_de.py	0
+feng_panel_benchmark.py	research		scripts/feng_panel_benchmark.py	scripts/research/feng_panel_benchmark.py	0
+feng_reference.py	data		scripts/feng_reference.py	scripts/data/feng_reference.py	0
+fill_coverage_check.py	eval		scripts/fill_coverage_check.py	scripts/eval/fill_coverage_check.py	0
+final_inspect.py	pipeline		scripts/final_inspect.py	scripts/pipeline/final_inspect.py	0
+final_pipeline.py	pipeline	yes	scripts/final_pipeline.py	scripts/pipeline/final_pipeline.py	7
+finish_kolf_review.py	research		scripts/finish_kolf_review.py	scripts/research/finish_kolf_review.py	0
+fixture_compare.py	eval		scripts/fixture_compare.py	scripts/eval/fixture_compare.py	0
+fixture_v3_predictions.py	eval		scripts/fixture_v3_predictions.py	scripts/eval/fixture_v3_predictions.py	0
+fixture_v7_predictions.py	eval		scripts/fixture_v7_predictions.py	scripts/eval/fixture_v7_predictions.py	1
+forrest_pseudocount_eval.py	eval		scripts/forrest_pseudocount_eval.py	scripts/eval/forrest_pseudocount_eval.py	0
+forrest_pseudocount_eval_v2.py	eval		scripts/forrest_pseudocount_eval_v2.py	scripts/eval/forrest_pseudocount_eval_v2.py	0
+generic_response_h1.py	research		scripts/generic_response_h1.py	scripts/research/generic_response_h1.py	0
+h1_operator_de_check.py	eval		scripts/h1_operator_de_check.py	scripts/eval/h1_operator_de_check.py	1
+h1_reach_emission_check.py	eval		scripts/h1_reach_emission_check.py	scripts/eval/h1_reach_emission_check.py	0
+h1_v3_de_check.py	eval		scripts/h1_v3_de_check.py	scripts/eval/h1_v3_de_check.py	0
+identify_contexts.py	pipeline	yes	scripts/identify_contexts.py	scripts/pipeline/identify_contexts.py	2
+import_feng_counts.py	data		scripts/import_feng_counts.py	scripts/data/import_feng_counts.py	1
+import_kolf_atlas.py	data		scripts/import_kolf_atlas.py	scripts/data/import_kolf_atlas.py	4
+import_kolf_guides.py	data		scripts/import_kolf_guides.py	scripts/data/import_kolf_guides.py	0
+import_perturbatlas.py	data		scripts/import_perturbatlas.py	scripts/data/import_perturbatlas.py	0
+import_song_jurkat.py	data		scripts/import_song_jurkat.py	scripts/data/import_song_jurkat.py	2
+import_song_jurkat_alltargets.py	data		scripts/import_song_jurkat_alltargets.py	scripts/data/import_song_jurkat_alltargets.py	0
+import_viperturb_rds.py	data		scripts/import_viperturb_rds.py	scripts/data/import_viperturb_rds.py	0
+independent_response_bench.py	eval		scripts/independent_response_bench.py	scripts/eval/independent_response_bench.py	0
+jiang_metadata.py	data		scripts/jiang_metadata.py	scripts/data/jiang_metadata.py	1
+jurkat_dualhead_cross.py	research		scripts/jurkat_dualhead_cross.py	scripts/research/jurkat_dualhead_cross.py	0
+jurkat_dualhead_official.py	eval		scripts/jurkat_dualhead_official.py	scripts/eval/jurkat_dualhead_official.py	1
+jurkat_dualhead_validation.py	eval		scripts/jurkat_dualhead_validation.py	scripts/eval/jurkat_dualhead_validation.py	1
+jurkat_fusion_official.py	eval		scripts/jurkat_fusion_official.py	scripts/eval/jurkat_fusion_official.py	0
+jurkat_fusion_program.py	models		scripts/jurkat_fusion_program.py	scripts/models/jurkat_fusion_program.py	1
+jurkat_generic_calls_validation.py	eval		scripts/jurkat_generic_calls_validation.py	scripts/eval/jurkat_generic_calls_validation.py	0
+jurkat_generic_mask_validation.py	eval		scripts/jurkat_generic_mask_validation.py	scripts/eval/jurkat_generic_mask_validation.py	0
+jurkat_generic_official.py	eval		scripts/jurkat_generic_official.py	scripts/eval/jurkat_generic_official.py	0
+jurkat_generic_selected_test.py	eval		scripts/jurkat_generic_selected_test.py	scripts/eval/jurkat_generic_selected_test.py	0
+jurkat_generic_validation.py	eval		scripts/jurkat_generic_validation.py	scripts/eval/jurkat_generic_validation.py	2
+jurkat_s8b_fusion_official.py	eval		scripts/jurkat_s8b_fusion_official.py	scripts/eval/jurkat_s8b_fusion_official.py	4
+kernel_bench.py	eval		scripts/kernel_bench.py	scripts/eval/kernel_bench.py	0
+kolf_batch_controls.py	data		scripts/kolf_batch_controls.py	scripts/data/kolf_batch_controls.py	0
+kolf_batch_transfer.py	research		scripts/kolf_batch_transfer.py	scripts/research/kolf_batch_transfer.py	0
+kolf_count_bench.py	eval		scripts/kolf_count_bench.py	scripts/eval/kolf_count_bench.py	1
+kolf_full_denoise.py	research		scripts/kolf_full_denoise.py	scripts/research/kolf_full_denoise.py	2
+kolf_full_null.py	research		scripts/kolf_full_null.py	scripts/research/kolf_full_null.py	0
+kolf_guide_denoise.py	research		scripts/kolf_guide_denoise.py	scripts/research/kolf_guide_denoise.py	1
+kolf_guide_efficacy.py	research		scripts/kolf_guide_efficacy.py	scripts/research/kolf_guide_efficacy.py	0
+kolf_guide_negative_control.py	research		scripts/kolf_guide_negative_control.py	scripts/research/kolf_guide_negative_control.py	1
+kolf_guide_pilot.py	research		scripts/kolf_guide_pilot.py	scripts/research/kolf_guide_pilot.py	0
+kolf_operator_transfer.py	models		scripts/kolf_operator_transfer.py	scripts/models/kolf_operator_transfer.py	1
+kolf_profile_only.py	research		scripts/kolf_profile_only.py	scripts/research/kolf_profile_only.py	0
+kolf_zscore_bench.py	eval		scripts/kolf_zscore_bench.py	scripts/eval/kolf_zscore_bench.py	1
+l1opt_consensus_check.py	eval		scripts/l1opt_consensus_check.py	scripts/eval/l1opt_consensus_check.py	2
+l1opt_rowdecile_check.py	eval		scripts/l1opt_rowdecile_check.py	scripts/eval/l1opt_rowdecile_check.py	1
+leaderboard.py	ops		scripts/leaderboard.py	scripts/ops/leaderboard.py	1
+learn_reliability.py	models		scripts/learn_reliability.py	scripts/models/learn_reliability.py	0
+learned_campaign.py	models		scripts/learned_campaign.py	scripts/models/learned_campaign.py	0
+lincs_direct_xpr_bench.py	eval		scripts/lincs_direct_xpr_bench.py	scripts/eval/lincs_direct_xpr_bench.py	0
+lincs_transfer_bench.py	eval		scripts/lincs_transfer_bench.py	scripts/eval/lincs_transfer_bench.py	0
+make_h1_fixture400.py	eval		scripts/make_h1_fixture400.py	scripts/eval/make_h1_fixture400.py	0
+make_k562_response_fixture.py	eval		scripts/make_k562_response_fixture.py	scripts/eval/make_k562_response_fixture.py	0
+make_nadig_fixture.py	eval		scripts/make_nadig_fixture.py	scripts/eval/make_nadig_fixture.py	0
+make_orion_panel_fixture.py	eval		scripts/make_orion_panel_fixture.py	scripts/eval/make_orion_panel_fixture.py	0
+mask_diagnostic.py	eval		scripts/mask_diagnostic.py	scripts/eval/mask_diagnostic.py	0
+masked_context_factor.py	models		scripts/masked_context_factor.py	scripts/models/masked_context_factor.py	0
+measure_claim.py	pipeline	yes	scripts/measure_claim.py	scripts/pipeline/measure_claim.py	4
+measure_claim_subset.py	pipeline		scripts/measure_claim_subset.py	scripts/pipeline/measure_claim_subset.py	0
+molm13_ko_sources.py	data		scripts/molm13_ko_sources.py	scripts/data/molm13_ko_sources.py	0
+morphology_scored_bench.py	eval		scripts/morphology_scored_bench.py	scripts/eval/morphology_scored_bench.py	0
+morphology_transfer.py	models		scripts/morphology_transfer.py	scripts/models/morphology_transfer.py	1
+mse_correction_diagnostic.py	eval		scripts/mse_correction_diagnostic.py	scripts/eval/mse_correction_diagnostic.py	0
+mse_diagnostic.py	eval		scripts/mse_diagnostic.py	scripts/eval/mse_diagnostic.py	0
+mse_optimize.py	eval		scripts/mse_optimize.py	scripts/eval/mse_optimize.py	7
+multisource_bench.py	eval		scripts/multisource_bench.py	scripts/eval/multisource_bench.py	0
+nadig_generic_robust.py	research		scripts/nadig_generic_robust.py	scripts/research/nadig_generic_robust.py	0
+nb_diagnosis.py	pipeline	yes	scripts/nb_diagnosis.py	scripts/pipeline/nb_diagnosis.py	3
+neighbor_floor.py	pipeline		scripts/neighbor_floor.py	scripts/pipeline/neighbor_floor.py	0
+o5_cis_replay.py	eval		scripts/o5_cis_replay.py	scripts/eval/o5_cis_replay.py	4
+o5b_screen.py	eval		scripts/o5b_screen.py	scripts/eval/o5b_screen.py	3
+o6_cis_head.py	eval		scripts/o6_cis_head.py	scripts/eval/o6_cis_head.py	0
+o7_screen.py	eval		scripts/o7_screen.py	scripts/eval/o7_screen.py	0
+o8_screen.py	eval		scripts/o8_screen.py	scripts/eval/o8_screen.py	0
+o9_screen.py	eval		scripts/o9_screen.py	scripts/eval/o9_screen.py	0
+operator_cell_effects.py	research		scripts/operator_cell_effects.py	scripts/research/operator_cell_effects.py	0
+oracle_generator_check.py	eval		scripts/oracle_generator_check.py	scripts/eval/oracle_generator_check.py	0
+orion_census.py	data		scripts/orion_census.py	scripts/data/orion_census.py	1
+orion_matched_reference.py	data		scripts/orion_matched_reference.py	scripts/data/orion_matched_reference.py	1
+orion_to_cellload.py	data		scripts/orion_to_cellload.py	scripts/data/orion_to_cellload.py	0
+package_validated_h5ad.py	ops		scripts/package_validated_h5ad.py	scripts/ops/package_validated_h5ad.py	0
+panel_screen.py	eval		scripts/panel_screen.py	scripts/eval/panel_screen.py	1
+panel_screen_codep.py	eval		scripts/panel_screen_codep.py	scripts/eval/panel_screen_codep.py	2
+panel_screen_combo.py	eval	yes	scripts/panel_screen_combo.py	scripts/eval/panel_screen_combo.py	18
+panel_screen_cx_lb.py	eval		scripts/panel_screen_cx_lb.py	scripts/eval/panel_screen_cx_lb.py	2
+panel_screen_endw.py	eval		scripts/panel_screen_endw.py	scripts/eval/panel_screen_endw.py	6
+panel_screen_gate.py	eval		scripts/panel_screen_gate.py	scripts/eval/panel_screen_gate.py	4
+panel_screen_kolf.py	eval		scripts/panel_screen_kolf.py	scripts/eval/panel_screen_kolf.py	1
+panel_screen_lam.py	eval		scripts/panel_screen_lam.py	scripts/eval/panel_screen_lam.py	1
+panel_screen_lam2.py	eval		scripts/panel_screen_lam2.py	scripts/eval/panel_screen_lam2.py	2
+panel_screen_pie.py	eval		scripts/panel_screen_pie.py	scripts/eval/panel_screen_pie.py	0
+panel_screen_v3.py	eval	yes	scripts/panel_screen_v3.py	scripts/eval/panel_screen_v3.py	16
+panel_screen_v8.py	eval		scripts/panel_screen_v8.py	scripts/eval/panel_screen_v8.py	1
+percell_finish.py	pipeline	yes	scripts/percell_finish.py	scripts/pipeline/percell_finish.py	15
+perturbatlas_bench.py	eval		scripts/perturbatlas_bench.py	scripts/eval/perturbatlas_bench.py	0
+pie_controls.py	pipeline	yes	scripts/pie_controls.py	scripts/pipeline/pie_controls.py	1
+pie_fixture_prep.py	data		scripts/pie_fixture_prep.py	scripts/data/pie_fixture_prep.py	0
+pie_fixture_score.py	eval		scripts/pie_fixture_score.py	scripts/eval/pie_fixture_score.py	0
+pie_generic.py	pipeline	yes	scripts/pie_generic.py	scripts/pipeline/pie_generic.py	1
+pie_reduce_ncbi.py	data	yes	scripts/pie_reduce_ncbi.py	scripts/data/pie_reduce_ncbi.py	1
+pooled_bench.py	eval		scripts/pooled_bench.py	scripts/eval/pooled_bench.py	0
+pooled_context_residual.py	pipeline		scripts/pooled_context_residual.py	scripts/pipeline/pooled_context_residual.py	0
+pooled_effects_build.py	pipeline		scripts/pooled_effects_build.py	scripts/pipeline/pooled_effects_build.py	0
+pooled_eval.py	eval		scripts/pooled_eval.py	scripts/eval/pooled_eval.py	6
+pooled_loso.py	eval		scripts/pooled_loso.py	scripts/eval/pooled_loso.py	0
+pooled_mass_cap.py	pipeline	yes	scripts/pooled_mass_cap.py	scripts/pipeline/pooled_mass_cap.py	3
+pooled_reexpress_eval.py	eval		scripts/pooled_reexpress_eval.py	scripts/eval/pooled_reexpress_eval.py	0
+pooled_view_summary.py	eval		scripts/pooled_view_summary.py	scripts/eval/pooled_view_summary.py	2
+pooled_weight_search.py	research		scripts/pooled_weight_search.py	scripts/research/pooled_weight_search.py	0
+prd_depmap_eval.py	eval		scripts/prd_depmap_eval.py	scripts/eval/prd_depmap_eval.py	0
+pred_energy.py	eval		scripts/pred_energy.py	scripts/eval/pred_energy.py	0
+program_bench.py	eval		scripts/program_bench.py	scripts/eval/program_bench.py	0
+pseudobulk_atlas.py	data		scripts/pseudobulk_atlas.py	scripts/data/pseudobulk_atlas.py	5
+reach_order_check.py	eval		scripts/reach_order_check.py	scripts/eval/reach_order_check.py	0
+rehearsal_h1.py	eval		scripts/rehearsal_h1.py	scripts/eval/rehearsal_h1.py	0
+remote_h5ad_obs.py	data		scripts/remote_h5ad_obs.py	scripts/data/remote_h5ad_obs.py	1
+report_after_delivery.py	ops		scripts/report_after_delivery.py	scripts/ops/report_after_delivery.py	0
+restore_if_below.py	ops		scripts/restore_if_below.py	scripts/ops/restore_if_below.py	0
+restrict_fixture_axis.py	eval		scripts/restrict_fixture_axis.py	scripts/eval/restrict_fixture_axis.py	1
+rich_reliability.py	models		scripts/rich_reliability.py	scripts/models/rich_reliability.py	1
+robust_fusion_loso.py	eval		scripts/robust_fusion_loso.py	scripts/eval/robust_fusion_loso.py	1
+shared_response.py	pipeline		scripts/shared_response.py	scripts/pipeline/shared_response.py	0
+shrink_profile.py	pipeline		scripts/shrink_profile.py	scripts/pipeline/shrink_profile.py	1
+smoke_scorer.py	eval		scripts/smoke_scorer.py	scripts/eval/smoke_scorer.py	0
+song_jurkat_blend_eval.py	eval		scripts/song_jurkat_blend_eval.py	scripts/eval/song_jurkat_blend_eval.py	0
+song_nadig_decoder.py	models		scripts/song_nadig_decoder.py	scripts/models/song_nadig_decoder.py	1
+song_nadig_modifier.py	models		scripts/song_nadig_modifier.py	scripts/models/song_nadig_modifier.py	0
+source_subset_blend_loso.py	eval		scripts/source_subset_blend_loso.py	scripts/eval/source_subset_blend_loso.py	0
+spectral_campaign.py	models		scripts/spectral_campaign.py	scripts/models/spectral_campaign.py	0
+submit_receipt.py	ops		scripts/submit_receipt.py	scripts/ops/submit_receipt.py	0
+suite_search.py	eval		scripts/suite_search.py	scripts/eval/suite_search.py	0
+tcell_atlas.py	data		scripts/tcell_atlas.py	scripts/data/tcell_atlas.py	1
+telohaec_atlas.py	data		scripts/telohaec_atlas.py	scripts/data/telohaec_atlas.py	0
+train_crossscreen.py	models		scripts/train_crossscreen.py	scripts/models/train_crossscreen.py	0
+train_response_calibrator.py	models		scripts/train_response_calibrator.py	scripts/models/train_response_calibrator.py	0
+transfer_bench.py	eval		scripts/transfer_bench.py	scripts/eval/transfer_bench.py	0
+transfer_ceiling.py	eval		scripts/transfer_ceiling.py	scripts/eval/transfer_ceiling.py	0
+unexpressed_target_check.py	eval		scripts/unexpressed_target_check.py	scripts/eval/unexpressed_target_check.py	0
+v3_de_proxy.py	eval		scripts/v3_de_proxy.py	scripts/eval/v3_de_proxy.py	0
+v6_heldout.py	eval		scripts/v6_heldout.py	scripts/eval/v6_heldout.py	2
+v7_case_table.py	eval		scripts/v7_case_table.py	scripts/eval/v7_case_table.py	0
+vcc2025_h1_atlas.py	data		scripts/vcc2025_h1_atlas.py	scripts/data/vcc2025_h1_atlas.py	0
+vcc_record_entry.sh	ops		scripts/vcc_record_entry.sh	scripts/ops/vcc_record_entry.sh	0
+vcc_submit_tracked.sh	ops	yes	scripts/vcc_submit_tracked.sh	scripts/ops/vcc_submit_tracked.sh	0
+vcc_watch_inflight.py	ops		scripts/vcc_watch_inflight.py	scripts/ops/vcc_watch_inflight.py	0
+verify_kolf_guides.py	data		scripts/verify_kolf_guides.py	scripts/data/verify_kolf_guides.py	0
+viperturb_atlas.py	data		scripts/viperturb_atlas.py	scripts/data/viperturb_atlas.py	1
+viperturb_filtered_atlas.py	data		scripts/viperturb_filtered_atlas.py	scripts/data/viperturb_filtered_atlas.py	0
+viperturb_null_bench.py	eval		scripts/viperturb_null_bench.py	scripts/eval/viperturb_null_bench.py	0
+viperturb_transfer_bench.py	eval		scripts/viperturb_transfer_bench.py	scripts/eval/viperturb_transfer_bench.py	0
+w2_fixture_replay.py	eval		scripts/w2_fixture_replay.py	scripts/eval/w2_fixture_replay.py	0
+w2_sign_confidence.py	models	yes	scripts/w2_sign_confidence.py	scripts/models/w2_sign_confidence.py	7
+wait_and_submit.py	ops		scripts/wait_and_submit.py	scripts/ops/wait_and_submit.py	0
+ward_calls_confirm.py	eval		scripts/ward_calls_confirm.py	scripts/eval/ward_calls_confirm.py	0
+ward_calls_uncertainty.py	eval		scripts/ward_calls_uncertainty.py	scripts/eval/ward_calls_uncertainty.py	0
+ward_channel_audit.py	eval		scripts/ward_channel_audit.py	scripts/eval/ward_channel_audit.py	0
+ward_context_data.py	data		scripts/ward_context_data.py	scripts/data/ward_context_data.py	0
+ward_context_model.py	models		scripts/ward_context_model.py	scripts/models/ward_context_model.py	3
+ward_model_audit.py	eval		scripts/ward_model_audit.py	scripts/eval/ward_model_audit.py	0
+ward_official.py	eval		scripts/ward_official.py	scripts/eval/ward_official.py	4
+ward_replicate_confidence.py	eval		scripts/ward_replicate_confidence.py	scripts/eval/ward_replicate_confidence.py	1
+ward_replicate_official.py	eval		scripts/ward_replicate_official.py	scripts/eval/ward_replicate_official.py	0
+whitehead_h1_atlas.py	data		scripts/whitehead_h1_atlas.py	scripts/data/whitehead_h1_atlas.py	0
+xcontext_amplitude_ceiling.py	eval		scripts/xcontext_amplitude_ceiling.py	scripts/eval/xcontext_amplitude_ceiling.py	0
+xcontext_coefficient_model.py	models		scripts/xcontext_coefficient_model.py	scripts/models/xcontext_coefficient_model.py	0
+xcontext_ctrlpca_sweep.py	research		scripts/xcontext_ctrlpca_sweep.py	scripts/research/xcontext_ctrlpca_sweep.py	1
+xcontext_entry_model.py	models		scripts/xcontext_entry_model.py	scripts/models/xcontext_entry_model.py	1
+xcontext_entry_model_v2.py	models	yes	scripts/xcontext_entry_model_v2.py	scripts/models/xcontext_entry_model_v2.py	10
+xcontext_entry_model_v3.py	models	yes	scripts/xcontext_entry_model_v3.py	scripts/models/xcontext_entry_model_v3.py	5
+xcontext_entry_model_v5.py	models	yes	scripts/xcontext_entry_model_v5.py	scripts/models/xcontext_entry_model_v5.py	10
+xcontext_entry_model_v6.py	models	yes	scripts/xcontext_entry_model_v6.py	scripts/models/xcontext_entry_model_v6.py	4
+xcontext_gate.py	eval	yes	scripts/xcontext_gate.py	scripts/eval/xcontext_gate.py	51
+xcontext_operator_de.py	research		scripts/xcontext_operator_de.py	scripts/research/xcontext_operator_de.py	1
+xcontext_operator_decompose.py	research		scripts/xcontext_operator_decompose.py	scripts/research/xcontext_operator_decompose.py	0
+xcontext_operator_model.py	models		scripts/xcontext_operator_model.py	scripts/models/xcontext_operator_model.py	0
+xcontext_program_activity.py	research		scripts/xcontext_program_activity.py	scripts/research/xcontext_program_activity.py	4
+xcontext_rank_ceiling.py	eval	yes	scripts/xcontext_rank_ceiling.py	scripts/eval/xcontext_rank_ceiling.py	29
+xcontext_transfer_operator.py	models		scripts/xcontext_transfer_operator.py	scripts/models/xcontext_transfer_operator.py	5

@@ -5,7 +5,7 @@ import h5py
 import numpy as np
 import pytest
 
-spec=importlib.util.spec_from_file_location('kolf_stream',Path(__file__).parents[1]/'scripts/import_kolf_atlas.py')
+spec=importlib.util.spec_from_file_location('kolf_stream',Path(__file__).parents[1]/'scripts/data/import_kolf_atlas.py')
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
 
 @pytest.mark.parametrize('dtype',['float32','int64'])

@@ -1,29 +1,48 @@
 # vcc26 — Arc Virtual Cell Challenge 2026
 
-Campaign to win VCC 2026 (deadline: final entry by 2026-11-05 23:59 UTC).
+Zero-shot prediction of single-cell CRISPRi responses in unseen cell lines. Solo entry, team "Bill M".
 
-- Plan: [docs/WINNING_PLAN_2026.md](docs/WINNING_PLAN_2026.md)
-- Latest audit and execution results: [experiments/SEQUENCE_2026-09-10.md](experiments/SEQUENCE_2026-09-10.md)
-- Scoring semantics: [docs/scoring_notes.md](docs/scoring_notes.md)
-- Journal: [experiments/JOURNAL.md](experiments/JOURNAL.md)
-- Data root: `~/vcc-data/` (never in git). 2025-season artifacts: `legacy2025/` + `~/vcc-data/legacy2025/`.
+**Status (2026-11-16):** the challenge is closed. The counted final entry is **f24a**
+(`EwXQGc8TYMUitqOUwQB5`, published). Final scores are announced on Nov 19/20. Best validation score: 0.28406.
+
+## Start here
+
+| To learn | Read |
+|---|---|
+| What was tried, what worked, what was missed | [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) |
+| How the code is organised and how to reproduce an entry | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Where the 1.1 TB of data lives | [docs/DATA_LAYOUT.md](docs/DATA_LAYOUT.md) |
+| How the six metrics work | [docs/scoring_notes.md](docs/scoring_notes.md) |
+| The day-by-day record | [experiments/JOURNAL.md](experiments/JOURNAL.md), [experiments/log.csv](experiments/log.csv) |
+| Codex's reports and audits | [experiments/reviews/](experiments/reviews/) |
+| The methods draft for a finalist (private) | [docs/FINALIST_DESCRIPTION_DRAFT.md](docs/FINALIST_DESCRIPTION_DRAFT.md) |
 
 ## Layout
 
 ```
-src/vcc26/
-  axis.py        # gene-axis mapping (corpus vars -> 2026 18,533-gene axis)
-  io.py          # h5/h5ad streaming readers
-  signatures/    # per-(corpus, context, target) LFC/DE signature extraction + library
-  similarity.py  # context-similarity features (basal profiles, DepMap priors)
-  backbone/      # statistical transfer model: LFC(g, target-ctx), sig-set S, n_sig model
-  engine/        # count generation: NTC bootstrap + NB-consistent shifts + DE targeting
-  evalx/         # exact scorer wrap (cell-eval2 vcc2026), reference scaling, LOCO-CV
-  deep/          # source-only response programs and cross-screen transfer models
-  submit/        # h5ad assembly, vcc prep/submit helpers
-third_party/     # plain clones: cell-eval2, state (gitignored)
+src/vcc26/     library: inputs, transfer, fusion, emitter, scorer wrappers, provenance
+scripts/       pipeline/ models/ data/ eval/ ops/ research/  (INDEX.tsv maps old paths to new)
+tests/         146 tests
+docs/          architecture, retrospective, data layout, scoring notes, plan
+experiments/   JOURNAL.md, log.csv, reviews/, notes/, snapshots/
+legacy2025/    2025-season archive
 ```
 
-## Env
+Data root: `~/vcc-data/` (never in git).
 
-`uv sync --extra dev` (py3.11, torch 2.9.0+cu128). Submissions via `vcc` CLI (`uv tool install vcc-cli`).
+## Environment
+
+```bash
+uv sync --extra dev
+```
+
+Python 3.11, torch 2.9.0 (cu128). Submissions used the `vcc` CLI 0.3.0 (`uv tool install vcc-cli`).
+
+```bash
+.venv/bin/python -m pytest -q tests
+```
+
+## Reproducing the counted entry
+
+Use the frozen code, not this branch: `git worktree add ../vcc-f24a final-f24a-20261102`, then
+`scripts/build_f24a.sh` there. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#7-reproducing-a-submitted-entry).
