@@ -1,0 +1,30 @@
+# data & model artifacts — live in ~/vcc-data, never in git
+*.h5
+*.h5ad
+*.vcc
+*.ckpt
+*.pt
+*.pkl
+*.torch
+*.parquet
+*.zarr/
+
+# envs & tooling
+.venv*/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# third-party clones (plain clones, not submodules)
+third_party/
+
+# secrets
+.env
+
+# scratch
+wandb/
+wandb_logs/
+experiments/loco/
+experiments/runs/
