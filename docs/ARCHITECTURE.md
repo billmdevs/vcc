@@ -1,7 +1,7 @@
 # Architecture
 
 How the VCC 2026 codebase is organised, what runs in production, and how to reproduce a submitted entry.
-Written 2026-11-16 on branch `reorg/architecture-2026-11`. For what was tried and why, see
+Written 2026-11-16 and merged into `main` on 2026-11-17 (`ece60a8`). For what was tried and why, see
 [RETROSPECTIVE.md](RETROSPECTIVE.md).
 
 ## 1. The system in one picture
