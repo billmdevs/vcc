@@ -8,6 +8,7 @@ bundle's (visible) controls. Writes <out>/<L>.npz: targets (bundle order), genes
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import json
 import sys
@@ -35,7 +36,7 @@ def main(key, letter, out_dir):
     out.mkdir(parents=True, exist_ok=True)
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     t0 = time.time()
-    c = Corpus(Path.home() / 'vcc-data/corpus_xctx')
+    c = Corpus(DATA_ROOT / 'corpus_xctx')
     axis = challenge.axis()
     genes = np.arange(len(axis))
     dest, forbidden = HELD[key]

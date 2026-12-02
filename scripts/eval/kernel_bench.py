@@ -16,6 +16,7 @@ Two similarity sources, neither of which reads the held-out context:
 Scored against the held-out context's split-half signal, so the number is the cosine with
 its TRUE effect -- what the metric's noise-corrected ratio rewards.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import time
@@ -27,7 +28,7 @@ import polars as pl
 from vcc26.atlas import CONTROL, Screen, profile
 from vcc26.provenance import atomic_json, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 OUT = DATA / 'campaign/20260912/kernel_bench'
 DEPMAP = DATA / 'raw/depmap/CRISPRGeneEffect.csv'
 

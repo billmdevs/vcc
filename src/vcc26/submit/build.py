@@ -6,6 +6,7 @@ Per context: bootstrap that context's own NTC cells, apply per-target transferre
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import gc
 import json
 import time
@@ -24,7 +25,7 @@ from vcc26.backbone.library import TransferLibrary
 from vcc26.engine.calibrated import CalibratedGenerator
 from vcc26.engine.gpu import GPUGenerator
 
-CHALLENGE = Path.home() / "vcc-data" / "challenge2026"
+CHALLENGE = DATA_ROOT / "challenge2026"
 
 
 def log(*a):
@@ -73,7 +74,7 @@ def build_context(
 
     if generator not in {"bootstrap", "calibrated", "gpu"}:
         raise ValueError(generator)
-    library = library or TransferLibrary(corpora, targets, Path.home()/"vcc-data/signatures")
+    library = library or TransferLibrary(corpora, targets, DATA_ROOT/"signatures")
     engine = CalibratedGenerator(ctrl_csr) if generator == "calibrated" else GPUGenerator(ctrl_csr) if generator == "gpu" else None
     mats, obs_t = [], []
     covered = 0
@@ -136,7 +137,7 @@ def build_submission(
     import h5py
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    sig_dir = Path.home()/"vcc-data/signatures"
+    sig_dir = DATA_ROOT/"signatures"
     config = {"mode": mode, "corpora": corpora, "contexts": list(contexts), "shrink": shrink,
               "max_genes": max_genes, "seed": seed, "require_significance": require_significance,
               "generator": generator, "top_k": top_k, "tail_damp": tail_damp,

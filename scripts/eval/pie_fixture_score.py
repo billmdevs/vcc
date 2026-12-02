@@ -24,6 +24,7 @@ which is the same `tested` mask the emitter applies before ranking.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -77,11 +78,11 @@ def reach_of(order, truth_sign, pred_sign, purity=0.9):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('screens', nargs='+')
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--fixture-root', type=Path, default=Path('/mnt/scidrive/pie/fixture'))
     p.add_argument('--ref-k', type=int, default=1000)
     p.add_argument('--min-cpm', type=float, default=5.0)
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20261016/pie_fixture.json')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20261016/pie_fixture.json')
     a = p.parse_args()
 
     import sys

@@ -19,6 +19,7 @@ and the basis comes from the source screens, so this carries unchanged to D/E/F.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -36,7 +37,7 @@ from xcontext_gate import Corpus, unit                                  # noqa: 
 from xcontext_rank_ceiling import randomized_rsv, responsive            # noqa: E402
 from xcontext_transfer_operator import fit_ridge                        # noqa: E402
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 # the production per-cell source set; the corpus only built the filtered VIPerturb screen
 CORPUS_NAME = {'viperturb_k562': 'viperturb_k562_filtered'}
 

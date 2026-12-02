@@ -21,6 +21,7 @@ table with every forbidden screen perturbed and requires an identical table.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -34,7 +35,7 @@ sys.path[:0] = [str(d) for d in Path(__file__).resolve().parents[1].iterdir() if
 import dc2_production_confidence as dc2  # noqa: E402
 from vcc26 import challenge  # noqa: E402
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 OUT = DATA / 'campaign/20261021/dm1'
 DE_CAL = DATA / 'campaign/20261021/de_cal'
 NEG_RATE = 0.15

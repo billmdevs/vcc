@@ -13,7 +13,7 @@ Solo team "Bill M" (Monad Labs), Arc Institute Virtual Cell Challenge 2026.
 | Best validation score | **0.28406** (r21a, 2026-10-21), rank 65 of 1,619 on contexts A/B/C. |
 | Website | Up (HTTP 200) but it is a JavaScript app, so its banner text was not read. Arc's newsroom has no finalist or winner announcement yet. |
 | Code of the counted entry | commit `f593711` on `exp/vcc-3090`, tagged `final-f24a-20261102`. |
-| Package | `~/vcc-data/submissions/20261102_claude_f24a/submission.vcc`, sha256 `46cb413a…3c3f`. |
+| Package | `data/submissions/20261102_claude_f24a/submission.vcc`, sha256 `46cb413a…3c3f`. |
 
 The leaderboard was not read for this document (standing rule for the final round).
 
@@ -22,12 +22,12 @@ The leaderboard was not read for this document (standing rule for the final roun
 | Source | Extent | Where |
 |---|---|---|
 | Claude Code | 8 sessions, 2026-09-04 to 2026-11-06, roughly 20,000 assistant turns (two sessions share a forked start) | `~/.claude/projects/-home-billmdevs-devs-opus-dei-R-D-ai4science-vicells-vcc/` |
-| Claude's records | `experiments/JOURNAL.md` (13,284 lines, 249 entries), 22 memory files, `~/vcc-data/CAMPAIGN_STATE.md` | repo and memory dir |
+| Claude's records | `experiments/JOURNAL.md` (13,284 lines, 249 entries), 22 memory files, `data/CAMPAIGN_STATE.md` | repo and memory dir |
 | Codex | 9 named threads; 92 session files touching this repo on 15 days (09-08 to 11-01); 3 memory roll-ups | `~/.codex/sessions/2026/`, `~/.codex/memories/rollout_summaries/` |
 | Codex's records | `SEQUENCE_2026-09-10/11.md`, `REVIEW_2026-09-30.md`, `REVIEW_2026-10-01.md`, two journal entries of 10-04 | `experiments/` |
 | Gemini (Antigravity agent server) | 42 chat files, 09-29 to 10-17 | `~/.gemini/tmp/vicells/chats/` |
 | Submission log | 58 rows: 53 scored validation uploads, 4 final entries, 1 cancelled | `experiments/log.csv` |
-| Data | 1.1 TB: 71 campaign run folders, 77 build folders | `~/vcc-data/`, `/mnt/scidrive/` |
+| Data | 1.1 TB: 75 campaign run folders, 75 build folders | `data/` (was `data/`), `/mnt/scidrive/` |
 
 Limits of this review. The journal was read by its index and its key syntheses (the 10-23 board audit, the final
 record), not line by line. The Gemini chat files were counted, not parsed. Bill's messages in Claude were read in
@@ -224,6 +224,6 @@ and jac chasing (the whole field sat near zero), or STATE-style foundation model
 | Codex's round reports and reviews | `experiments/reviews/` |
 | Every board entry with members | `experiments/log.csv` |
 | Board audit: each change, predictor, transfer ratio | JOURNAL entry 2026-10-23 06:45 |
-| Final record | JOURNAL entry 2026-11-05 23:44Z; `~/vcc-data/CAMPAIGN_STATE.md` |
+| Final record | JOURNAL entry 2026-11-05 23:44Z; `data/CAMPAIGN_STATE.md` |
 | Finalist methods draft (private) | `docs/FINALIST_DESCRIPTION_DRAFT.md` |
 | Data layout | `docs/DATA_LAYOUT.md` |

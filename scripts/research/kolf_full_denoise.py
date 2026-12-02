@@ -5,6 +5,7 @@ normal equations remove training-target means separately per batch, and source
 selection requires WITHIN-batch discrimination. Predictions use a zero-intercept
 map. A source guide result remains distinct from cross-context/official scoring.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse,json,time,subprocess,sys
 from pathlib import Path
@@ -98,7 +99,7 @@ def main(a):
   np.savez_compressed(a.out/'source_effects.npz',targets=deploy_targets,genes=genes,lfc=lfc,control_p_by_batch=control,target_batch=deploy_batch,profile_effects=denoised)
  result['seconds']=time.time()-started;atomic_json(a.out/'results.json',result);print('COMPLETE',json.dumps({k:v for k,v in result.items() if k not in ['identity','validation']}),flush=True)
  if best and a.transfer:
-  subprocess.run([sys.executable,'-u',str(Path(__file__).resolve().parents[1] / 'eval' / 'kolf_count_bench.py'),'--inputs',str(Path.home()/'vcc-data/campaign/20261001/kolf_zscore'),'--source-effects',str(a.out/'source_effects.npz'),'--out',str(a.out/'transfer')],check=True)
-  subprocess.run([sys.executable,'-u',str(Path(__file__).resolve().parents[1] / 'models' / 'kolf_operator_transfer.py'),'--model',str(a.out),'--inputs',str(Path.home()/'vcc-data/campaign/20261001/kolf_zscore'),'--out',str(a.out/'operator_transfer')],check=True)
+  subprocess.run([sys.executable,'-u',str(Path(__file__).resolve().parents[1] / 'eval' / 'kolf_count_bench.py'),'--inputs',str(DATA_ROOT/'campaign/20261001/kolf_zscore'),'--source-effects',str(a.out/'source_effects.npz'),'--out',str(a.out/'transfer')],check=True)
+  subprocess.run([sys.executable,'-u',str(Path(__file__).resolve().parents[1] / 'models' / 'kolf_operator_transfer.py'),'--model',str(a.out),'--inputs',str(DATA_ROOT/'campaign/20261001/kolf_zscore'),'--out',str(a.out/'operator_transfer')],check=True)
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--guides',type=Path,default=Path.home()/'vcc-data/corpora/kolf2026/guides');p.add_argument('--batch-controls',type=Path,default=Path.home()/'vcc-data/campaign/20261001/kolf_batch_controls.npz');p.add_argument('--representation',choices=['raw','cpm'],default='raw');p.add_argument('--out',type=Path,required=True);p.add_argument('--transfer',action='store_true');main(p.parse_args())
+ p=argparse.ArgumentParser();p.add_argument('--guides',type=Path,default=DATA_ROOT/'corpora/kolf2026/guides');p.add_argument('--batch-controls',type=Path,default=DATA_ROOT/'campaign/20261001/kolf_batch_controls.npz');p.add_argument('--representation',choices=['raw','cpm'],default='raw');p.add_argument('--out',type=Path,required=True);p.add_argument('--transfer',action='store_true');main(p.parse_args())

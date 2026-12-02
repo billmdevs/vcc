@@ -1,4 +1,5 @@
 """Check independently streamed guide totals against the completed target atlas."""
+from vcc26.paths import DATA_ROOT
 import json
 from pathlib import Path
 import numpy as np
@@ -6,7 +7,7 @@ import pandas as pd
 from scipy import sparse
 from vcc26.provenance import atomic_json, file_identity
 
-root = Path.home() / 'vcc-data'
+root = DATA_ROOT
 guides = root / 'corpora/kolf2026/guides'
 atlas = root / 'atlas/kolf2026'
 assert (guides / 'complete.json').exists()

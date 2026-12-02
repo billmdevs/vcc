@@ -3,6 +3,7 @@ No selection or fitting uses the evaluated contexts. A proxy PDS decrease alone
 need not imply overall regression; report the full trade-off without forecasting
 hidden leaderboard scores.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse,json,sys,gc
 from pathlib import Path
@@ -12,7 +13,7 @@ import torch
 from emission_probe import run,parse_arm
 from ward_context_model import Calibrator,features,predict
 from vcc26.provenance import atomic_json,file_identity
-DATA=Path.home()/'vcc-data'
+DATA=DATA_ROOT
 LOC={
  'H1':('campaign/20260909/fixtures/H1-8b792aeda4504351','campaign/20260909/evaluation/H1-8b792aeda4504351-ab4712ba919c','campaign/20261001/confirm_kolf_zscore/H1'),
  'jurkat':('campaign/20260911/fixtures/jurkat_100','campaign/20260911/confirmation/evaluation/jurkat_100','campaign/20261001/confirm_kolf_zscore/jurkat'),

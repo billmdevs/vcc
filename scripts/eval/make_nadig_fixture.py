@@ -1,4 +1,5 @@
 """Independent GEM-group controls and a metadata-selected Nadig validation panel."""
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse,json
@@ -10,7 +11,7 @@ from vcc26.provenance import stable_seed,atomic_json,complete,file_identity
 from pseudobulk_atlas import column
 
 def build(line):
-    data=Path.home()/'vcc-data';source=data/f'raw/nadig/GSE264667_{line}_raw_singlecell_01.h5ad';out=data/f'campaign/20260911/fixtures/{line}_100'
+    data=DATA_ROOT;source=data/f'raw/nadig/GSE264667_{line}_raw_singlecell_01.h5ad';out=data/f'campaign/20260911/fixtures/{line}_100'
     if (out/'complete.json').exists():return out
     out.mkdir(parents=True,exist_ok=True)
     with h5py.File(source) as f:

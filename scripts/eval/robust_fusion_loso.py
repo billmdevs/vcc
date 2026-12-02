@@ -15,6 +15,7 @@ are noise-corrected pooled cosine (``C``) and panel-excluded retrieval (``pds``)
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 import json
 from dataclasses import dataclass
@@ -27,7 +28,7 @@ from vcc26.hybrid import HybridPredictor
 from vcc26.pooled_fusion import Source, TS, load_source, reexpress, se_shrink
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 
 LINE = {
     "replogle_k562_gwps": "K562",

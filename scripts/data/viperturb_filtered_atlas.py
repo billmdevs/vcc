@@ -16,6 +16,7 @@ to answer one question instead: does guide-assignment quality predict cross-stud
 reproducibility? If it does, the same filter could be applied to the other screens, and
 reliability is the quantity that bounds our score.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse, json, sys, time
 
@@ -32,8 +33,8 @@ from vcc26.provenance import complete, file_identity             # noqa: E402
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', type=Path,
-                    default=Path.home() / 'vcc-data/campaign/20260930/viperturb_import/filtered')
-    ap.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/atlas/viperturb_k562_filtered')
+                    default=DATA_ROOT / 'campaign/20260930/viperturb_import/filtered')
+    ap.add_argument('--out', type=Path, default=DATA_ROOT / 'atlas/viperturb_k562_filtered')
     a = ap.parse_args()
     if not (a.root / 'complete.json').exists():
         raise SystemExit(f'import not complete: {a.root}')

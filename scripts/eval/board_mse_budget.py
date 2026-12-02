@@ -13,6 +13,7 @@ cells: random 400-cell groups at the reference's own depth, through the scorer's
 `B_pred` is computed exactly, with the scorer's own budget function, from the group sums the
 carriers will emit.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse
 import json
@@ -25,7 +26,7 @@ from cell_eval2.metrics.delta import _across_pert_budget, _row_weights
 from cell_eval2.moments import jackknife_correction
 
 TS = 5e4
-CHALLENGE = Path.home() / 'vcc-data/challenge2026'
+CHALLENGE = DATA_ROOT / 'challenge2026'
 
 
 def control_claim(counts, n_groups, n_cells, seed):

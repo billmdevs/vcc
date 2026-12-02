@@ -4,16 +4,17 @@ Mirrors the challenge reference statistics (400 cells/pert, median ~20k UMI, 18,
 pool) so LOCO anchors (n_real, replicate noise) sit in the challenge regime rather than the
 deep-H1 regime. Thinning is binomial per entry — exact count-model downsampling.
 
-Output: ~/vcc-data/loco/h1_fix400/real.h5ad
+Output: data/loco/h1_fix400/real.h5ad
 """
 from __future__ import annotations
 
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 import numpy as np
 import scipy.sparse as sp
 import anndata as ad
 
-SRC = "/home/billmdevs/vcc-data/raw/vcc2025/adata_Training.h5ad"
-OUT = "/home/billmdevs/vcc-data/loco/h1_fix400/real.h5ad"
+SRC = str(DATA_ROOT / "raw/vcc2025/adata_Training.h5ad")
+OUT = str(DATA_ROOT / "loco/h1_fix400/real.h5ad")
 TARGET_MEDIAN_UMI = 20_000
 N_PER_PERT = 400
 N_CTRL = 18_400

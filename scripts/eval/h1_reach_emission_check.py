@@ -12,6 +12,7 @@ functions score fid / reach / jac / nmae against H1's real DE table. Only the em
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -29,7 +30,7 @@ from percell_finish import H1_HEAD  # noqa: E402
 from vcc26.emit import Emitter  # noqa: E402
 from vcc26.provenance import stable_seed  # noqa: E402
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 FIXTURE = DATA / 'campaign/20260909/fixtures/H1-fb06efce8856f773'      # same evaluation cells as H1-8b792aeda4504351
 REAL = DATA / 'campaign/20261006/cclamp_h1/arms/x20_a12-49935e9f5d77/score/de_real.parquet'
 CONSENSUS = DATA / 'campaign/20261019/h1_consensus.npz'

@@ -20,6 +20,7 @@ upload contract alone does not establish that these are identical to the release
 model inputs. Use `pool:visible` for promotion checks unless reference/input
 identity has been independently established for the intended evaluation.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import gc
@@ -37,7 +38,7 @@ from vcc26.evalx.campaign import bridge_controls, de_diagnostics
 from vcc26.evalx.tierA import build_bundle, run_pred, scale_scores
 from vcc26.provenance import atomic_json, cache_valid, complete, digest, file_identity, stable_seed
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 MODES = {'sampled', 'emit', 'mean_sr', 'mean_sr_exact'}
 
 

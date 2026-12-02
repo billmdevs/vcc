@@ -15,6 +15,7 @@ No challenge truth or leaderboard result is used to select a weight.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse
 import json
@@ -35,7 +36,7 @@ from vcc26.pooled_fusion import (
 )
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 
 
 def with_missing_policy(source, policy: str):

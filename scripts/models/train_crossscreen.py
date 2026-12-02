@@ -3,6 +3,7 @@
 Fits K562 -> HCT116 and HCT116 -> K562 on public screens only. The held-out
 context (H1, RPE1 or HEK293T) is never used, including feature learning.
 """
+from vcc26.paths import DATA_ROOT
 import gc,json,time
 from pathlib import Path
 import numpy as np
@@ -10,7 +11,7 @@ import torch
 from vcc26.provenance import atomic_json,complete,digest,file_identity,stable_seed
 from vcc26.deep.sources import select_dense_screen
 
-work=Path.home()/'vcc-data/campaign/20260910'
+work=DATA_ROOT/'campaign/20260910'
 roots={c:select_dense_screen(c,work) for c in ['replogle_k562_gwps','xatlas_hct116']}
 identity={'sources':{c:file_identity(r/'complete.json') for c,r in roots.items()},'code':file_identity(__file__),'rank':256,'seed':29}
 root=work/'crossscreen'/digest(identity)[:20];root.mkdir(parents=True,exist_ok=True)

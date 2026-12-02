@@ -21,6 +21,7 @@ context is scored with the same split-half estimator every other gate experiment
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -107,17 +108,17 @@ def build_rows(c, dest, srcs, targets, genes, expr, rng, n_genes_sample, half=No
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--n-eval', type=int, default=300)
     p.add_argument('--n-train-targets', type=int, default=250)
     p.add_argument('--n-genes', type=int, default=1200)
     p.add_argument('--rounds', type=int, default=400)
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20261011/entry_model.json')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20261011/entry_model.json')
     a = p.parse_args()
     import lightgbm as lgb
     c = Corpus(a.corpus)
     panel = set(challenge.panel())
-    hosts = [s for s in c.screens if (Path.home() / f'vcc-data/atlas/{s}/controls.npz').exists()]
+    hosts = [s for s in c.screens if (DATA_ROOT / f'atlas/{s}/controls.npz').exists()]
     rng = np.random.default_rng(0)
     rows = []
 

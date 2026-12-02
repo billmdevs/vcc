@@ -14,13 +14,14 @@ Scored offline against the H1 fixture's own `de_real` table, in TWO spaces:
 No cells are emitted and the official scorer is not run: this is a direction screen, and a
 survivor still has to clear emitted-cell confirmation on three contexts.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse
 import numpy as np
 import polars as pl
 from scipy.stats import norm
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 SIG = DATA / 'signatures'
 TS = 20.0          # scorer pseudocount, in CPM
 CORPORA = ['replogle_k562_gwps', 'xatlas_hct116']

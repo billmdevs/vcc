@@ -18,6 +18,7 @@ This is a research benchmark only.  It does not build or submit predictions.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 import hashlib
 import json
@@ -34,7 +35,7 @@ from vcc26.pooled_fusion import TS, fuse, load_source
 from vcc26.provenance import atomic_json, file_identity
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 PROD_WEIGHTS = {
     "replogle_k562_gwps": 1.0,
     "viperturb_k562": 1.0,

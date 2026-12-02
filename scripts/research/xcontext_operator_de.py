@@ -14,6 +14,7 @@ official `compute_de` tables.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -26,7 +27,7 @@ from xcontext_gate import Corpus, unit
 from xcontext_rank_ceiling import randomized_rsv, responsive
 from xcontext_transfer_operator import fit_ridge
 
-SIG = Path.home() / 'vcc-data/signatures'
+SIG = DATA_ROOT / 'signatures'
 DEST_TABLE = {'orion_hct116': 'xatlas_hct116', 'orion_hek293t': 'xatlas_hek293t',
               'replogle_k562_gwps': 'replogle_k562_gwps', 'vcc2025_h1_full': 'vcc2025_h1',
               'replogle_rpe1': 'replogle_rpe1', 'replogle_k562_essential': 'replogle_k562_essential'}
@@ -60,7 +61,7 @@ def ref_sig(tag, min_sig=50):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--k', type=int, default=128)
     p.add_argument('--lam', type=float, default=0.1)
     p.add_argument('--n-eval', type=int, default=300)

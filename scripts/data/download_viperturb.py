@@ -1,10 +1,11 @@
 """Download the authors' unfiltered VIPerturb-seq genome-wide release and verify MD5."""
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import hashlib,json,time
 import requests
 from vcc26.provenance import atomic_json
-ROOT=Path.home()/'vcc-data/raw/viperturb2026'
+ROOT=DATA_ROOT/'raw/viperturb2026'
 
 def download(item):
     path=ROOT/item['key'];expected=item['checksum'].removeprefix('md5:')

@@ -7,6 +7,7 @@ difference is per-source, per-target knockdown weighting at scale 1.5.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 import sys
 from pathlib import Path
@@ -25,7 +26,7 @@ from percell_finish import h1_calibration, l1opt
 from vcc26.pooled_fusion import fuse, load_source, se_shrink
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 INCUMBENT = DATA / "campaign/20261001/corpus3/incumbent.npz"
 BASE_EFFECTS = DATA / "campaign/20261004/h1_e_mse_diagnostic/effects_e031.npz"
 VISIBLE = DATA / "campaign/20260909/fixtures/H1-8b792aeda4504351/visible.h5ad"

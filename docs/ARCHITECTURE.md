@@ -13,7 +13,7 @@ Written 2026-11-16 and merged into `main` on 2026-11-17 (`ece60a8`). For what wa
           pseudobulk atlas, corpus                    gene axis, depth checks
           |                                          |
           v                                          v
-   ~/vcc-data/atlas, corpus_xctx  ---->  source effects re-expressed on the target line
+   data/atlas, data/corpus_xctx   ---->  source effects re-expressed on the target line
                                                      |
                       +------------------------------+------------------------------+
                       |                                                             |
@@ -70,11 +70,12 @@ experiments/
   reviews/            Codex's SEQUENCE_* round reports and REVIEW_* audits
   notes/              research notes, blog digests, the 10-11 plan, the final-phase runbook
   snapshots/          leaderboard snapshot of 2026-10-09
+data/                 all project data, 1.1 TB, git-ignored (moved from ~/vcc-data on 2026-11-17)
 legacy2025/           2025-season notebooks, kept as an archive
 third_party/          plain clones of cell-eval2, state, stack (not in git)
 ```
 
-Data is never in git: see [DATA_LAYOUT.md](DATA_LAYOUT.md).
+Data is in `data/` and never in git: see [DATA_LAYOUT.md](DATA_LAYOUT.md).
 
 ## 4. Library (`src/vcc26`)
 
@@ -89,6 +90,7 @@ Data is never in git: see [DATA_LAYOUT.md](DATA_LAYOUT.md).
 | Scoring | `evalx/` | exact scorer wrapper (cell-eval2), board anchors, fixtures, local suite |
 | Packaging | `submit/build.py`, `atlas_predictor.py`, `cli.py` | h5ad assembly, one prediction path, campaign CLI |
 | Provenance | `provenance.py` | content hashes, stable random streams, completion manifests |
+| Paths | `paths.py` | the repo root and the data root (`DATA_ROOT`, overridable with `VCC_DATA_DIR`) |
 
 ## 5. Production path
 
@@ -119,6 +121,8 @@ status monitor.
 - **Scripts are run by path** (`.venv/bin/python scripts/<group>/<name>.py`) from the repo root. Module names are
   unique across groups, and each script that imports another puts every `scripts/<group>` on `sys.path` in one
   line, so `import blend_bulk_abc` works from any group. Pickled models keep loading for the same reason.
+- **One data root.** Code reaches data through `vcc26.paths.DATA_ROOT` (`<repo>/data`). The 29 scripts that do not
+  import the library define the same constant locally, with the same `VCC_DATA_DIR` override.
 - **One record per actor.** Claude writes `experiments/JOURNAL.md`; Codex writes under `experiments/reviews/`.
 - **Pre-register before running**: the bar goes into the journal first.
 - **Recipes are byte-reproducible**; packages are sha256-pinned and immutable once uploaded.
@@ -130,12 +134,16 @@ The reorganised tree has not rebuilt an entry end to end. To reproduce exactly, 
 
 | Entry | Tag or commit | Checkout |
 |---|---|---|
-| f24a (counted) | `final-f24a-20261102` (`f593711`) | `git worktree add ../vcc-f24a final-f24a-20261102` |
-| f22b | `final-dh-lg-20261022` (`7ff9538`) | archive in `~/vcc-data/checkpoints/20261022_final_dh_lg/` |
-| f22a | `final-nblib-dc2-20261021` | archive in `~/vcc-data/checkpoints/20261021_final_nblib_dc2/` |
+| f24a (counted) | `final-f24a-20261102` (`f593711`) | `git switch --detach final-f24a-20261102` in this checkout |
+| f22b | `final-dh-lg-20261022` (`7ff9538`) | archive in `data/checkpoints/20261022_final_dh_lg/` |
+| f22a | `final-nblib-dc2-20261021` | archive in `data/checkpoints/20261021_final_nblib_dc2/` |
 
-Historical drivers under `~/vcc-data/campaign/` call scripts by their old flat paths, so they also run only against
-those tags. Branch `exp/vcc-3090` is unchanged.
+The shell builders hard-code this checkout's path, so a tag is checked out here, not in a separate worktree;
+`data/` and `.venv/` are untracked and stay in place. The frozen tags read data from `~/vcc-data`, which no longer
+exists. Before building from one, recreate that
+location as a link: `ln -s "<repo>/data" ~/vcc-data`. Historical drivers under `data/campaign/` call scripts by
+their old flat paths and the old data location, so they also run only against those tags with that link in place.
+Branch `exp/vcc-3090` is unchanged.
 
 ## 8. What the reorganisation changed, and what it did not
 
@@ -150,6 +158,12 @@ gives the same result before and after, with one pre-existing failure (`package_
 
 Not verified: an end-to-end build. Shell scripts still hard-code the repo path.
 
+**Data move, 2026-11-17.** `~/vcc-data` became `<repo>/data` by a rename on the same filesystem (same inode, no
+copy). 350 path expressions in 236 files now go through `DATA_ROOT`. Verified: the f24a package hash is unchanged;
+every literal data path in the code exists exactly where it did before (104 of 108, the same four missing); the
+same symlinks resolve; 146 tests pass; the import test matches the earlier run. Not verified: an end-to-end build
+from the new location, and anything that re-reads old run records by the absolute paths stored inside them.
+
 Debts, in the order I would pay them:
 
 1. **Promote shared helpers into the library.** `pipeline` imports loaders from `eval` and builders written for
@@ -158,4 +172,5 @@ Debts, in the order I would pay them:
 2. **Make the recipe a typed config** instead of flags threaded through `final_pipeline.py` and four shell builders.
 3. **Collapse versioned copies**: five `xcontext_entry_model` versions, twelve `panel_screen_*` scripts, per-entry `build_f2*.sh`.
 4. **Split `eval/`** (124 files) into fixtures, screens and audits once the helpers have left it.
-5. **Remove hard-coded paths** (`REPO=` in shell scripts, `~/vcc-data` literals) behind one settings module.
+5. **Remove the remaining hard-coded paths.** The data root is done (`vcc26.paths`); `REPO=` in the shell scripts and
+   one `/mnt/scidrive` literal remain.

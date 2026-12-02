@@ -7,6 +7,7 @@ their byte identity is explicit and the probes use little additional space.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse
 import json
@@ -20,7 +21,7 @@ from build_s12_effects import add_generic, epithelial_direction
 from vcc26.provenance import atomic_json, file_identity
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 BASE_CELL = DATA / "campaign/20261009/cell/s5_kappa115"
 BASE_BULK = DATA / "campaign/20261007/blend/s6_cpca02_weak080"
 DEFAULT_A_OUT = DATA / "campaign/20261009/e7_a_nadig_generic050"

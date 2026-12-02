@@ -1,4 +1,5 @@
 """Generate cells and confirm frozen atlas candidates with the official six metrics."""
+from vcc26.paths import DATA_ROOT
 import argparse,gc,json,time
 from pathlib import Path
 import anndata as ad
@@ -14,7 +15,7 @@ from vcc26.engine.generate import assemble_prediction
 from vcc26.evalx.campaign import bridge_controls,de_diagnostics
 from vcc26.evalx.tierA import build_bundle,run_pred,scale_scores
 
-ROOT=Path.home()/'vcc-data/campaign/20260911/confirmation'
+ROOT=DATA_ROOT/'campaign/20260911/confirmation'
 
 def run(fixture,configs,evaluation=None):
     fixture=Path(fixture);meta=json.loads((fixture/'manifest.json').read_text());held=meta['context'];targets=meta['targets']

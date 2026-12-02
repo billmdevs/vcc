@@ -8,6 +8,7 @@ knockout data.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 import json
 from pathlib import Path
@@ -21,11 +22,11 @@ from vcc26.atlas import Screen
 from vcc26.challenge import axis, panel
 
 
-RAW = Path.home() / "vcc-data/raw/lincs_gse106127"
+RAW = DATA_ROOT / "raw/lincs_gse106127"
 GCTX = RAW / "GSE70138_Broad_LINCS_Level5_COMPZ_n118050x12328_2017-03-06.gctx.gz"
 SIG = RAW / "GSE70138_Broad_LINCS_sig_info_2017-03-06.txt.gz"
 GENE = RAW / "GSE70138_Broad_LINCS_gene_info_2017-03-06.txt.gz"
-GENERIC = Path.home() / "vcc-data/campaign/20261008/lincs_xpr_generics/generics.npz"
+GENERIC = DATA_ROOT / "campaign/20261008/lincs_xpr_generics/generics.npz"
 SCREENS = (
     "kolf2026", "nadig_hepg2", "nadig_jurkat", "orion_hct116",
     "orion_hek293t", "replogle_k562_essential", "replogle_k562_gwps",

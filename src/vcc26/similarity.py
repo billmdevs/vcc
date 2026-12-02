@@ -8,13 +8,14 @@ is the confidence signal, not the absolute correlation.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import re
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 
-DEPMAP_DIR = Path.home() / "vcc-data" / "raw" / "depmap"
+DEPMAP_DIR = DATA_ROOT / "raw" / "depmap"
 
 
 def load_depmap(depmap_dir: str | Path = DEPMAP_DIR):

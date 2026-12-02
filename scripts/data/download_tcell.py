@@ -6,6 +6,7 @@ statistics and the supplementary tables. Sizes are checked against the bucket
 listing; multipart ETags are not MD5 digests, so the completion marker records a
 SHA-256 instead.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import re
@@ -17,7 +18,7 @@ from vcc26.provenance import cache_valid, complete, file_identity
 
 BUCKET = 'https://genome-scale-tcell-perturb-seq.s3.amazonaws.com/'
 PREFIX = 'marson2025_data/'
-ROOT = Path.home() / 'vcc-data/raw/tcell_marson2025'
+ROOT = DATA_ROOT / 'raw/tcell_marson2025'
 DEFAULT = ['data_sharing_readme.md', 'GWCD4i.pseudobulk_merged.h5ad', 'GWCD4i.DE_stats.h5ad',
            'suppl_tables/K562_comparison.suppl_table.csv', 'suppl_tables/guide_offtarget_analysis_results.csv',
            'suppl_tables/guide_kd_efficiency.suppl_table.csv', 'suppl_tables/sgrna_library_metadata.suppl_table.csv',

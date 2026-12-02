@@ -24,13 +24,14 @@ TWO CAVEATS THAT MUST TRAVEL WITH EVERY NUMBER IT PRODUCES.
 It is a source-selection screen, not a board forecast. A survivor still needs emitted-cell
 confirmation on three contexts.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse
 import itertools
 import numpy as np
 import polars as pl
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 SIG = DATA / 'signatures'
 HELD = 'feng_nonfitness'
 SOURCES = ['replogle_k562_gwps', 'xatlas_hct116', 'xatlas_hek293t']

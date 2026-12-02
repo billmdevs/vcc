@@ -10,6 +10,7 @@ The truth here is the held-out screen's own DESeq2 estimate, which carries its o
 every cosine below is attenuated by roughly sqrt(reliability). That attenuation multiplies both
 arms equally, so the COMPARISON is sound while the absolute values are floors, not estimates.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse, json
 
@@ -36,7 +37,7 @@ if __name__ == '__main__':
     p.add_argument('--weights', default='0.0,0.1,0.2,0.3,0.5,0.7,1.0')
     a = p.parse_args()
     sources = a.sources.split(',')
-    with np.load(Path.home() / 'vcc-data/submissions/20260912_deseq_confident/effects/A.npz',
+    with np.load(DATA_ROOT / 'submissions/20260912_deseq_confident/effects/A.npz',
                  allow_pickle=True) as f:
         panel = [str(x) for x in f['targets']]
 

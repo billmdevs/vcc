@@ -8,6 +8,7 @@ source's common response, restricted to the genes the incumbent predicts at all 
 below 0.5 CPM in the destination). Directions are unit-normalised per target and the blend carries
 the incumbent's per-target norm, so the per-cell amplitude is unchanged.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -17,7 +18,7 @@ import numpy as np
 import vcc26.pooled_fusion as pf
 from vcc26.pooled_fusion import fuse, load_source
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 WEIGHTS = {'replogle_k562_gwps': 1, 'viperturb_k562': 1, 'orion_hct116': 2, 'orion_hek293t': 2,
            'kolf2026': 0.5, 'tcell_rest': 1, 'tcell_stim8hr': 1, 'tcell_stim48hr': 1}
 

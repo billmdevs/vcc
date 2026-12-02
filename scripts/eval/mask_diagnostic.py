@@ -11,6 +11,7 @@ Reads existing files only.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import os
 import sys
@@ -22,8 +23,8 @@ import de_calibration_experiment as dc  # noqa: E402
 from vcc26 import challenge  # noqa: E402
 
 OUT = dc.OUT
-V7 = Path.home() / 'vcc-data/campaign/20261023/vm1'
-V7W = Path.home() / 'vcc-data/campaign/20261023/vm1_h1w'
+V7 = DATA_ROOT / 'campaign/20261023/vm1'
+V7W = DATA_ROOT / 'campaign/20261023/vm1_h1w'
 W = 0.3
 
 
@@ -79,12 +80,12 @@ def h1():
 
 def production():
     print('   D/E/F builds (final_dh_lg_vm unmasked vs final_dh_lg_vmm masked)')
-    os.environ['VCC_CHALLENGE_DIR'] = str(Path.home() / 'vcc-data/challenge2026_final')
+    os.environ['VCC_CHALLENGE_DIR'] = str(DATA_ROOT / 'challenge2026_final')
     import importlib
     import vcc26.challenge as ch
     importlib.reload(ch)
-    U = Path.home() / 'vcc-data/campaign/20261023/final_dh_lg_vm'
-    M = Path.home() / 'vcc-data/campaign/20261023/final_dh_lg_vmm'
+    U = DATA_ROOT / 'campaign/20261023/final_dh_lg_vm'
+    M = DATA_ROOT / 'campaign/20261023/final_dh_lg_vmm'
     for ctx in 'DEF':
         x = ch.controls(ctx).astype(np.float64).tocsr()
         depth = np.maximum(np.asarray(x.sum(axis=1)).ravel(), 1.0)

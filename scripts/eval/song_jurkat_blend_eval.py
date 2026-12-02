@@ -9,6 +9,7 @@ little target identity.
 """
 from __future__ import annotations
 
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 import argparse
 import json
 from pathlib import Path
@@ -16,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 DEFAULT_CROSSFIT = DATA / "campaign/20261004/song_jurkat_crossfit/crossfit_effects_masks.npz"
 DEFAULT_INCUMBENT = DATA / "campaign/20261002/claude_cellblend_abc/mu065/A.npz"
 

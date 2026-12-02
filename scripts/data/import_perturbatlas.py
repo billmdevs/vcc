@@ -4,6 +4,7 @@ Only manually annotated single-target human KD/KO comparisons are retained.
 No significance filtering, overexpression reversal, or inferred cell-line labels.
 Ambiguous Ensembl-to-symbol mappings are excluded rather than overwritten.
 """
+from vcc26.paths import DATA_ROOT
 import argparse,json,time
 from pathlib import Path
 import numpy as np,pandas as pd
@@ -14,7 +15,7 @@ from vcc26.provenance import complete,file_identity,atomic_json
 def main(a):
  a.out.mkdir(parents=True,exist_ok=True)
  if (a.out/'complete.json').exists():print('Already complete',flush=True);return
- started=time.time();root=Path.home()/'vcc-data';source=root/'raw/perturbatlas/Homo_sapiens_degs.csv.xz';genes=axis();gi={g:i for i,g in enumerate(genes)}
+ started=time.time();root=DATA_ROOT;source=root/'raw/perturbatlas/Homo_sapiens_degs.csv.xz';genes=axis();gi={g:i for i,g in enumerate(genes)}
  meta=pd.read_csv(root/'raw/perturbatlas/meta.csv.gz');meta=meta[meta.scientific_name.eq('Homo sapiens')&meta.condition.isin(['KD','KO'])&meta.properly&meta.pert_gene.notna()].copy().reset_index(drop=True)
  if meta.perturb_id.duplicated().any():raise ValueError('Duplicate comparison ids')
  row={v:i for i,v in enumerate(meta.perturb_id)};ann=pd.read_csv(root/'raw/annotation/ensembl110_genes.tsv',sep='\t');ann=ann.drop_duplicates('gene_id');ambiguous=set(ann.loc[ann.gene_name.duplicated(False),'gene_name'])
@@ -33,4 +34,4 @@ def main(a):
  complete(a.out/'complete.json',identity,[a.out/n for n in ['lfc.npy','se.npy','metadata.csv','genes.npy']],source_rows=count,stored=kept,comparisons=len(meta),targets=int(meta.pert_gene.nunique()),seconds=time.time()-started)
  print('COMPLETE',len(meta),kept,flush=True)
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--out',type=Path,default=Path.home()/'vcc-data/corpora/perturbatlas');main(p.parse_args())
+ p=argparse.ArgumentParser();p.add_argument('--out',type=Path,default=DATA_ROOT/'corpora/perturbatlas');main(p.parse_args())

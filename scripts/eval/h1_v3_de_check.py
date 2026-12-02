@@ -11,6 +11,7 @@ log2-ratio space at the head's 5 CPM pseudocount (d lfc / d log1p(TS x) at H1's 
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import json
 import sys
@@ -32,7 +33,7 @@ from xcontext_gate import Corpus, unit  # noqa: E402
 
 def main():
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
-    c = Corpus(Path.home() / 'vcc-data/corpus_xctx')
+    c = Corpus(DATA_ROOT / 'corpus_xctx')
     axis = challenge.axis()
     f = np.load(HEAD)
     targets, hgenes = f['targets'].astype(str), f['genes'].astype(str)
@@ -41,7 +42,7 @@ def main():
     genes = np.flatnonzero(c.mask(DEST))
     hosts = [s for s in c.screens if (ATLAS / s / 'controls.npz').exists() and expr_profile(s, np.arange(10)) is not None]
     tg = [t for t in targets if any(t in c.rows(s) for s in c.allowed_sources(DEST))]
-    cache = Path.home() / 'vcc-data/campaign/20261018/v3_preds/h1_head_lam2_s012.npz'
+    cache = DATA_ROOT / 'campaign/20261018/v3_preds/h1_head_lam2_s012.npz'
     if cache.exists():
         Pm = np.load(cache)['pred'].astype(np.float64)
     else:
@@ -129,7 +130,7 @@ def main():
             out[key] = {'sign': s, 'reach': r, 'n': n}
             print(f'{key:>16s} {s:8.4f} {(s - ANCH_FID[0]) / (ANCH_FID[1] - ANCH_FID[0]):8.4f} '
                   f'{r:8.4f} {(r - ANCH_REACH[0]) / (ANCH_REACH[1] - ANCH_REACH[0]):9.4f} {n:5d}', flush=True)
-    dest = Path.home() / 'vcc-data/campaign/20261018/h1_v3_de_check.json'
+    dest = DATA_ROOT / 'campaign/20261018/h1_v3_de_check.json'
     dest.write_text(json.dumps(out, indent=1))
     print('\nwrote', dest)
 

@@ -2,6 +2,7 @@
 A collapse of profile discrimination does not by itself refute a separate call
 predictor. This experiment uses only source-study responses and visible controls.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse,json,pickle
 from pathlib import Path
@@ -12,7 +13,7 @@ from vcc26.challenge import axis
 from emission_probe import run,parse_arm
 
 def main(args):
- data=Path.home()/'vcc-data';args.out.mkdir(parents=True,exist_ok=True)
+ data=DATA_ROOT;args.out.mkdir(parents=True,exist_ok=True)
  with (data/'campaign/20260930/rich_reliability.pkl').open('rb') as f:model=pickle.load(f)['gbm']
  mask=np.load(data/'atlas/replogle_k562_gwps/measured.npy')&np.load(data/'atlas/viperturb_k562/measured.npy');genes=axis()[mask]
  sources={}

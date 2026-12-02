@@ -9,6 +9,7 @@ misses the target by more than the tolerance, and the block is written (first co
     python scripts/pipeline/build_streaming.py <out.h5ad> --cell-dir D --bulk-dir D --alpha A:1.36,B:1.40,C:1.45 \
         [--carrier-spread 0.3] [--base bootstrap] [--target 0.92]
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -68,7 +69,7 @@ def cis_repair_mask(ctx, bulk, targets, genes, max_kb=50):
     if vn != list(genes):
         raise ValueError(f'{ctx}: control gene axis differs from the challenge axis')
     share = np.asarray(X.sum(axis=0)).ravel().astype(np.float64)
-    ann = pd.read_csv(Path.home() / 'vcc-data/raw/annotation/ensembl110_genes.tsv', sep='\t')
+    ann = pd.read_csv(DATA_ROOT / 'raw/annotation/ensembl110_genes.tsv', sep='\t')
     ann = ann.drop_duplicates('gene_name').set_index('gene_name')
     chrom = ann.chrom.astype(str).reindex(genes).to_numpy()
     tss = ann.tss.reindex(genes).to_numpy(dtype=np.float64)
@@ -172,7 +173,7 @@ def main():
             from pooled_mass_cap import source_max_fold
             from panel_screen_v3 import BREADTH
             from xcontext_gate import Corpus
-            corp = Corpus(Path(os.environ.get('VCC_CORPUS_DIR', str(Path.home() / 'vcc-data/corpus_xctx'))))
+            corp = Corpus(Path(os.environ.get('VCC_CORPUS_DIR', str(DATA_ROOT / 'corpus_xctx'))))
             cn = {'viperturb_k562': 'viperturb_k562_filtered'}
             srcs = sorted({cn.get(n, n) for n in BREADTH} & set(corp.screens))
             fmax = source_max_fold(corp, srcs, targets, len(genes))

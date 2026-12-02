@@ -1,7 +1,8 @@
 """Fetch the published iPSC screen: non-fitness counts, effect summary and all cell metadata."""
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import hashlib,json,subprocess,requests
-root=Path.home()/'vcc-data/raw/feng2026';root.mkdir(parents=True,exist_ok=True)
+root=DATA_ROOT/'raw/feng2026';root.mkdir(parents=True,exist_ok=True)
 wanted={'GenomeWideScreen_LFC_byGene.tsv.gz','00_raw_data_id_mapping.csv','scripts.zip',
         'GenomeWideScreen_NonFitnessGenes_Cell-Metadata.tsv.gz','GenomeWideScreen_NonFitnessGenes_RNA-UMI-Counts.csv.gz',
         # Small per-cell metadata for the donor design audit of the other two screens.

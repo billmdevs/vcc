@@ -1,6 +1,7 @@
 """Select DE call budget for the frozen strength-0.50 Jurkat generic."""
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse
 import json
@@ -10,7 +11,7 @@ from emission_probe import parse_arm, run
 from vcc26.provenance import atomic_json, file_identity
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 EFFECT = (DATA / "campaign/20261008/jurkat_fusion_program/jurkat_generic_validation/effects"
           / "generic_l0p5.npz")
 FIXTURE = (DATA / "campaign/20261008/jurkat_fusion_program/jurkat_generic_validation"

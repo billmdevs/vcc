@@ -12,6 +12,7 @@ pred = mean of the seeds' unit predictions (rows the corpus does not cover are 0
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -31,7 +32,7 @@ from xcontext_entry_model_v6 import build_training, predict, train  # noqa: E402
 from xcontext_gate import Corpus, unit  # noqa: E402
 import de_calibration_experiment as dc  # noqa: E402
 
-OUT = Path.home() / 'vcc-data/campaign/20261023/vm1'
+OUT = DATA_ROOT / 'campaign/20261023/vm1'
 # held-out destination (for build_training's family / lab rule) and every screen kept out of hosts and sources
 # 'H1W' (10-22 parity diagnostic): the H1 fixture with ONLY the evaluated screen out -- whitehead_h1 (same line, other lab)
 # allowed as host and source, as the H1 DE head allows it (no held-out family rule: dest None)
@@ -68,7 +69,7 @@ def fixture_counts_on_axis(ctx):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--ctx', default='H1,HEPG2,JURKAT')
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--seeds', default='0,1,2')
     p.add_argument('--steps', type=int, default=400)
     p.add_argument('--out', type=Path, default=OUT)

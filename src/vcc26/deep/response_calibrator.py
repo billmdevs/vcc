@@ -1,4 +1,5 @@
 """Nonlinear effect calibration learned solely from public source screens."""
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import json
 import numpy as np
@@ -12,7 +13,7 @@ class ResponseCalibratorLibrary:
         self.model=lgb.Booster(model_file=str(root/'model.txt'));self.stats=[];self.libraries=[]
         for source in self.corpora:
             self.stats.append(np.load(root/f'{source}.npz'))
-            self.libraries.append(TransferLibrary([source],list(base.by_target),Path.home()/'vcc-data/signatures'))
+            self.libraries.append(TransferLibrary([source],list(base.by_target),DATA_ROOT/'signatures'))
     def predict(self,target,genes,ctrl_cpm,**kwargs):
         shrink=kwargs.pop('shrink',.9)
         raw=self.base.predict(target,genes,ctrl_cpm,shrink=1.,require_significance=False,max_genes=0)

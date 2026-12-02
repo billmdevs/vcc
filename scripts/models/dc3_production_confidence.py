@@ -17,6 +17,7 @@ inner calibration folds reuse their destination's outer-fold v7 (stated approxim
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -33,7 +34,7 @@ import vcc26.pooled_fusion as pf  # noqa: E402
 from vcc26.pooled_fusion import fuse, load_source, se_shrink  # noqa: E402
 import dc2_production_confidence as dc2  # noqa: E402
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 OUT = DATA / 'campaign/20261031/dc3'
 F23A_PIPELINE = DATA / 'campaign/20261023/final_dh_lg_vm/pipeline.json'
 NEW_FEATURES = ['is_incumbent_zero', 'v7_align']

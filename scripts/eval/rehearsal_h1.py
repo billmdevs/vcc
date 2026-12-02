@@ -10,6 +10,7 @@ Run: uv run python scripts/eval/rehearsal_h1.py --tags zero,v0
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 import gc
 import time
@@ -23,8 +24,8 @@ from vcc26.backbone.v0 import v0_lfc_for_target
 from vcc26.engine.generate import assemble_prediction, generate_cells
 from vcc26.evalx.tierA import build_bundle, run_pred, scale_scores
 
-H1 = "/home/billmdevs/vcc-data/raw/vcc2025/adata_Training.h5ad"
-WORK = Path("/home/billmdevs/vcc-data/loco/h1_2025")  # overridable via --real/--work
+H1 = str(DATA_ROOT / "raw/vcc2025/adata_Training.h5ad")
+WORK = (DATA_ROOT / "loco/h1_2025")  # overridable via --real/--work
 
 
 def log(*a):

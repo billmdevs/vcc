@@ -9,6 +9,7 @@ challenge panel target (or --targets) in every context. Then (PIE env):
     pie prep dataset=arc_vcc_25 name=<dataset> controls_only=true h5ad=<out_dir>/controls.h5ad output_dir=<out_dir>/prep genes=<out_dir>/genes.txt
     pie infer experiment_name=replogle_xdataset run_dir=... rows_kind=query rows_path=<out_dir>/query.json preprocessed_dirs=[<out_dir>/prep]
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -20,7 +21,7 @@ import scipy.sparse as sp
 
 from vcc26 import challenge
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 
 
 def log1p_cp10k(X):

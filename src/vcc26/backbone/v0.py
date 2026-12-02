@@ -10,12 +10,13 @@ Deliberately simple — the floor the real backbone must beat.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 
-SIG_DIR = Path.home() / "vcc-data" / "signatures"
+SIG_DIR = DATA_ROOT / "signatures"
 
 
 def load_signature_lfc(

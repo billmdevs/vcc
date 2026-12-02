@@ -19,6 +19,7 @@ from that repository is copied here; PCA and ridge are standard scikit-learn cal
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 from collections import Counter, defaultdict
 import hashlib
@@ -39,7 +40,7 @@ from pooled_eval import BASE_W, LINE, Truth, pds
 from vcc26.pooled_fusion import TS, agreement, fuse, load_source
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 DEFAULT_TRUTHS = (
     "vcc2025_h1",
     "orion_hct116",

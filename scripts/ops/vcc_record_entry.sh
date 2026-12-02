@@ -10,7 +10,7 @@ set -uo pipefail
 ID=${1:?entry id}
 PROFILE=${2:-default}
 # VCC_SUB_DIR lets the failure path be tested without writing the real receipt file.
-S=${VCC_SUB_DIR:-$HOME/vcc-data/submissions/20261031_claude_f23c_F}
+S=${VCC_SUB_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/data/submissions/20261031_claude_f23c_F}
 mkdir -p "$S"
 ENTRY_FILE=$S/entry_f23cf.txt
 LOG=$S/watch_f23cf.log

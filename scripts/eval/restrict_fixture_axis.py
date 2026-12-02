@@ -1,11 +1,12 @@
 """Derive an immutable fixture using the available official challenge gene axis."""
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse,json
 import anndata as ad
 import pandas as pd
 from vcc26.provenance import atomic_json,complete,digest,file_identity
 p=argparse.ArgumentParser();p.add_argument('fixture');args=p.parse_args();source=Path(args.fixture)
-gene_file=Path.home()/'vcc-data/challenge2026/gene_names.csv';genes=pd.read_csv(gene_file).iloc[:,0].astype(str).tolist()
+gene_file=DATA_ROOT/'challenge2026/gene_names.csv';genes=pd.read_csv(gene_file).iloc[:,0].astype(str).tolist()
 identity={'source':file_identity(source/'complete.json'),'official_axis':file_identity(gene_file),'code':file_identity(__file__)}
 root=source.parent/(source.name+'-panel-'+digest(identity)[:8]);root.mkdir(parents=True,exist_ok=True)
 meta=json.loads((source/'manifest.json').read_text());available=None

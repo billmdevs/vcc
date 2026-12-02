@@ -14,6 +14,7 @@ those are the screens we could transfer from.
 
 Reads only control cells, which are model inputs; no held-out data is involved.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -27,7 +28,7 @@ import scipy.sparse as sp
 from vcc26.atlas import CONTROL, Screen
 from vcc26.provenance import atomic_json, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 from vcc26 import challenge as _challenge
 CHALLENGE = _challenge.CHALLENGE
 DEPMAP = DATA / 'raw/depmap'

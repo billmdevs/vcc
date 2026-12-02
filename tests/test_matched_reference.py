@@ -11,6 +11,7 @@ def test_batch_matched_null_removes_mixture_bias_without_changing_gene_coverage(
     spec = importlib.util.spec_from_file_location('matched_reference', script)
     module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
     monkeypatch.setattr(Path, 'home', classmethod(lambda cls: tmp_path))
+    monkeypatch.setattr(module, 'DATA_ROOT', tmp_path / 'data')  # the script reads signatures under the data root
     raw = tmp_path / 'raw'; (raw/'data').mkdir(parents=True); (raw/'metadata').mkdir()
     (raw/'metadata/gene_metadata.parquet').write_bytes(b'fixture metadata identity')
     monkeypatch.setattr(module, 'ORION', raw)
@@ -24,7 +25,7 @@ def test_batch_matched_null_removes_mixture_bias_without_changing_gene_coverage(
             'gene_expression':[expression]*len(labels), 'gene_target':labels,
             'sample':[name]*len(labels)})
         frame.write_parquet(raw/'data'/f'{name}.parquet')
-    signatures = tmp_path/'vcc-data/signatures'; signatures.mkdir(parents=True)
+    signatures = tmp_path/'data/signatures'; signatures.mkdir(parents=True)
     pl.DataFrame({'gene':['G1']}).write_parquet(signatures/'xatlas_hct116.de.parquet')
     target_file=tmp_path/'targets.json'; target_file.write_text(json.dumps(['T']))
     root = module.build(target_file, tmp_path/'work')

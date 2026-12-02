@@ -4,6 +4,7 @@ Fit control CPM using batch and donor intercepts, then compare each target with
 its expected control mixture. A 20-cell control prior regularizes shallow means.
 These signatures have no inferred DE significance and are labelled accordingly.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import gc,json
 import anndata as ad
@@ -12,7 +13,7 @@ import pandas as pd
 import polars as pl
 import scipy.sparse as sp
 from vcc26.provenance import atomic_json,complete,digest,file_identity
-work=Path.home()/'vcc-data/campaign/20260910/feng';source=work/'nonfitness.h5ad';a=ad.read_h5ad(source)
+work=DATA_ROOT/'campaign/20260910/feng';source=work/'nonfitness.h5ad';a=ad.read_h5ad(source)
 x=sp.csr_matrix(a.X,dtype=np.float64);totals=np.asarray(x.sum(axis=1)).ravel();cpm=x.multiply(1e6/totals[:,None]).tocsr()
 labels=a.obs.target_gene.astype(str).to_numpy();control=labels=='non-targeting'
 # One-hot main effects, with ridge identifying redundant intercepts.
@@ -29,7 +30,7 @@ prior=20.;posterior=(observed*n[:,None]+prior*expected)/(n[:,None]+prior)
 lfc=np.log2(posterior/expected).astype(np.float32)
 # Coverage follows control expression, independent of response significance.
 control_mean=np.asarray(cpm[control].mean(axis=0)).ravel();keep=control_mean>=.5
-output=Path.home()/'vcc-data/signatures/feng_nonfitness.de.parquet';genes=a.var_names.to_numpy().astype(str)[keep]
+output=DATA_ROOT/'signatures/feng_nonfitness.de.parquet';genes=a.var_names.to_numpy().astype(str)[keep]
 frames=[]
 for i,t in enumerate(targets):
  frames.append(pl.DataFrame({'target':[t]*len(genes),'gene':genes,'log2_fold_change':lfc[i,keep], 'p_adj':np.full(len(genes),np.nan),'sig':np.zeros(len(genes),bool)}))

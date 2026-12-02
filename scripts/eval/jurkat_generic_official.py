@@ -7,6 +7,7 @@ genes, and the independently controlled pooled head are preserved.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse
 import json
@@ -19,7 +20,7 @@ from jurkat_s8b_fusion_official import FIXTURE, SCORER
 from vcc26.provenance import atomic_json, file_identity
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 GENERIC = DATA / "campaign/20261008/nadig_generic_holdout/generic.npz"
 GENERIC_REPORT = DATA / "campaign/20261008/nadig_generic_holdout/report.json"
 BASE_ROOT = DATA / "campaign/20261008/jurkat_fusion_program/dualhead_mean080_test"

@@ -12,8 +12,8 @@
 #   astro_sens.sh [wait_pid]   -- waits on that PID (never a pgrep loop) before starting
 set -uo pipefail
 REPO="/home/billmdevs/devs/opus-dei/R&D/ai4science/vicells/vcc"
-B=$HOME/vcc-data/campaign/20261101/prodpath_astro
-P=$HOME/vcc-data/campaign/20261031/prodpath
+B=$REPO/data/campaign/20261101/prodpath_astro
+P=$REPO/data/campaign/20261031/prodpath
 cd "$REPO"; PY=.venv/bin/python
 ts() { date -u +%FT%TZ; }
 

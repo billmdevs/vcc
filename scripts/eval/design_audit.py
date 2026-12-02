@@ -8,6 +8,7 @@ iPSC lines enter pooled as ``iPSC`` (donor and clone are kept for replication
 analysis) and H1 stays separate from iPSC. Jiang cells are all ligand-stimulated,
 so they are summarized apart from unstimulated screens.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -19,7 +20,7 @@ import pandas as pd
 
 from vcc26.provenance import atomic_json, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 RAW = DATA / 'raw'
 OUT = DATA / 'campaign/20260911/design_audit'
 CONTROL = 'non-targeting'

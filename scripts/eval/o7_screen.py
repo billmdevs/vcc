@@ -9,6 +9,7 @@ H1 Flex profile / alpha) -> the emitter's realisation at alpha -> scored as the 
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -38,7 +39,7 @@ NON_H1 = {'kolf2026', 'telohaec_schnitzler'}
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--regime', choices=['select', 'confirm'], required=True)
     p.add_argument('--out', type=Path, required=True)
     a = p.parse_args()

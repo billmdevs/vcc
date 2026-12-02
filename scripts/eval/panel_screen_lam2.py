@@ -15,6 +15,7 @@ KOLF, TeloHAEC and both H1 screens; HCT116 / HEK293T / GWPS are inside it (repor
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -33,20 +34,20 @@ from panel_screen_combo import FAMILY  # noqa: E402
 from panel_screen_v3 import BREADTH  # noqa: E402
 from xcontext_gate import Corpus, mse_raw, pds_of, unit  # noqa: E402
 
-INC = Path.home() / 'vcc-data/campaign/20261017/final_base8/effects'
-CACHE = Path.home() / 'vcc-data/campaign/20261018/v3_preds'
+INC = DATA_ROOT / 'campaign/20261017/final_base8/effects'
+CACHE = DATA_ROOT / 'campaign/20261018/v3_preds'
 LEAKY = {'orion_hct116', 'orion_hek293t', 'replogle_k562_gwps'}
 CLEAN = ['kolf2026', 'telohaec_schnitzler', 'whitehead_h1', 'vcc2025_h1_full']
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--dests', default=','.join(CLEAN + sorted(LEAKY)))
     p.add_argument('--arms', choices=['lam', 'pooled2'], default='lam',
                    help="'pooled2': on top of r20a's pooled config -- amplitude x the target's own expression in the "
                         "destination, joint-evidence gating and a soft threshold in the weak-row transform (review #7)")
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20261018/panel_screen_lam2.json')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20261018/panel_screen_lam2.json')
     a = p.parse_args()
     c = Corpus(a.corpus)
     axis = challenge.axis()

@@ -15,6 +15,7 @@ pds and the mse cross term are additive, so every arm's effect is reported split
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -79,7 +80,7 @@ def reliability(c, names, targets):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--regime', choices=['select', 'confirm'], required=True)
     p.add_argument('--out', type=Path, required=True)
     a = p.parse_args()

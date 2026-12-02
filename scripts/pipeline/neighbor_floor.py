@@ -7,6 +7,7 @@ expressed <1 kb neighbours sit above -0.5. Here each expressed neighbour (contro
 min(current, floor(d)), floor = --f1 (<1 kb), --f2 (1-2 kb), --f5 (2-5 kb), --f10 (5-10 kb). The
 neighbour floor is context-independent and does not read any evaluation data.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -19,7 +20,7 @@ import scipy.sparse as sp
 from cell_eval2.metrics.delta import _across_pert_budget, _row_weights
 from vcc26 import challenge
 
-ANN = Path.home() / 'vcc-data/raw/annotation/ensembl110_genes.tsv'
+ANN = DATA_ROOT / 'raw/annotation/ensembl110_genes.tsv'
 TS = 5e4
 
 

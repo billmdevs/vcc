@@ -5,6 +5,7 @@ axis. It never treats guide replication as cross-study or cross-context proof.
 Both representations are kept: raw pooled counts for scorer-like profiles and
 per-cell CPM for the diagnostic that motivated the experiment.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse,json,time
 from pathlib import Path
@@ -56,4 +57,4 @@ def main(a):
   complete(marker,dict(source=URL,code=file_identity(__file__),representation='raw counts and sums of per-cell full-source CPM',independence='distinct guides within one study'),[a.out/n for n in ['raw.npy','cpm.npy','genes.npy','measured.npy','guides.csv']],guides=len(guides),measured_genes=int(measured.sum()),seconds=time.time()-start_time)
   print('COMPLETE',flush=True)
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--out',type=Path,default=Path.home()/'vcc-data/corpora/kolf2026/guides');p.add_argument('--batch-genes',type=int,default=128);main(p.parse_args())
+ p=argparse.ArgumentParser();p.add_argument('--out',type=Path,default=DATA_ROOT/'corpora/kolf2026/guides');p.add_argument('--batch-genes',type=int,default=128);main(p.parse_args())

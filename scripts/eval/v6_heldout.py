@@ -11,6 +11,7 @@ host (destination family and lab excluded), 400 steps x 3 seeds, as v5's cached 
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import sys
@@ -28,7 +29,7 @@ from xcontext_entry_model_v6 import heldout_predictions  # noqa: E402
 from xcontext_gate import Corpus  # noqa: E402
 from xcontext_rank_ceiling import responsive  # noqa: E402
 
-CACHE = Path.home() / 'vcc-data/campaign/20261018/v3_preds'
+CACHE = DATA_ROOT / 'campaign/20261018/v3_preds'
 
 
 def main():
@@ -38,7 +39,7 @@ def main():
     p.add_argument('--no-prod', action='store_true', help='v7: leave production rows out of the features')
     p.add_argument('--no-weight', action='store_true', help='v7: unweighted losses (as v5)')
     p.add_argument('--kinds', default='panel,resp', help="'panel', 'resp' or both")
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--only', default='', help='comma-separated destinations (default: all of the screen)')
     p.add_argument('--views', default='', help="comma-separated d:kind (kind 'panel' or 'resp'); overrides --only/--kinds")
     p.add_argument('--rsd-platform', action='store_true', help="v8: xcontext_entry_model_v5.RSD_MODE = 'platform'")

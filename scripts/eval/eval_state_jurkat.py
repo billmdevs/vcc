@@ -16,6 +16,7 @@ Two conversions are load-bearing and easy to get silently wrong:
   18,533. The 18,077 shared genes are used, and the rest are dropped from both sides rather
   than filled, so neither side is credited for genes the other cannot express.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 
@@ -26,7 +27,7 @@ import scipy.sparse as sp
 
 from vcc26.atlas import CONTROL, Screen, profile
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 BASELINE = 0.2844  # transfer, same targets, same truth; see the journal
 
 

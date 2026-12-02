@@ -20,13 +20,14 @@ failure mode that produced two spurious wins earlier in this campaign.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import json
 
 import numpy as np
 
-DEPMAP_MODEL = Path.home() / 'vcc-data/campaign/20260911/functional_prior/model.npz'
-MATRIX = Path.home() / 'vcc-data/cache/corpus_matrix'
+DEPMAP_MODEL = DATA_ROOT / 'campaign/20260911/functional_prior/model.npz'
+MATRIX = DATA_ROOT / 'cache/corpus_matrix'
 
 
 def _embedding():

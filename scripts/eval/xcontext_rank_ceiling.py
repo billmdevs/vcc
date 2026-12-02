@@ -16,6 +16,7 @@ held-out context's perturbation data, so there is nothing to leak.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -128,7 +129,7 @@ def responsive(c, dest, genes, n, chunk=6000):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--n-eval', type=int, default=300)
     p.add_argument('--n-dict-rows', type=int, default=24000)
     p.add_argument('--out', type=Path, default=None)

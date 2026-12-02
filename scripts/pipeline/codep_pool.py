@@ -11,6 +11,7 @@ way. It is also the prior X-Cell's ablation found most load-bearing. Crucially i
 OUTSIDE the perturbation data, so pooling by it cannot leak the held-out context's own
 responses -- the failure mode that twice produced a fake win in this campaign.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse, csv, re, sys
 
@@ -19,8 +20,8 @@ import numpy as np
 sys.path[:0] = [str(d) for d in Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from shrink_profile import deltas, measured_mask   # noqa: E402
 
-DEPMAP = Path.home() / 'vcc-data/raw/depmap/CRISPRGeneEffect.csv'
-CACHE = Path.home() / 'vcc-data/cache/depmap_effect.npz'
+DEPMAP = DATA_ROOT / 'raw/depmap/CRISPRGeneEffect.csv'
+CACHE = DATA_ROOT / 'cache/depmap_effect.npz'
 
 
 def load_depmap():
@@ -67,10 +68,10 @@ if __name__ == '__main__':
     p.add_argument('--gammas', default='0,1,2,4,8')
     p.add_argument('--topk', default='0,5,20,50,200')
     a = p.parse_args()
-    genes_axis = [r[0] for r in csv.reader(open(Path.home() / 'vcc-data/challenge2026/gene_names.csv'))]
+    genes_axis = [r[0] for r in csv.reader(open(DATA_ROOT / 'challenge2026/gene_names.csv'))]
     if genes_axis[0].lower() in ('gene', 'gene_name', 'gene_names'):
         genes_axis = genes_axis[1:]
-    with np.load(Path.home() / 'vcc-data/submissions/20260912_deseq_confident/effects/A.npz',
+    with np.load(DATA_ROOT / 'submissions/20260912_deseq_confident/effects/A.npz',
                  allow_pickle=True) as f:
         panel = set(f['targets'].astype(str).tolist())
 

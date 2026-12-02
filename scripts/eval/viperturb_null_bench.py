@@ -3,15 +3,16 @@
 K562 study mixtures keep the total K562 context weight fixed. This is a
 pseudobulk development test; it does not assert an official overall improvement.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import json,time
 import numpy as np
 from vcc26.atlas import Screen,realize,profile
 from vcc26.challenge import axis,panel
 from vcc26.evalx.local_suite import suite
-ROOT=Path.home()/'vcc-data/campaign/20260930/viperturb_null_bench';ROOT.mkdir(parents=True,exist_ok=True)
+ROOT=DATA_ROOT/'campaign/20260930/viperturb_null_bench';ROOT.mkdir(parents=True,exist_ok=True)
 end=time.monotonic()+900
-while not (Path.home()/'vcc-data/atlas/viperturb_k562/complete.json').exists():
+while not (DATA_ROOT/'atlas/viperturb_k562/complete.json').exists():
     if time.monotonic()>end:raise TimeoutError('Atlas not complete')
     time.sleep(5)
 allgenes=axis();pan=set(panel());screens={s:Screen.load(s) for s in ['orion_hct116','orion_hek293t','replogle_k562_gwps','viperturb_k562','vcc2025_h1']};results=[]

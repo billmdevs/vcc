@@ -4,6 +4,7 @@ Targets are chosen solely by metadata coverage, before expression is read. Whole
 GEM batches split visible controls from evaluation cells. Priority reservoirs are
 uniform over eligible cells; the measured gene axis is never reduced to Replogle.
 """
+from vcc26.paths import DATA_ROOT
 import argparse,json,time
 from pathlib import Path
 import anndata as ad
@@ -22,12 +23,12 @@ def main(args):
     if (root/'complete.json').exists():print('Already complete',root,flush=True);return
     began=time.time();rng=np.random.default_rng(20261001)
     files=sorted((ORION/'data').glob(f'{args.line}_Batch*.parquet'))
-    census_path=Path.home()/'vcc-data/campaign/20260911/design_audit/orion_census.parquet'
+    census_path=DATA_ROOT/'campaign/20260911/design_audit/orion_census.parquet'
     census=pl.read_parquet(census_path).filter(pl.col('line')==args.line)
     visible_batches={p.stem for p in files if stable_seed(20261001,'orion-panel-batch',p.stem)%5==0}
     available=census.filter(~pl.col('sample').is_in(sorted(visible_batches))).group_by('gene_target').agg(pl.col('cells').sum())
     targets=sorted(t for t,n in available.select('gene_target','cells').iter_rows() if t in set(panel()) and n>=args.cells)
-    measured=np.load(Path.home()/f'vcc-data/atlas/orion_{args.line.lower()}/measured.npy');genes=axis()[measured]
+    measured=np.load(DATA_ROOT/f'atlas/orion_{args.line.lower()}/measured.npy');genes=axis()[measured]
     token_mapping,all_genes=token_map();all_genes,inverse=np.unique(all_genes,return_inverse=True)
     lookup=np.full(max(token_mapping)+1,-1,dtype='int32')
     for token,col in token_mapping.items():lookup[token]=inverse[col]

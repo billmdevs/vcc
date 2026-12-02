@@ -5,6 +5,7 @@ Content-Length; each h5ad is then opened, checked for nonnegative integer counts
 and its per-target cell counts are compared with the design audit's remote obs
 read. The SHA-256 is recorded in the completion marker for provenance.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import subprocess
@@ -18,8 +19,8 @@ from vcc26.provenance import cache_valid, complete, file_identity
 
 GEO = 'https://ftp.ncbi.nlm.nih.gov/geo/series/GSE264nnn/GSE264667/suppl/'
 FILES = {'hepg2': 'GSE264667_hepg2_raw_singlecell_01.h5ad', 'jurkat': 'GSE264667_jurkat_raw_singlecell_01.h5ad'}
-ROOT = Path.home() / 'vcc-data/raw/nadig'
-AUDIT = Path.home() / 'vcc-data/campaign/20260911/design_audit/nadig'
+ROOT = DATA_ROOT / 'raw/nadig'
+AUDIT = DATA_ROOT / 'campaign/20260911/design_audit/nadig'
 
 
 def validate(path, name):

@@ -1,4 +1,5 @@
 """Resolve completed dense screens against their current source content."""
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import json
 
@@ -12,7 +13,7 @@ def select_dense_screen(corpus, work, *, sig_dir=None):
     Byte-identical duplicates are interchangeable, but differing outputs require
     a work directory with one unambiguous version.
     """
-    signatures = Path(sig_dir) if sig_dir is not None else Path.home() / 'vcc-data/signatures'
+    signatures = Path(sig_dir) if sig_dir is not None else DATA_ROOT / 'signatures'
     source = file_identity(signatures / f'{corpus}.de.parquet')
     matches = []
     for root in sorted((Path(work) / 'matrices').glob(corpus + '-*')):

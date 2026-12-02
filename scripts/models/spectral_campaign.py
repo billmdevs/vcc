@@ -4,6 +4,7 @@ Model fits exclude every benchmark target and every challenge target. Full held-
 contexts are excluded from each prediction's source pool. T-cell conditions are grouped
 as one context and never split between training sources and evaluation.
 """
+from vcc26.paths import DATA_ROOT
 import argparse,json,time
 from pathlib import Path
 import numpy as np
@@ -16,7 +17,7 @@ from vcc26.spectral import SpectralModel,inverse_effect,half_effects,masked_mean
 from vcc26.provenance import atomic_json,file_identity,stable_seed
 from vcc26.transfer import source_lfc
 
-DATA=Path.home()/'vcc-data'
+DATA=DATA_ROOT
 ROOT=DATA/'campaign/20260911/spectral'
 SCREENS=['orion_hct116','orion_hek293t','replogle_k562_gwps','tcell_rest','tcell_stim8hr','tcell_stim48hr']
 

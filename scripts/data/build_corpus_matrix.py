@@ -6,6 +6,7 @@ genes needs every target the source measured, not just the 300 we are asked abou
 
 Stored as a float32 .npy plus its target list, so the cost is paid once per corpus.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse, json
 
@@ -15,8 +16,8 @@ import polars as pl
 from vcc26 import challenge
 from vcc26.provenance import atomic_json, file_identity
 
-SIG = Path.home() / 'vcc-data/signatures'
-OUT = Path.home() / 'vcc-data/cache/corpus_matrix'
+SIG = DATA_ROOT / 'signatures'
+OUT = DATA_ROOT / 'cache/corpus_matrix'
 
 
 def build(corpus, chunk=25):

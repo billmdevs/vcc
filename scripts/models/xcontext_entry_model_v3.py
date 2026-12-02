@@ -17,6 +17,7 @@ so the contrastive term's effect is isolated.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -137,7 +138,7 @@ def train(blocks, d_in, lam, tau, steps, batch, lr, dev, seed):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--dests', default=','.join(DESTS))
     p.add_argument('--lams', default='0,0.5,2')
     p.add_argument('--tau', type=float, default=0.1)
@@ -147,7 +148,7 @@ def main():
     p.add_argument('--batch', type=int, default=64)
     p.add_argument('--lr', type=float, default=1e-3)
     p.add_argument('--blends', default='0.25,0.5', help='model share w in (1-w) unit(BREADTH) + w unit(model)')
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20261018/entry_model_v3.json')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20261018/entry_model_v3.json')
     a = p.parse_args()
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     c = Corpus(a.corpus)

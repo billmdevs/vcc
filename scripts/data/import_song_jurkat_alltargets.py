@@ -11,6 +11,7 @@ No challenge truth, submission, or delivery queue is read or written.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 import json
 from pathlib import Path
@@ -164,8 +165,8 @@ def main(args):
 
 
 if __name__ == "__main__":
-    raw = Path.home() / "vcc-data/raw/song2025_jurkat_gw"
-    data = Path.home() / "vcc-data"
+    raw = DATA_ROOT / "raw/song2025_jurkat_gw"
+    data = DATA_ROOT
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--source", type=Path, default=raw / "extracted")
     p.add_argument("--workbook", type=Path, default=raw / "41556_2025_1626_MOESM3_ESM.xlsx")

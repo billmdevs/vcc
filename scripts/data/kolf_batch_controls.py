@@ -4,6 +4,7 @@ The source's three guide libraries occupy different batches. Global controls
 create reproducible batch signatures that can masquerade as target learning.
 Keep disjoint NTC-guide references WITHIN each batch and record guide purity.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import h5py,numpy as np,pandas as pd,scipy.sparse as sp
@@ -13,7 +14,7 @@ from vcc26.provenance import stable_seed,file_identity,atomic_json
 
 
 def main():
- data=Path.home()/'vcc-data';root=data/'campaign/20261001';atlas=data/'atlas/kolf2026';m=np.load(atlas/'cell_metadata.npz');rows=m['control_rows'];counts=sp.load_npz(atlas/'controls.npz').astype('float64');genes=axis()
+ data=DATA_ROOT;root=data/'campaign/20261001';atlas=data/'atlas/kolf2026';m=np.load(atlas/'cell_metadata.npz');rows=m['control_rows'];counts=sp.load_npz(atlas/'controls.npz').astype('float64');genes=axis()
  with h5py.File(MetadataFile(),'r') as f:
   codes=f['obs/gRNA/codes'][:];guides=f['obs/gRNA/categories'].asstr()[:];bc=f['obs/batch/codes'][:];batches=f['obs/batch/categories'].asstr()[:];totals=f['obs/total_counts'][:]
   ntc=f['obs/gene_target/categories'].asstr()[:];tc=f['obs/gene_target/codes'][:]

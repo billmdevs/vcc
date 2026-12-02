@@ -8,6 +8,7 @@ submission artifact.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 import json
 from pathlib import Path
@@ -20,7 +21,7 @@ from vcc26.atlas import Screen, profile
 from vcc26.provenance import atomic_json, file_identity
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 AXIS_FILE = DATA / "challenge2026/gene_names.csv"
 PANEL_FILE = DATA / "challenge2026/pert_counts.csv"
 DEFAULT_OUT = DATA / "campaign/20261008/control_generic_bench"

@@ -4,6 +4,7 @@ Arm 0 reproduces the shipped two-corpus configuration exactly; that reproduction
 correctness check on this builder, and the run aborts if it does not match the frozen
 `v_cap3` effects file bit-for-bit.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse, json
 import anndata as ad
@@ -12,7 +13,7 @@ import scipy.sparse as sp
 from vcc26 import challenge
 from vcc26.hybrid import HybridPredictor
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 SHIPPED = DATA / 'campaign/20260911/confirmation/H1/v_cap3-1fb27a865679/effects.npz'
 
 

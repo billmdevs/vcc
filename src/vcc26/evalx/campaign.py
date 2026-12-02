@@ -1,5 +1,6 @@
 """Execute E00/E01 and controlled extensions with durable provenance."""
 from __future__ import annotations
+from vcc26.paths import DATA_ROOT
 import argparse
 import csv
 import gc
@@ -18,7 +19,7 @@ from vcc26.engine.generate import generate_cells, assemble_prediction
 from vcc26.engine.calibrated import CalibratedGenerator
 from vcc26.backbone.library import TransferLibrary, assert_held_out
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 SOURCES = {
     "H1": (DATA/"raw/vcc2025/adata_Training.h5ad", "target_gene"),
     "RPE1": (DATA/"raw/replogle/ReplogleWeissman2022_rpe1.h5ad", "gene"),

@@ -24,11 +24,12 @@ src/vcc26/     library: inputs, transfer, fusion, emitter, scorer wrappers, prov
 scripts/       pipeline/ models/ data/ eval/ ops/ research/  (INDEX.tsv maps old paths to new)
 tests/         146 tests
 docs/          architecture, retrospective, data layout, scoring notes, plan
+data/          all project data (git-ignored)
 experiments/   JOURNAL.md, log.csv, reviews/, notes/, snapshots/
 legacy2025/    2025-season archive
 ```
 
-Data root: `~/vcc-data/` (never in git).
+Data root: `data/` (git-ignored, 1.1 TB). Never run `git clean -x` here: it would delete it.
 
 ## Environment
 
@@ -44,5 +45,6 @@ Python 3.11, torch 2.9.0 (cu128). Submissions used the `vcc` CLI 0.3.0 (`uv tool
 
 ## Reproducing the counted entry
 
-Use the frozen code, not this branch: `git worktree add ../vcc-f24a final-f24a-20261102`, then
-`scripts/build_f24a.sh` there. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#7-reproducing-a-submitted-entry).
+Use the frozen code, not `main`, in this same checkout (the shell builders hard-code its path):
+`git switch --detach final-f24a-20261102`, link the old data location (`ln -s "<repo>/data" ~/vcc-data`), run
+`scripts/build_f24a.sh`, then `git switch main`. This procedure has not been run since the move. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#7-reproducing-a-submitted-entry).

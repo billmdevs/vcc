@@ -12,6 +12,7 @@ Modes (applied per source, before fusion):
   sens_free  d * s_dest / s_src, ratio clipped to [0, 4]      first-order, may amplify
 Everything else (incumbent, blend, amplitude, cis x8, centring, weights) is the G1 pooled recipe.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import copy
 import json
@@ -55,7 +56,7 @@ def reexpress(src, dest_control, mode):
 
 def main():
     names = sys.argv[1].split(',') if len(sys.argv) > 1 else ['vcc2025_h1', 'orion_hct116', 'orion_hek293t', 'viperturb_k562']
-    out = Path.home() / 'vcc-data/campaign/20261005/pooled_reexpress_eval.json'
+    out = DATA_ROOT / 'campaign/20261005/pooled_reexpress_eval.json'
     out.parent.mkdir(parents=True, exist_ok=True)
     rows = []
     for n in names:

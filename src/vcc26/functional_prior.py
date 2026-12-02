@@ -1,13 +1,14 @@
 """Borrow trans effects from genes with similar public DepMap dependency profiles."""
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import numpy as np,pandas as pd,torch
 from vcc26.provenance import complete,file_identity
 from vcc26.backbone.library import TransferLibrary
 from vcc26 import challenge
-ROOT=Path.home()/'vcc-data/campaign/20260911/functional_prior'
+ROOT=DATA_ROOT/'campaign/20260911/functional_prior'
 
 def fit():
-    ROOT.mkdir(parents=True,exist_ok=True);source=Path.home()/'vcc-data/raw/depmap/CRISPRGeneEffect.csv'
+    ROOT.mkdir(parents=True,exist_ok=True);source=DATA_ROOT/'raw/depmap/CRISPRGeneEffect.csv'
     frame=pd.read_csv(source,index_col=0);genes=np.array([x.split(' (')[0] for x in frame.columns]);x=frame.to_numpy(dtype=np.float32).T
     if len(set(genes))!=len(genes):raise ValueError('Duplicated dependency gene names')
     mean=np.nanmean(x,axis=1,keepdims=True);x=np.where(np.isfinite(x),x,mean);x=np.clip(x,-3,1)
@@ -37,7 +38,7 @@ class FunctionalPrior:
         sim[np.flatnonzero(valid),rows[valid]]=-1
         neighbors=np.argsort(-sim,axis=1)[:,:self.k]
         names=sorted(set(self.genes[j] for i,js in enumerate(neighbors) for j in js if sim[i,j]>=self.threshold))
-        library=TransferLibrary(self.corpora,names,Path.home()/'vcc-data/signatures',held_out=self.held)
+        library=TransferLibrary(self.corpora,names,DATA_ROOT/'signatures',held_out=self.held)
         genes=challenge.axis();idx={g:i for i,g in enumerate(genes)};lfcs={}
         for t in names:
             lfc=library.predict(t,genes,target_p*1e6,shrink=1.,require_significance=False,max_genes=0)

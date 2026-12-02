@@ -19,6 +19,7 @@ Scored exactly as v1, with the gate's split-half estimator, so the numbers are c
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -123,7 +124,7 @@ class MLP(torch.nn.Module):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--n-eval', type=int, default=300)
     p.add_argument('--n-train-targets', type=int, default=200)
     p.add_argument('--n-genes', type=int, default=4000)
@@ -131,7 +132,7 @@ def main():
     p.add_argument('--batch', type=int, default=65536)
     p.add_argument('--lr', type=float, default=1e-3)
     p.add_argument('--out', type=Path,
-                   default=Path.home() / 'vcc-data/campaign/20261011/entry_model_v2.json')
+                   default=DATA_ROOT / 'campaign/20261011/entry_model_v2.json')
     a = p.parse_args()
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     c = Corpus(a.corpus)

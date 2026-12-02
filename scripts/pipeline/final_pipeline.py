@@ -17,6 +17,7 @@ Steps, each a subprocess so every stage leaves its own artifacts and can be reru
      cells to B / claim = --claim-target (`ctx_alpha.py`, `measure_claim.py`), and `vcc prep`.
 Nothing is submitted. Every choice is written to <run-dir>/pipeline.json. The recipe is S8c's (journal 10-08).
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -26,7 +27,7 @@ import subprocess
 import sys
 
 REPO = Path(__file__).resolve().parents[2]
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 PROD_CONFIG = DATA / 'submissions/20260929_cap_grade/config.json'
 # Cell-line identity comes from DepMap (bulk RNA-seq; A/B/C matched at r 0.84-0.89). Control-profile
 # correlation against our atlas cannot identify a line across platforms: K562 on 10x 3' vs K562 on Flex
@@ -107,7 +108,7 @@ RECIPES['final_dh_lg_vm_jz'] = dict(RECIPES['final_dh_lg_vm'], dc2=0, l1opt_edge
 # THE FINAL DEFAULT = f22b, the counted final entry (entry Yjp6E2FQY60W4HQJLgoh, published FINAL 10-22 14:40 UTC). Bill,
 # 10-22: "make final_dh_lg the pipeline default, keeping final_nblib_dc2 as the fallback". f22b itself reused f22a's
 # trained entry models (`--entry-model-dir/--entry-model-end-dir`); its exact rebuild is `scripts/pipeline/build_candidate.sh`
-# (checkpoint ~/vcc-data/checkpoints/20261022_final_dh_lg).
+# (checkpoint data/checkpoints/20261022_final_dh_lg).
 DEFAULT_RECIPE = 'final_dh_lg'
 FALLBACK_RECIPE = 'final_nblib_dc2'
 

@@ -10,8 +10,8 @@ set -euo pipefail
 RUN=$1
 EDGE=${2:-0.5}
 REPO="/home/billmdevs/devs/opus-dei/R&D/ai4science/vicells/vcc"
-F23A=/home/billmdevs/vcc-data/campaign/20261023/final_dh_lg_vm
-export VCC_CHALLENGE_DIR=/home/billmdevs/vcc-data/challenge2026_final
+F23A=$REPO/data/campaign/20261023/final_dh_lg_vm
+export VCC_CHALLENGE_DIR=$REPO/data/challenge2026_final
 cd "$REPO"
 PY=.venv/bin/python
 for d in effects bulk cell_raw; do

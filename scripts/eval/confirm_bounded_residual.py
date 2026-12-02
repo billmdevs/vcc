@@ -3,6 +3,7 @@
 This is a second development panel, not an untouched independent study. It
 compares identical source/control inputs and emitter seeds for baseline/candidate.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import sys,json,time,argparse
 import numpy as np
@@ -17,10 +18,10 @@ from vcc26.deep.context_transfer import transfer_features
 from vcc26.spectral import inverse_effect
 from mse_optimize import bulk
 from emission_probe import run,parse_arm
-ap=argparse.ArgumentParser();ap.add_argument('--fixture',type=Path,default=Path.home()/'vcc-data/campaign/20260911/fixtures/k562_response_100');ap.add_argument('--out',type=Path,default=Path.home()/'vcc-data/campaign/20260930/bounded_confirmation');ap.add_argument('--scorer',type=Path);args=ap.parse_args()
+ap=argparse.ArgumentParser();ap.add_argument('--fixture',type=Path,default=DATA_ROOT/'campaign/20260911/fixtures/k562_response_100');ap.add_argument('--out',type=Path,default=DATA_ROOT/'campaign/20260930/bounded_confirmation');ap.add_argument('--scorer',type=Path);args=ap.parse_args()
 ROOT=args.out;ROOT.mkdir(parents=True,exist_ok=True);fixture=args.fixture
 torch.set_num_threads(8)
-models=[torch.load(Path.home()/f'vcc-data/campaign/20260930/bounded_replogle_k562_gwps_seed{s}/model.pt',map_location='cpu',weights_only=False) for s in [0,1]]
+models=[torch.load(DATA_ROOT/f'campaign/20260930/bounded_replogle_k562_gwps_seed{s}/model.pt',map_location='cpu',weights_only=False) for s in [0,1]]
 genes=np.array(models[0]['genes']);mask=np.isin(axis(),genes)
 assert np.array_equal(axis()[mask],genes)
 assert all(m['source_contexts']==models[0]['source_contexts'] and m['genes']==models[0]['genes'] for m in models)
@@ -39,7 +40,7 @@ for tag,delta in [('baseline',tr),('residual_ensemble',np.mean(predictions,axis=
  np.savez_compressed(ROOT/f'{tag}.npz',targets=np.array(targets),genes=fg,lfc=lfc)
 # Serialize with the atlas build, since both need substantial GPU memory.
 end=time.monotonic()+900
-while not (Path.home()/'vcc-data/atlas/viperturb_k562/complete.json').exists():
+while not (DATA_ROOT/'atlas/viperturb_k562/complete.json').exists():
  if time.monotonic()>end:raise TimeoutError('Atlas wait expired')
  time.sleep(5)
 records=[]

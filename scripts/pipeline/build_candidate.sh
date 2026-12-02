@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# VERSIONED COPY (10-22 checkpoint final-dh-lg-20261022) of ~/vcc-data/campaign/20261022/build_candidate.sh, the exact
+# VERSIONED COPY (10-22 checkpoint final-dh-lg-20261022) of data/campaign/20261022/build_candidate.sh, the exact
 # script that built f22b (entry Yjp6E2FQY60W4HQJLgoh): build_candidate.sh final_dh_lg <run_dir> call_priority.
 # Rebuild a D/E/F final candidate that differs from f22a in the DE head only (10-22).
 #   build_candidate.sh <recipe> <run_dir> [priority_subdir: call_priority (joint z, shipped) | dc2/priority (DM4o)]
@@ -12,8 +12,8 @@ RECIPE=$1
 RUN=$2
 PRIO=${3:-call_priority}
 REPO="/home/billmdevs/devs/opus-dei/R&D/ai4science/vicells/vcc"
-F22A=/home/billmdevs/vcc-data/campaign/20261022/final_nblib_dc2
-export VCC_CHALLENGE_DIR=/home/billmdevs/vcc-data/challenge2026_final
+F22A=$REPO/data/campaign/20261022/final_nblib_dc2
+export VCC_CHALLENGE_DIR=$REPO/data/challenge2026_final
 cd "$REPO"
 PY=.venv/bin/python
 echo "[$(date -u +%H:%M:%S)] pipeline $RECIPE -> $RUN"

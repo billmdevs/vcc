@@ -11,6 +11,7 @@ DE table: a gene counts as confidently non-null for a target when the halves agr
 sign and the full effect clears `z` times its split-half noise. That set is a real-side
 decision, identical for every predictor compared here.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import sys
@@ -24,7 +25,7 @@ from build_matched_effects import SCREEN_LINE, line_similarity, scored_to_lfc, s
 from vcc26.atlas import CONTROL, Screen, profile, realize
 from vcc26.provenance import atomic_json, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 OUT = DATA / 'campaign/20260912/direction'
 
 

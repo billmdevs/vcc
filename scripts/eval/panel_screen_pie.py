@@ -11,6 +11,7 @@ agreement (where the public screens carry least).
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -54,9 +55,9 @@ def pie_pooled(dest, targets, axis, share):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--dests', default='replogle_k562_gwps,telohaec_schnitzler,kolf2026')
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20261017/panel_screen_pie.json')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20261017/panel_screen_pie.json')
     a = p.parse_args()
     c = Corpus(a.corpus)
     axis = challenge.axis()

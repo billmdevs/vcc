@@ -9,6 +9,7 @@ one thing a global rescale can fix and the campaign has never measured on the re
 Everything is in the metric's own space -- summed counts, normalized to TS=5e4, log1p -- with
 each perturbation's own gene dropped, exactly as the metric drops it.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse, csv
 
@@ -17,7 +18,7 @@ import numpy as np
 import scipy.sparse as sp
 
 TS = 5e4
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 
 
 def bulk(counts):

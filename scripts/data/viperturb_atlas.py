@@ -4,6 +4,7 @@ Repeated NTC barcodes across the three author-provided bins are deduplicated.
 The random-half atlas is a development summary, not an independent study split.
 Per-cell guide and sample metadata remain preserved in the imported Parquet files.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse,json,time,sys
 import numpy as np
@@ -16,8 +17,8 @@ from vcc26.challenge import axis
 from vcc26.provenance import complete,file_identity
 
 if __name__=='__main__':
-    ap=argparse.ArgumentParser();ap.add_argument('--root',type=Path,default=Path.home()/'vcc-data/campaign/20260930/viperturb_import');a=ap.parse_args()
-    roots=[a.root/s for s in ['binA_v2','binB','binC_v2']];out=Path.home()/'vcc-data/atlas/viperturb_k562';out.mkdir(parents=True,exist_ok=True)
+    ap=argparse.ArgumentParser();ap.add_argument('--root',type=Path,default=DATA_ROOT/'campaign/20260930/viperturb_import');a=ap.parse_args()
+    roots=[a.root/s for s in ['binA_v2','binB','binC_v2']];out=DATA_ROOT/'atlas/viperturb_k562';out.mkdir(parents=True,exist_ok=True)
     if (out/'complete.json').exists():raise FileExistsError('VIPerturb atlas is already complete')
     deadline=time.monotonic()+900
     while not all((r/'complete.json').exists() for r in roots):
@@ -27,7 +28,7 @@ if __name__=='__main__':
     labelset=set().union(*[set(m.gene.astype(str)) for m in meta]);labelset.discard('NO-TARGET');labelset.add('non-targeting')
     expected=int((meta[0].gene=='NO-TARGET').sum());acc=Accumulator(len(genes),'viperturb_k562',sorted(labelset),expected)
     seen=set();control_totals={};duplicates=0;measured=None;processed=0;start_time=time.time()
-    direct={};manifest=pd.read_csv(Path.home()/'vcc-data/raw/viperturb2026/genome_wide_manifest.txt',sep=r'\s+')
+    direct={};manifest=pd.read_csv(DATA_ROOT/'raw/viperturb2026/genome_wide_manifest.txt',sep=r'\s+')
     for root,m in zip(roots,meta):
         matrices=json.loads((root/'matrices.json').read_text());spec=[s for s in matrices if s['path']=='root.assays/RNA.layers/counts']
         if len(spec)!=1:raise ValueError('Expected exactly one raw RNA counts matrix')

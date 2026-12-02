@@ -19,6 +19,7 @@ on the Jurkat version of this script:
   an empty overlap as if it were a result. Pass `--var-dims` and the axis is taken from the
   run's own `var_dims.pkl`, with its length checked against `n_vars`.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 
@@ -29,7 +30,7 @@ import scipy.sparse as sp
 
 from vcc26.atlas import Screen, profile
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 BASELINE = 0.0870  # HCT116 -> held-out HEK293T, best transfer variant; see the journal
 CONTROL = 'Non-Targeting'
 

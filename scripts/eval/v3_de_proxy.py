@@ -8,6 +8,7 @@ Wilcoxon call would find at depth. Compares BREADTH's plain weighted fusion, the
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import sys
@@ -22,8 +23,8 @@ from xcontext_gate import Corpus, fuse, unit  # noqa: E402
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
-    p.add_argument('--cache', type=Path, default=Path.home() / 'vcc-data/campaign/20261018/v3_preds')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
+    p.add_argument('--cache', type=Path, default=DATA_ROOT / 'campaign/20261018/v3_preds')
     p.add_argument('--q', type=float, default=0.99)
     a = p.parse_args()
     c = Corpus(a.corpus)

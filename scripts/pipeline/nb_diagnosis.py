@@ -22,6 +22,7 @@ and mean log-CPM against the scoring pool.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -38,7 +39,7 @@ import scipy.sparse as sp
 sys.path[:0] = [str(d) for d in Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from vcc26.emit import CPM, Emitter, round_columns  # noqa: E402
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 FX = DATA / 'campaign/20260911/fixtures/hepg2_100'
 HEADS = DATA / 'campaign/20261021/de_cal/HEPG2/heads.npz'
 N_NULL_GROUPS = 8

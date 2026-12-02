@@ -13,6 +13,7 @@ expression profile is unchanged.  ``emission_probe`` can then use the reordered
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 import json
 from pathlib import Path
@@ -26,7 +27,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from vcc26.provenance import atomic_json, file_identity, stable_seed
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 ROOT = DATA / "campaign/20261001_blog_review/ward"
 TRAIN_CONTEXTS = frozenset(
     ["HCT15", "HKGZCC", "JVE127", "KMRC20", "KYSE140", "MG63",

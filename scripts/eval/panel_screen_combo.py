@@ -16,6 +16,7 @@ then the weak transform. The lever is the candidate fixed in the journal before 
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -75,10 +76,10 @@ def lever(direction, keep, V, share_weak=0.8, r=0.0):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--dests', default=','.join(DESTS))
     p.add_argument('--k', type=int, default=30)
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20261017/panel_screen_combo.json')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20261017/panel_screen_combo.json')
     a = p.parse_args()
     c = Corpus(a.corpus)
     axis = challenge.axis()

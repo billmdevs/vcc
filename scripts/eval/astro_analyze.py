@@ -12,6 +12,7 @@ and the pre-registered paired bootstrap over targets (4,000 draws, seed 1031).
 
     astro_analyze.py [--out analysis_astro.json] [--boot 4000]
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 import argparse
 import json
 import sys
@@ -19,8 +20,8 @@ from pathlib import Path
 
 import numpy as np
 
-B = Path.home() / 'vcc-data/campaign/20261101/prodpath_astro'
-sys.path.insert(0, str(Path.home() / 'vcc-data/campaign/20261031/prodpath'))
+B = DATA_ROOT / 'campaign/20261101/prodpath_astro'
+sys.path.insert(0, str(DATA_ROOT / 'campaign/20261031/prodpath'))
 import analyze as an  # noqa: E402
 
 ORDER = an.ORDER

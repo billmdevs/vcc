@@ -16,6 +16,7 @@ All promotable candidates use other studies or control cells only.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -31,7 +32,7 @@ import scipy.sparse as sp
 from vcc26.pooled_fusion import ATLAS, SPACE, load_source
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 CHALLENGE_AXIS = DATA / "challenge2026/gene_names.csv"
 FIXTURE = DATA / "campaign/20260909/fixtures/H1-8b792aeda4504351"
 BASE_EFFECTS = DATA / "campaign/20261006/l1opt_h1/se2cpca_l1opt.npz"

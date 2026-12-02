@@ -6,6 +6,7 @@ entire truth cell-line family out of every source and model-fitting array.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 import hashlib
 import json
@@ -21,7 +22,7 @@ from pooled_eval import BASE_W, LINE, Truth, agreement, fuse, pds
 from vcc26.pooled_context_residual import LowRankContextResidual, capped_update, unit_rows
 from vcc26.pooled_fusion import TS, _delta
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 ATLAS = DATA / "atlas"
 SCREENS = [
     "replogle_k562_gwps", "viperturb_k562", "orion_hct116", "orion_hek293t",

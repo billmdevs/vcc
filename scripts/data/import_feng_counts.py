@@ -3,6 +3,7 @@
 The authors use unassigned cells as controls. Preserve this fact in provenance;
 these are auxiliary reference effects, not a new exact-scoring validation set.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import gzip,json,time,gc
 import numpy as np
@@ -11,7 +12,7 @@ import polars as pl
 import scipy.sparse as sp
 import anndata as ad
 from vcc26.provenance import atomic_json,complete,file_identity,stable_seed
-root=Path.home()/'vcc-data/raw/feng2026';work=Path.home()/'vcc-data/campaign/20260910/feng';work.mkdir(parents=True,exist_ok=True)
+root=DATA_ROOT/'raw/feng2026';work=DATA_ROOT/'campaign/20260910/feng';work.mkdir(parents=True,exist_ok=True)
 metadata=pd.read_csv(root/'GenomeWideScreen_NonFitnessGenes_Cell-Metadata.tsv.gz',sep='\t').set_index('Cell_ID')
 metadata.index=metadata.index.str.removeprefix('MP-')
 assert metadata.index.is_unique

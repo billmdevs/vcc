@@ -7,6 +7,7 @@ existing H1 ``cellblend_mu050`` effects; only ``bulk_lfc`` is replaced.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -22,7 +23,7 @@ from cis_boost_effects import neighbours
 from vcc26.pooled_fusion import TS, agreement, fuse, load_source
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 WEIGHTS = {
     "replogle_k562_gwps": 1,
     "viperturb_k562": 1,

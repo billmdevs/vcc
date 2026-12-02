@@ -15,6 +15,7 @@ comparable to the flat-fusion baseline there.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -37,7 +38,7 @@ def project(c, screen, targets, genes, U):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--k', type=int, default=128)
     p.add_argument('--lam', type=float, default=0.1)
     p.add_argument('--n-eval', type=int, default=300)

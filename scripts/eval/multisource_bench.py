@@ -12,6 +12,7 @@ Every arm is scored against the held-out context's split-half signal, so the num
 reported is the cosine with its TRUE effect, which is what the metric's noise-
 corrected ratio rewards. Nothing reads the held-out context's own responses.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -23,7 +24,7 @@ import pandas as pd
 from vcc26.atlas import CONTROL, Screen, profile
 from vcc26.provenance import atomic_json, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 OUT = DATA / 'campaign/20260912/multisource'
 
 

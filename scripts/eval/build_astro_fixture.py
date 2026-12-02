@@ -19,6 +19,7 @@ which control cells play which role. Used for the pre-registered control-split s
 rerun for both arms on each partition, and predictor/scorer control separation is preserved because
 visible and reference remain disjoint by construction.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 import json
 import sys
 import zlib
@@ -30,9 +31,9 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-RAW = Path('/home/billmdevs/vcc-data/campaign/20261101/gse182308/raw')
-WORK = Path('/home/billmdevs/vcc-data/campaign/20261101/gse182308')
-AXIS_FILE = Path.home() / 'vcc-data/challenge2026_final/gene_names.csv'
+RAW = (DATA_ROOT / 'campaign/20261101/gse182308/raw')
+WORK = (DATA_ROOT / 'campaign/20261101/gse182308')
+AXIS_FILE = DATA_ROOT / 'challenge2026_final/gene_names.csv'
 STEM = {'w1': 'GSM5526487_10xRNA_Veh_GEMwell1', 'w2': 'GSM5526488_10xRNA_Veh_GEMwell2'}
 SHA = {'w1': '14367c96d3f9c7c5697a43da2986c4d52f9dfbf3f50f3bd684a4545e09e23d2b',
        'w2': 'e5b507544751d8ddb9e76d26d63b81ab4b0a741486d5384b860eb312a359c51b'}

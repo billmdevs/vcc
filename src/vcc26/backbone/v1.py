@@ -11,6 +11,7 @@ Differences from v0 (which injects every sig-in-any-ref gene at shrunk mean LFC)
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 
 import numpy as np
@@ -18,7 +19,7 @@ import polars as pl
 
 from vcc26.backbone.v0 import load_signature_lfc
 
-SIG_DIR = Path.home() / "vcc-data" / "signatures"
+SIG_DIR = DATA_ROOT / "signatures"
 
 
 def v1_lfc_for_target(

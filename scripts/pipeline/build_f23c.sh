@@ -19,10 +19,10 @@ STAGE=$2
 PRIO_D=${PRIO_D:-jz}; BASE=${BASE:-bootstrap}; EF=${EF:-keep}
 TOL=0.005; ROUNDS=6
 REPO="/home/billmdevs/devs/opus-dei/R&D/ai4science/vicells/vcc"
-F23A=/home/billmdevs/vcc-data/campaign/20261023/final_dh_lg_vm
-F23A_SUB=/home/billmdevs/vcc-data/submissions/20261023_claude_final_dh_lg_vm
+F23A=$REPO/data/campaign/20261023/final_dh_lg_vm
+F23A_SUB=$REPO/data/submissions/20261023_claude_final_dh_lg_vm
 VPY=/home/billmdevs/.local/share/uv/tools/vcc-cli/bin/python3
-export VCC_CHALLENGE_DIR=/home/billmdevs/vcc-data/challenge2026_final
+export VCC_CHALLENGE_DIR=$REPO/data/challenge2026_final
 cd "$REPO"
 PY=.venv/bin/python
 ts() { date -u +%H:%M:%S; }
@@ -130,7 +130,7 @@ if meta is None:
 ctx = meta.get('contexts')
 if sorted(ctx or []) != ['D', 'E', 'F']:
     raise SystemExit(f'package contexts {ctx} are not D, E, F')
-with tarfile.open('/home/billmdevs/vcc-data/submissions/20261023_claude_final_dh_lg_vm/submission.vcc') as t:
+with tarfile.open('data/submissions/20261023_claude_final_dh_lg_vm/submission.vcc') as t:
     ref = json.loads(t.extractfile(META_MEMBER).read())
 diff = {k: (meta.get(k), ref.get(k)) for k in ('cli_version', 'contexts', 'n_obs', 'n_vars', 'panel_id', 'perts_fingerprint', 'schema')
         if meta.get(k) != ref.get(k)}

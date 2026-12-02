@@ -4,9 +4,9 @@
 # Stage 2: X-Atlas/Orion processed (figshare+) or HF                                    (large)
 # Stage 3: X-Atlas/Pisces (HF, 16 contexts)                                             (very large)
 set -uo pipefail
-RAW=~/vcc-data/raw
+RAW="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/data/raw"
 mkdir -p "$RAW"/{replogle,jiang2025,depmap,xatlas_orion,xatlas_pisces,nadig}
-LOG=~/vcc-data/raw/download.log
+LOG="$RAW/download.log"
 note() { echo "[$(date -u +%F' '%T)] $*" | tee -a "$LOG"; }
 
 dl() { # dl <dir> <url> [outname]

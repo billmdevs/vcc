@@ -16,6 +16,7 @@ Run: uv run python -m vcc26.signatures.extract_orion HCT116 [--chunk-targets 500
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 import gc
 import glob
@@ -27,8 +28,8 @@ import numpy as np
 import polars as pl
 import scipy.sparse as sp
 
-ORION = Path.home() / "vcc-data" / "raw" / "xatlas_orion"
-SIG_DIR = Path.home() / "vcc-data" / "signatures"
+ORION = DATA_ROOT / "raw" / "xatlas_orion"
+SIG_DIR = DATA_ROOT / "signatures"
 ALPHA = 0.05
 
 

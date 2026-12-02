@@ -6,6 +6,7 @@ SYMBOL:ENSG). Targets with alternative-TSS guides (GENE-TSS2) are merged into GE
 the cell barcode. Output matches the other atlas sources: sums.npy (2, n_targets, G) on the challenge gene axis,
 targets.csv (target, cells_a, cells_b, umi_a, umi_b), measured.npy, controls.npz (up to 20,000 control cells).
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import hashlib
@@ -19,7 +20,7 @@ import scipy.sparse as sp
 from vcc26.challenge import axis
 from vcc26.provenance import complete, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 SRC = DATA / 'raw/telohaec_schnitzler2024/IGVFFI8645YMGX.h5ad'
 CONTROLS = {'safe-targeting', 'negative-control'}
 

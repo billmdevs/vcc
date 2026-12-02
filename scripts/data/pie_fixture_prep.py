@@ -13,6 +13,7 @@ back on control means and evidence -- the same regime as our own contexts B and 
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -36,7 +37,7 @@ def gene_text_keys(sources_root: Path) -> set[str]:
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('screens', nargs='+')
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--sources-root', type=Path,
                    default=Path('/mnt/scidrive/pie/data/hf/datasets/arcinstitute/pie_sources'))
     p.add_argument('--out-root', type=Path, default=Path('/mnt/scidrive/pie/fixture'))

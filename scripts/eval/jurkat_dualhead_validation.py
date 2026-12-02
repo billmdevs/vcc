@@ -8,6 +8,7 @@ remains at the already-selected weight 0.65 in every candidate.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse
 import json
@@ -25,7 +26,7 @@ from jurkat_s8b_fusion_official import incumbent_for, program_lfc, s8b_twin
 from vcc26.provenance import atomic_json, cache_valid, complete, file_identity
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 SOURCE_FIXTURE = DATA / "campaign/20260911/fixtures/jurkat_100"
 FOUNDATION = DATA / "campaign/20261008/jurkat_fusion_program/foundation.npz"
 DEFAULT_OUT = DATA / "campaign/20261008/jurkat_fusion_program/dualhead_validation"

@@ -1,6 +1,7 @@
 """Official cell test of the compact KOLF augmentation, frozen scale=3, mix=.25.
 Reuses development contexts; this is not independent hidden-panel proof.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse,json
 from pathlib import Path
@@ -14,7 +15,7 @@ from vcc26.hybrid import HybridPredictor
 from vcc26.provenance import file_identity
 
 def main(args):
-    args.out.mkdir(parents=True,exist_ok=True);data=Path.home()/'vcc-data'
+    args.out.mkdir(parents=True,exist_ok=True);data=DATA_ROOT
     locations={'H1':(data/'campaign/20260909/fixtures/H1-8b792aeda4504351',data/'campaign/20260909/evaluation/H1-8b792aeda4504351-ab4712ba919c'),
                'jurkat':(data/'campaign/20260911/fixtures/jurkat_100',data/'campaign/20260911/confirmation/evaluation/jurkat_100')}
     locations['hepg2']=(data/'campaign/20260911/fixtures/hepg2_100',data/'campaign/20261001/hepg2_scorer')

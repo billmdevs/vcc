@@ -13,6 +13,7 @@ Signs (hence fid / reach / jac and the call set) are identical across arms: only
 """
 from __future__ import annotations
 
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import sys
 
@@ -22,7 +23,7 @@ import polars as pl
 sys.path[:0] = [str(d) for d in Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from percell_finish import H1_HEAD  # noqa: E402
 
-REAL = Path.home() / 'vcc-data/campaign/20261006/cclamp_h1/arms/x20_a12-49935e9f5d77/score/de_real.parquet'
+REAL = DATA_ROOT / 'campaign/20261006/cclamp_h1/arms/x20_a12-49935e9f5d77/score/de_real.parquet'
 NB = 10
 
 

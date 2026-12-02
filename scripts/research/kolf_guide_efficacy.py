@@ -4,6 +4,7 @@ The scored trans-gene responses do not choose the weights. Weak on-target
 measurements shrink toward equal weighting. A matched equal-guide mean is the
 control; this is exploratory and does not imply CRISPRi/KO equivalence.
 """
+from vcc26.paths import DATA_ROOT
 import argparse,json
 from pathlib import Path
 import numpy as np,pandas as pd
@@ -12,7 +13,7 @@ from vcc26.atlas import profile
 
 
 def main(a):
-    root=Path.home()/'vcc-data';guides=root/'corpora/kolf2026/guides'
+    root=DATA_ROOT;guides=root/'corpora/kolf2026/guides'
     m=pd.read_csv(guides/'guides.csv');raw=np.load(guides/'raw.npy',mmap_mode='r');fullgenes=np.load(guides/'genes.npy');measured=np.load(guides/'measured.npy');refs=np.load(root/'campaign/20261001/kolf_batch_controls.npz')
     axes=np.load(a.model/'axes.npz');genes=axes['genes'];ts=axes['targets'];batch=axes['batches'];deploy=axes['deploy_targets'];db=axes['deploy_batch'];p=axes['control_p'];effects=np.load(a.model/'guide_effects.npy',mmap_mode='r');base=np.load(a.model/'deploy_profiles.npy')
     gi={g:i for i,g in enumerate(fullgenes)};rows={t:part.sort_values('guide').index.to_numpy() for t,part in m.groupby('target')};rr=np.array([rows[t] for t in ts]);assert rr.shape==(len(ts),3)

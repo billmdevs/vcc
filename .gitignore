@@ -28,3 +28,6 @@ wandb/
 wandb_logs/
 experiments/loco/
 experiments/runs/
+
+# project data root (moved from ~/vcc-data on 2026-11-17); never in git
+/data/

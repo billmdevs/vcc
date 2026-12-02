@@ -7,6 +7,7 @@ Scores, against each held-out screen's split halves in the scorer's pooled space
 Truths: H1 (its fixture's 97 targets; Arc, 10x Flex), HCT116, HEK293T, VIPerturb K562 (challenge panel).
 Sources from a truth's own cell line are excluded everywhere, including from the incumbent.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import itertools
@@ -22,7 +23,7 @@ from cis_boost_effects import neighbours
 from vcc26.hybrid import HybridPredictor
 from vcc26.pooled_fusion import TS, agreement, fuse, load_source
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 LINE = {'viperturb_k562': 'K562', 'replogle_k562_gwps': 'K562', 'orion_hct116': 'HCT116',
         'orion_hek293t': 'HEK293T', 'kolf2026': 'iPSC', 'tcell_rest': 'T', 'tcell_stim8hr': 'T',
         'tcell_stim48hr': 'T', 'vcc2025_h1': 'H1'}

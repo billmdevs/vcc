@@ -25,6 +25,7 @@ controls* -- those cells are the model's only view of a context it has never see
 
 Licence: Orion is CC-BY-NC-SA-4.0. Non-commercial use, disclosed.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse
 import glob
@@ -35,7 +36,7 @@ import pandas as pd
 import polars as pl
 import scipy.sparse as sp
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 ORION = DATA / 'raw/xatlas_orion'
 CONTROL = 'Non-Targeting'
 

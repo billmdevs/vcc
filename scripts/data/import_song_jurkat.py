@@ -39,6 +39,7 @@ Output ``ROOT/<label>`` follows :mod:`vcc26.atlas` conventions:
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 from contextlib import contextmanager
 import gzip
@@ -499,13 +500,13 @@ def main(args):
 
 
 if __name__ == "__main__":
-    default_raw = Path.home() / "vcc-data/raw/song2025_jurkat_gw"
+    default_raw = DATA_ROOT / "raw/song2025_jurkat_gw"
     default_source = (default_raw / "extracted" if (default_raw / "extracted").is_dir()
                       else default_raw / "GSE249595_RAW.tar")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=default_source)
-    parser.add_argument("--work", type=Path, default=Path.home() / "vcc-data/work/song_jurkat_import")
-    parser.add_argument("--out", type=Path, default=Path.home() / "vcc-data/atlas/song_jurkat")
+    parser.add_argument("--work", type=Path, default=DATA_ROOT / "work/song_jurkat_import")
+    parser.add_argument("--out", type=Path, default=DATA_ROOT / "atlas/song_jurkat")
     parser.add_argument("--channels", type=parse_channels,
                         default=ALL_CHANNELS,
                         help="comma-separated 1..16; partial sets make resumable parts only")

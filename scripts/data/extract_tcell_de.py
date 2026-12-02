@@ -1,11 +1,12 @@
 """Extract authors' DESeq2 estimates and uncertainties for declared query targets."""
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import json,h5py,numpy as np
 from tcell_atlas import column
 from vcc26 import challenge
 from vcc26.provenance import atomic_json,file_identity,complete
-DATA=Path.home()/'vcc-data';OUT=DATA/'campaign/20260911/tcell_de'
+DATA=DATA_ROOT;OUT=DATA/'campaign/20260911/tcell_de'
 queries=set(challenge.panel())
 for f in [DATA/'campaign/20260909/fixtures/H1-8b792aeda4504351/manifest.json',DATA/'campaign/20260910/fixtures/RPE1-dc546cf9f0f9a413/manifest.json',DATA/'campaign/20260911/fixtures/jurkat_100/manifest.json']:
  queries.update(json.loads(f.read_text())['targets'])

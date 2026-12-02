@@ -7,13 +7,14 @@ component that is both reliable and unique to the target should sharpen retrieva
 predicted DECREASES in that window are multiplied by `--boost`; everything else, including
 the per-cell head, is the incumbent's.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse
 
 import numpy as np
 import pandas as pd
 
-ANN = Path.home() / 'vcc-data/raw/annotation/ensembl110_genes.tsv'
+ANN = DATA_ROOT / 'raw/annotation/ensembl110_genes.tsv'
 
 
 def neighbours(targets, genes, window):

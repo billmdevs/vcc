@@ -9,6 +9,7 @@ If the CRISPRi neighbourhood holds a material share of the reproducible energy a
 well, a pooled prediction that keeps the neighbourhood at full amplitude while shrinking trans
 effects raises the effect cosine that mse and pds read.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -18,7 +19,7 @@ import pandas as pd
 
 from vcc26.pooled_fusion import TS, fuse, load_source
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 BINS = [(0, 1_000), (1_000, 10_000), (10_000, 50_000), (50_000, 1_000_000)]
 CELL_LINE = {'viperturb_k562': 'K562', 'replogle_k562_gwps': 'K562', 'orion_hct116': 'HCT116',
              'orion_hek293t': 'HEK293T', 'kolf2026': 'iPSC', 'tcell_rest': 'T', 'tcell_stim8hr': 'T',

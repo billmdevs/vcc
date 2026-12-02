@@ -9,6 +9,7 @@ genes a screen did not measure are recorded in a mask. Chunks are compacted to t
 challenge axis as int32 columns and float32 counts (exact for integer counts) to keep
 host memory low.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -24,7 +25,7 @@ import torch
 
 from vcc26.provenance import cache_valid, complete, file_identity, stable_seed
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 OUT = DATA / 'atlas'
 CONTROL = 'non-targeting'
 UNASSIGNED = 'unassigned'

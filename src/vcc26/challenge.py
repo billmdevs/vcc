@@ -1,6 +1,7 @@
 """Challenge inputs: the scored gene axis, the panel, and released control cells."""
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ import scipy.sparse as sp
 
 # The final phase ships a new bundle (contexts D/E/F); point VCC_CHALLENGE_DIR at it and every
 # builder that goes through this module follows. Defaults to the validation bundle.
-CHALLENGE = Path(os.environ.get('VCC_CHALLENGE_DIR', str(Path.home() / 'vcc-data/challenge2026')))
+CHALLENGE = Path(os.environ.get('VCC_CHALLENGE_DIR', str(DATA_ROOT / 'challenge2026')))
 
 
 def contexts():

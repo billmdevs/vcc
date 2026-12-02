@@ -1,4 +1,5 @@
 """Freeze model inputs and export challenge effects; no submission is performed here."""
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse,json,numpy as np
 from vcc26 import challenge
@@ -15,7 +16,7 @@ def validate_effects(lfc, targets, genes):
 
 
 def export(config,out):
-    out=Path(out);out.mkdir(parents=True,exist_ok=True);data=Path.home()/'vcc-data'
+    out=Path(out);out.mkdir(parents=True,exist_ok=True);data=DATA_ROOT
     inputs=[]
     if config.get('predictor')=='hybrid':
         for c in config.get('conditions',['Rest','Stim8hr','Stim48hr']):

@@ -8,6 +8,7 @@ variation: a conservative noise estimate. Targeting guides can be restricted to 
 the authors flagged as effective. Sums are accumulated on the CPU from contiguous CSR
 slices, so this can run while the GPU is busy.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -20,7 +21,7 @@ import scipy.sparse as sp
 
 from vcc26.provenance import cache_valid, complete, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 SOURCE = DATA / 'raw/tcell_marson2025/GWCD4i.pseudobulk_merged.h5ad'
 OUT = DATA / 'atlas'
 CONTROL = 'non-targeting'

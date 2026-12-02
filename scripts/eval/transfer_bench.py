@@ -8,6 +8,7 @@ composition, which is what the challenge provides. Metrics are the exact pds and
 noise-corrected expression error, with the optimal global scale reported separately so
 that direction and magnitude are not confounded.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import time
@@ -20,7 +21,7 @@ from vcc26.bench import mse_ratio, optimal_scale, pds, pooled_cosine
 from vcc26.provenance import atomic_json, file_identity
 from vcc26.transfer import combine, neighbor_bins, neighbor_lfc, neighbor_pairs, noise_model, shrink_lfc, source_lfc, tss_table
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 OUT = DATA / 'campaign/20260911/transfer_bench'
 DEFAULT_SCREENS = {'K562': 'replogle_k562_gwps', 'HCT116': 'orion_hct116', 'HEK293T': 'orion_hek293t'}
 SIGNATURES = {'K562': 'replogle_k562_gwps', 'HCT116': 'xatlas_hct116', 'HEK293T': 'xatlas_hek293t'}

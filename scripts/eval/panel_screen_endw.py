@@ -14,6 +14,7 @@ mse is reported both ways: `mse_off` drops each row's own gene (board definition
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -33,8 +34,8 @@ from panel_screen_v3 import BREADTH  # noqa: E402
 from xcontext_gate import Corpus, best_scale, mse_at, mse_raw, pds_of, unit  # noqa: E402
 from xcontext_rank_ceiling import responsive  # noqa: E402
 
-INC = Path.home() / 'vcc-data/campaign/20261017/final_base8/effects'
-CACHE = Path.home() / 'vcc-data/campaign/20261018/v3_preds'
+INC = DATA_ROOT / 'campaign/20261017/final_base8/effects'
+CACHE = DATA_ROOT / 'campaign/20261018/v3_preds'
 LEAKY = ['orion_hct116', 'orion_hek293t', 'replogle_k562_gwps']
 CLEAN = ['kolf2026', 'telohaec_schnitzler', 'whitehead_h1', 'vcc2025_h1_full']
 CONFIRM = [('orion_hct116', 'resp'), ('orion_hek293t', 'resp'), ('replogle_k562_gwps', 'resp'),
@@ -59,7 +60,7 @@ def load_preds(d, tag, targets):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--regime', choices=['select', 'confirm'], required=True)
     p.add_argument('--tag', default='v6a', help="--side v6: the cached v6 arm to screen (`v6_heldout.py --tag`)")
     p.add_argument('--side', choices=['end', 'u', 'v6'], default='end',

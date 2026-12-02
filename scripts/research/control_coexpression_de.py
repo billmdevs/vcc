@@ -18,6 +18,7 @@ arms with the top principal components projected out are measured alongside the 
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -29,7 +30,7 @@ import scipy.sparse as sp
 from vcc26 import challenge
 from vcc26.atlas import ATLAS
 
-SIG = Path.home() / 'vcc-data/signatures'
+SIG = DATA_ROOT / 'signatures'
 DEST = {'orion_hct116': 'xatlas_hct116', 'orion_hek293t': 'xatlas_hek293t',
         'replogle_k562_gwps': 'replogle_k562_gwps', 'vcc2025_h1_full': 'vcc2025_h1',
         'replogle_rpe1': 'replogle_rpe1', 'replogle_k562_essential': 'replogle_k562_essential'}
@@ -97,7 +98,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--n-targets', type=int, default=200)
     p.add_argument('--deflate', default='0,1,3', help='PCs projected out, comma separated')
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20261011/coexpression_de.json')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20261011/coexpression_de.json')
     a = p.parse_args()
     axis = challenge.axis()
     gpos = {g: i for i, g in enumerate(axis)}

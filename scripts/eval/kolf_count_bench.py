@@ -5,6 +5,7 @@ existing development contexts. Only a surviving configuration reaches emitted
 cell scoring on H1/Jurkat/HepG2. These contexts are repeatedly used development
 data; no result is described as a private leaderboard guarantee.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse,json
 from pathlib import Path
@@ -39,7 +40,7 @@ def blend(base,effects,mask,weight,normmatch):
 
 
 def main(args):
-    args.out.mkdir(parents=True,exist_ok=True);data=Path.home()/'vcc-data';screen=np.load(args.source_effects) if args.source_effects else Screen.load('kolf2026')
+    args.out.mkdir(parents=True,exist_ok=True);data=DATA_ROOT;screen=np.load(args.source_effects) if args.source_effects else Screen.load('kolf2026')
     prefix='denoised' if args.source_effects else 'count'
     settings=[dict(tag=f'{prefix}_w{w:g}_norm{int(norm)}',weight=w,normmatch=norm) for w in [.1,.25,.5] for norm in [False,True]]
     records=[];scores={a['tag']:[] for a in settings};baseline={}

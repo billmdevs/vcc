@@ -13,6 +13,7 @@ incumbent never predicts them -- the genes unmasked v7 fills):
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import os
 import sys
@@ -26,8 +27,8 @@ from dc3_calibration_check import reference  # noqa: E402
 from vcc26 import challenge  # noqa: E402
 
 OUT = dc.OUT
-V7 = Path.home() / 'vcc-data/campaign/20261023/vm1'
-V7W = Path.home() / 'vcc-data/campaign/20261023/vm1_h1w'
+V7 = DATA_ROOT / 'campaign/20261023/vm1'
+V7W = DATA_ROOT / 'campaign/20261023/vm1_h1w'
 NADIG = {'nadig_hepg2', 'nadig_jurkat'}
 K562 = {'replogle_k562_gwps', 'replogle_k562_essential', 'viperturb_k562_filtered'}
 # view: (fixture, masked head suffix, unmasked head suffix, v7 file, screens out of v7 / of the coverage count)
@@ -100,11 +101,11 @@ def fixtures():
 
 def production():
     print('\nD / E / F (masked build final_dh_lg_vmm cell_raw; coverage over every corpus screen, the build\'s joint_z)')
-    os.environ['VCC_CHALLENGE_DIR'] = str(Path.home() / 'vcc-data/challenge2026_final')
+    os.environ['VCC_CHALLENGE_DIR'] = str(DATA_ROOT / 'challenge2026_final')
     import importlib
     import vcc26.challenge as ch
     importlib.reload(ch)
-    run = Path.home() / 'vcc-data/campaign/20261023/final_dh_lg_vmm'
+    run = DATA_ROOT / 'campaign/20261023/final_dh_lg_vmm'
     z = np.load(run / 'joint_z/panel_zsum.npz')
     for ctx in 'DEF':
         x = ch.controls(ctx).astype(np.float64).tocsr()

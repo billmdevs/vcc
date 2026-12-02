@@ -6,6 +6,7 @@ means, and allowed negative weights can flip signs. Scalar half_cos is essential
 redundant with half_sign. A reduction in uncalibrated SSE is not generally equal
 to squared cosine. K562-fitted artifacts cannot establish unseen-K562 performance.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse, csv, sys
 
@@ -67,9 +68,9 @@ if __name__ == '__main__':
     p.add_argument('--a', default='replogle_k562_gwps')
     p.add_argument('--b', default='viperturb_k562')
     p.add_argument('--sample', type=int, default=4_000_000)
-    p.add_argument('--out', default=str(Path.home() / 'vcc-data/campaign/20260930/rich_reliability.pkl'))
+    p.add_argument('--out', default=str(DATA_ROOT / 'campaign/20260930/rich_reliability.pkl'))
     args = p.parse_args()
-    genes = np.array([r[0] for r in csv.reader(open(Path.home() / 'vcc-data/challenge2026/gene_names.csv'))])
+    genes = np.array([r[0] for r in csv.reader(open(DATA_ROOT / 'challenge2026/gene_names.csv'))])
     if str(genes[0]).lower() in ('gene', 'gene_name', 'gene_names'):
         genes = genes[1:]
     mask = np.load(ATLAS / args.a / 'measured.npy') & np.load(ATLAS / args.b / 'measured.npy')

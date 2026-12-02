@@ -1,4 +1,5 @@
 """One prediction path for atlas validation and challenge submissions."""
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import numpy as np
 from vcc26 import challenge
@@ -6,7 +7,7 @@ from vcc26.atlas import Screen
 from vcc26.spectral import SpectralModel,inverse_effect,masked_mean
 from vcc26.transfer import source_lfc
 
-ROOT=Path.home()/'vcc-data/campaign/20260911/spectral'
+ROOT=DATA_ROOT/'campaign/20260911/spectral'
 
 def context_group(name):
     name=name.lower()

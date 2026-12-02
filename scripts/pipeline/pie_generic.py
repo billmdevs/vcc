@@ -12,6 +12,7 @@ PIE is Arc's model under its non-commercial licence (Bill's decision, 10-07: use
 
     python scripts/pipeline/pie_generic.py <out_dir> [--names A:jurkat,B:,C:]
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -25,7 +26,7 @@ import pandas as pd
 
 from vcc26 import challenge
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 PIE_PY = DATA / 'envs/pie/bin/python'
 PIE_BIN = DATA / 'envs/pie/bin/pie'
 RUN_DIR = DATA / 'pie_runs/replogle_xdataset'

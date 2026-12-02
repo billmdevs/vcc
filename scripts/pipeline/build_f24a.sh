@@ -14,10 +14,10 @@ RUN=$1
 STAGE=$2
 TOL=0.005; ROUNDS=6
 REPO="/home/billmdevs/devs/opus-dei/R&D/ai4science/vicells/vcc"
-F23C=/home/billmdevs/vcc-data/campaign/20261031/f23c_F
-F23C_SUB=/home/billmdevs/vcc-data/submissions/20261031_claude_f23c_F
+F23C=$REPO/data/campaign/20261031/f23c_F
+F23C_SUB=$REPO/data/submissions/20261031_claude_f23c_F
 VPY=/home/billmdevs/.local/share/uv/tools/vcc-cli/bin/python3
-export VCC_CHALLENGE_DIR=/home/billmdevs/vcc-data/challenge2026_final
+export VCC_CHALLENGE_DIR=$REPO/data/challenge2026_final
 cd "$REPO"
 PY=.venv/bin/python
 ts() { date -u +%H:%M:%S; }

@@ -6,6 +6,7 @@ GENE_strand_pos.23-P1P2, controls `non-targeting_NNNNN`). A cell is assigned to 
 summed). Each target's cells are split into two halves by a stable hash of sample + barcode. Output matches the other atlas
 sources: sums.npy (2, n_targets, G), targets.csv, measured.npy, controls.npz (up to 20,000 control cells), build.json.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import hashlib
@@ -20,7 +21,7 @@ import scipy.sparse as sp
 from vcc26.challenge import axis
 from vcc26.provenance import complete, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 SRC = DATA / 'raw/h1_saunders2026/GSE295214_RAW.tar'
 
 

@@ -2,6 +2,7 @@
 
 Only metadata columns are read, so the list-encoded count columns are never decoded.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 
@@ -36,5 +37,5 @@ def build(out, lines=('HCT116', 'HEK293T')):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20260911/design_audit/orion_census.parquet')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20260911/design_audit/orion_census.parquet')
     print(build(p.parse_args().out), flush=True)

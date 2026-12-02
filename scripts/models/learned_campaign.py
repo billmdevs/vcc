@@ -3,6 +3,7 @@
 Uses existing exact scorer and disjoint-control fixtures. Each result records
 source/model identities, inputs, seed, full configuration and raw scorer files.
 """
+from vcc26.paths import DATA_ROOT
 import argparse,gc,json,time
 from pathlib import Path
 import anndata as ad
@@ -40,7 +41,7 @@ def run(fixture,configs,work):
     atomic_json(snapshot/'scoring.json',scoring)
     scorer=work/'evaluation'/(fixture.name+'-'+digest(scoring)[:12])
     # Legacy anchors are reusable only with recorded matching scorer source/config.
-    existing=Path.home()/'vcc-data/campaign/20260909/evaluation'
+    existing=DATA_ROOT/'campaign/20260909/evaluation'
     candidates=[work/'evaluation'/fixture.name,*sorted(existing.glob(fixture.name+'-*'))]
     for candidate in candidates:
         metadata=candidate/'scoring.json';legacy=candidate/'implementation.json'
@@ -67,7 +68,7 @@ def run(fixture,configs,work):
         source_corpora=list(dict.fromkeys([*config['corpora'],*overrides.values()]))
         assert_held_out(source_corpora,context)
         identity={'config':config,'fixture':file_identity(fixture/'complete.json'),'code':code,'scoring':scoring,
-                  'sources':[file_identity(Path.home()/f'vcc-data/signatures/{c}.de.parquet') for c in source_corpora]}
+                  'sources':[file_identity(DATA_ROOT/f'signatures/{c}.de.parquet') for c in source_corpora]}
         if config.get('model'):
             modelmeta=json.loads((Path(config['model'])/'metadata.json').read_text());assert_held_out(modelmeta['corpora'],context)
             marker=Path(config['model'])/'complete.json'
@@ -83,8 +84,8 @@ def run(fixture,configs,work):
             if key not in libraries:
                 if overrides:
                     original,replacement=next(iter(overrides.items()))
-                    libraries[key]=SourceReplacementLibrary(config['corpora'],targets,Path.home()/'vcc-data/signatures',source=original,replacement=replacement,held_out=context,corpus_weights=config.get('corpus_weights'))
-                else:libraries[key]=TransferLibrary(config['corpora'],targets,Path.home()/'vcc-data/signatures',held_out=context,corpus_weights=config.get('corpus_weights'))
+                    libraries[key]=SourceReplacementLibrary(config['corpora'],targets,DATA_ROOT/'signatures',source=original,replacement=replacement,held_out=context,corpus_weights=config.get('corpus_weights'))
+                else:libraries[key]=TransferLibrary(config['corpora'],targets,DATA_ROOT/'signatures',held_out=context,corpus_weights=config.get('corpus_weights'))
             library=libraries[key]
             if config.get('model'):
                 if config.get('model_type')=='bulk_programs':library=BulkProgramLibrary(library,config['model'],rank=config.get('rank',128),residual=config.get('residual',.5),controls=fixture/'visible.h5ad')
@@ -116,5 +117,5 @@ def run(fixture,configs,work):
     return records
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--fixture',required=True);p.add_argument('--configs',required=True);p.add_argument('--work',default=str(Path.home()/'vcc-data/campaign/20260910'))
+    p=argparse.ArgumentParser();p.add_argument('--fixture',required=True);p.add_argument('--configs',required=True);p.add_argument('--work',default=str(DATA_ROOT/'campaign/20260910'))
     a=p.parse_args();run(a.fixture,json.loads(Path(a.configs).read_text()),a.work)

@@ -5,6 +5,7 @@ are excluded from fitting and source validation. Morphology is CRISPR knockout,
 so transfer to CRISPRi is an experimental assumption, not established equivalence.
 Outer-context outputs are development proxies, not official six-metric scores.
 """
+from vcc26.paths import DATA_ROOT
 import argparse
 import hashlib
 import json
@@ -36,7 +37,7 @@ def features(root):
 
 def main(args):
     args.out.mkdir(parents=True,exist_ok=True);torch.set_num_threads(8);torch.set_float32_matmul_precision('highest')
-    started=time.time();data=Path.home()/'vcc-data';genes=axis();gi={g:i for i,g in enumerate(genes)};challenge=set(panel())
+    started=time.time();data=DATA_ROOT;genes=axis();gi={g:i for i,g in enumerate(genes)};challenge=set(panel())
     feat=features(data/'raw/periscope');models={};reports=[]
     for name in ['replogle_k562_gwps','orion_hct116']:
         s=Screen.load(name);ts=sorted(t for t in s.row if t in feat.index and s.cells[t]>=100 and t not in challenge)

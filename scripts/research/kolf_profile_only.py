@@ -4,6 +4,7 @@ Uses the frozen norm-preserving KOLF effects already generated from visible
 controls. No held-out response enters the prediction. Protected strong entries
 are an optional, explicit development arm; a held-out score is still required.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse,json
 from pathlib import Path
@@ -12,7 +13,7 @@ from emission_probe import run,parse_arm
 from vcc26.provenance import file_identity,atomic_json
 
 def main(a):
- data=Path.home()/'vcc-data';root=data/'campaign/20261001';a.out.mkdir(parents=True,exist_ok=True)
+ data=DATA_ROOT;root=data/'campaign/20261001';a.out.mkdir(parents=True,exist_ok=True)
  places={'H1':(root/'confirm_kolf_norm/H1',data/'campaign/20260909/fixtures/H1-8b792aeda4504351',data/'campaign/20260909/evaluation/H1-8b792aeda4504351-ab4712ba919c'),
  'jurkat':(root/'confirm_kolf_norm/jurkat',data/'campaign/20260911/fixtures/jurkat_100',data/'campaign/20260911/confirmation/evaluation/jurkat_100'),
  'hepg2':(root/'confirm_kolf_norm_hepg2/hepg2',data/'campaign/20260911/fixtures/hepg2_100',root/'hepg2_scorer')}

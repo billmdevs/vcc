@@ -8,6 +8,7 @@ corpus from the truth's own cell line removed; the fused direction never sees th
 cell line either. Directions are unit-normalised per target and blended; the per-target
 amplitude is the fused norm.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -18,7 +19,7 @@ import pandas as pd
 from vcc26.hybrid import HybridPredictor
 from vcc26.pooled_fusion import TS, denoise, fuse, load_source, source_programs
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 LINE = {'viperturb_k562': 'K562', 'replogle_k562_gwps': 'K562', 'orion_hct116': 'HCT116',
         'orion_hek293t': 'HEK293T', 'kolf2026': 'iPSC', 'tcell_rest': 'T', 'tcell_stim8hr': 'T',
         'tcell_stim48hr': 'T', 'vcc2025_h1': 'H1'}

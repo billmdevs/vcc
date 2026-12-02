@@ -1,4 +1,5 @@
 """Apply public-screen supervised translators as a denoised response expert."""
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import json
 import numpy as np
@@ -12,7 +13,7 @@ class CrossScreenLibrary:
         for source,report in meta['reports'].items():
             dest=report['destination'];model=np.load(self.root/f'{source}_to_{dest}.npz')
             self.models.append((source,model))
-            self.libraries[source]=TransferLibrary([source],list(base.by_target),Path.home()/'vcc-data/signatures')
+            self.libraries[source]=TransferLibrary([source],list(base.by_target),DATA_ROOT/'signatures')
         self.cache={}
 
     def predict(self,target,genes,ctrl_cpm,**kwargs):

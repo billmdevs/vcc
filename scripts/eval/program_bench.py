@@ -9,6 +9,7 @@ reachable without seeing the context: which basis transfers, and which loadings.
 Every arm is scored on the held-out screen's half B, and anything an arm is
 allowed to fit comes from half A or from the source screens, never from B.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -20,7 +21,7 @@ import pandas as pd
 from vcc26.atlas import CONTROL, Screen, profile
 from vcc26.provenance import atomic_json, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 OUT = DATA / 'campaign/20260912/program_bench'
 
 

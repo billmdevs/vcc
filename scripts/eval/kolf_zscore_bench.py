@@ -4,6 +4,7 @@ The int8 values encode mean NTC z scores, NOT LFCs. Multiplying by the visible
 control log-expression SD is an explicitly approximate conversion. This script
 reports development proxies only; it cannot establish a leaderboard gain.
 """
+from vcc26.paths import DATA_ROOT
 import argparse
 import hashlib
 import json
@@ -18,7 +19,7 @@ from vcc26.evalx.local_suite import suite
 from vcc26.hybrid import HybridPredictor
 
 
-ROOT = Path.home()/'vcc-data/corpora/kolf2026'
+ROOT = DATA_ROOT/'corpora/kolf2026'
 
 
 def load_zscores(targets, genes):
@@ -45,7 +46,7 @@ def log_std(control):
 
 def main(args):
     args.out.mkdir(parents=True,exist_ok=True)
-    cfg=json.loads((Path.home()/'vcc-data/submissions/20260929_cap_grade/effects/config.json').read_text())['identity']['config']
+    cfg=json.loads((DATA_ROOT/'submissions/20260929_cap_grade/effects/config.json').read_text())['identity']['config']
     allgenes=axis();reports=[]
     for held in args.contexts.split(','):
         h=Screen.load(held);gs=np.flatnonzero(h.measured);genes=allgenes[gs]

@@ -15,6 +15,7 @@ Features are defined once (`features`) so H1 and A/B/C get the same quantities a
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -31,7 +32,7 @@ from cis_boost_effects import neighbours  # noqa: E402
 from xcontext_entry_model_v5 import source_profile  # noqa: E402
 from xcontext_gate import Corpus, unit  # noqa: E402
 
-SIG = Path.home() / 'vcc-data/signatures'
+SIG = DATA_ROOT / 'signatures'
 DEST_TABLE = {'orion_hct116': 'xatlas_hct116', 'orion_hek293t': 'xatlas_hek293t',
               'replogle_k562_gwps': 'replogle_k562_gwps', 'replogle_k562_essential': 'replogle_k562_essential',
               'replogle_rpe1': 'replogle_rpe1', 'vcc2025_h1_full': 'vcc2025_h1'}
@@ -392,7 +393,7 @@ def h1_w3(a):
     head = np.load(H1_HEAD)
     T, G = head['targets'].astype(str), head['genes'].astype(str)
     lfc = head['lfc'].astype(np.float64)
-    vis = ad.read_h5ad(Path.home() / 'vcc-data/campaign/20260909/fixtures/H1-fb06efce8856f773/visible.h5ad')
+    vis = ad.read_h5ad(DATA_ROOT / 'campaign/20260909/fixtures/H1-fb06efce8856f773/visible.h5ad')
     assert list(vis.var_names) == list(G)
     counts = sp.csr_matrix(vis.X, dtype=np.float64)
     depth = np.maximum(np.asarray(counts.sum(axis=1)).ravel(), 1.0)
@@ -400,11 +401,11 @@ def h1_w3(a):
     tested = cpm > 5.0
     ex = np.log10(cpm + 1e-9)
     cal = h1_calibration()
-    cons = np.load(Path.home() / 'vcc-data/campaign/20261019/h1_consensus.npz')
+    cons = np.load(DATA_ROOT / 'campaign/20261019/h1_consensus.npz')
     jz = cons['stouffer'].astype(np.float64)                 # aligned to this head's sign (as percell_finish reads it)
     L1, sign1 = l1opt(lfc, ex, cal, kappa=1.15, tested=tested, jz=jz, acc_jz=h1_jz_table())
     C1 = sign1 * np.abs(lfc)
-    gen = np.load(Path.home() / 'vcc-data/campaign/20261008/codex_generic_h1/generics.npz')
+    gen = np.load(DATA_ROOT / 'campaign/20261008/codex_generic_h1/generics.npz')
     assert (gen['genes'].astype(str) == G).all()
     L_shr, C_shr, info = add_generic(L1, C1, gen['whitehead_h1'].astype(np.float64), 0.5, T, G)
     z_free = jz * np.sign(lfc)
@@ -442,7 +443,7 @@ def h1_w3(a):
                         callscore=callscore.astype(np.float32))
     # reported, not gating: how many of H1's reference DE genes each rule puts inside the 4,000 calls
     import glob
-    real = pl.read_parquet(sorted(glob.glob(str(Path.home() / 'vcc-data/campaign/20261006/cclamp_h1/arms/x20_a12-*/score/de_real.parquet')))[0])
+    real = pl.read_parquet(sorted(glob.glob(str(DATA_ROOT / 'campaign/20261006/cclamp_h1/arms/x20_a12-*/score/de_real.parquet')))[0])
     real = real.filter((pl.col('p_adj') < 0.05) & (pl.col('target') != pl.col('feature')))
     gi, ti = {g: i for i, g in enumerate(G)}, {t: i for i, t in enumerate(T)}
     rt = np.array([ti[t] for t in real['target'].to_list()])
@@ -498,7 +499,7 @@ def h1(a):
     keep = np.array([g in apos for g in hgenes])
     genes = np.array([apos[g] for g in hgenes[keep]])
     V = head['call_lfc'].astype(np.float64)[:, keep]
-    vis = ad.read_h5ad(Path.home() / 'vcc-data/campaign/20260909/fixtures/H1-fb06efce8856f773/visible.h5ad')
+    vis = ad.read_h5ad(DATA_ROOT / 'campaign/20260909/fixtures/H1-fb06efce8856f773/visible.h5ad')
     assert list(vis.var_names) == list(hgenes)
     log_cpm, nonzero, _ = control_stats(vis.X, np.flatnonzero(keep))
     sources = c.allowed_sources('vcc2025_h1_full')
@@ -515,8 +516,8 @@ def main():
     p.add_argument('step', choices=['build', 'cv', 'h1', 'build_de', 'h1_w3', 'fold_tables'])
     p.add_argument('--leak-free', action='store_true', help='cv: train on the per-fold rebuilt tables (folds/)')
     p.add_argument('--shard', default='', help="fold_tables: 'i/n' builds every n-th table starting at i")
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20261021/w2')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20261021/w2')
     p.add_argument('--n-targets', type=int, default=300)
     p.add_argument('--min-sig', type=int, default=10)
     a = p.parse_args()

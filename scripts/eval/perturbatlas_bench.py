@@ -5,6 +5,7 @@ within study before across studies, cap uncertain weights, and keep missing gene
 on the incumbent. Public KD and KO are not assumed equivalent to CRISPRi; they are
 reported separately. No private-board forecast or submission is implemented.
 """
+from vcc26.paths import DATA_ROOT
 import argparse,json,re
 from pathlib import Path
 import numpy as np,pandas as pd
@@ -38,7 +39,7 @@ def predict_source(meta,lfc,se,genes,targets,querygenes,held,mode):
 
 
 def main(a):
- a.out.mkdir(parents=True,exist_ok=True);root=Path.home()/'vcc-data/corpora/perturbatlas'
+ a.out.mkdir(parents=True,exist_ok=True);root=DATA_ROOT/'corpora/perturbatlas'
  if not (root/'complete.json').exists():raise ValueError('Import incomplete')
  meta=pd.read_csv(root/'metadata.csv');lfc=np.load(root/'lfc.npy',mmap_mode='r');se=np.load(root/'se.npy',mmap_mode='r');genes=np.load(root/'genes.npy');records=[]
  settings=[dict(mode=mode,weight=w,normmatch=norm) for mode in ['KD','KD_KO'] for w in [.1,.25] for norm in [False,True]]

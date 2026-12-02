@@ -19,6 +19,7 @@ Read-only. Nothing here changes a package.
 """
 from __future__ import annotations
 
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 import argparse
 import json
 import os
@@ -48,7 +49,7 @@ def main():
     ap.add_argument('--targets', type=int, default=60)
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--challenge', type=Path,
-                    default=Path(os.environ.get('VCC_CHALLENGE_DIR', str(Path.home() / 'vcc-data/challenge2026_final'))))
+                    default=Path(os.environ.get('VCC_CHALLENGE_DIR', str(DATA_ROOT / 'challenge2026_final'))))
     a = ap.parse_args()
 
     from cell_eval2.de_compute import compute_de

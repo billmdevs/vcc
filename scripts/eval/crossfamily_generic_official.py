@@ -1,6 +1,7 @@
 """Official-like test of leave-family-out global generics on three contexts."""
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse
 import json
@@ -13,7 +14,7 @@ from emission_probe import parse_arm, run
 from vcc26.provenance import atomic_json, file_identity
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 BENCH = DATA / "campaign/20261008/control_generic_bench"
 OUT = DATA / "campaign/20261008/crossfamily_generic_official"
 LOCATIONS = {

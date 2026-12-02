@@ -21,6 +21,7 @@ which is what the current pipeline effectively does.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -89,7 +90,7 @@ def features(c, screen, targets, genes, V, sigma, sources):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--k', type=int, default=64)
     p.add_argument('--n-train', type=int, default=1500)
     p.add_argument('--n-eval', type=int, default=300)
@@ -99,7 +100,7 @@ def main():
     c = Corpus(a.corpus)
     panel = set(challenge.panel())
     # only contexts with control cells can host a basis
-    hosts = [s for s in c.screens if (Path.home() / f'vcc-data/atlas/{s}/controls.npz').exists()]
+    hosts = [s for s in c.screens if (DATA_ROOT / f'atlas/{s}/controls.npz').exists()]
     rows = []
 
     for dest in hosts:

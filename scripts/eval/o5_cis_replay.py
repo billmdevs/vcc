@@ -16,6 +16,7 @@ share_ref) with the fixture's REFERENCE controls, and score against the truth ps
 """
 from __future__ import annotations
 
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import json
@@ -27,10 +28,10 @@ import pandas as pd
 import scipy.sparse as sp
 
 TS = 5e4
-ANN = Path.home() / 'vcc-data/raw/annotation/ensembl110_genes.tsv'
+ANN = DATA_ROOT / 'raw/annotation/ensembl110_genes.tsv'
 PROFILE = [(0.5, 0.17), (1, 0.53), (2, 0.75), (10, 0.85), (50, 0.92)]   # blend_bulk_abc.H1FLEX_PROFILE
-PP = Path.home() / 'vcc-data/campaign/20261031/prodpath'
-AS = Path.home() / 'vcc-data/campaign/20261101/prodpath_astro/both/pp'
+PP = DATA_ROOT / 'campaign/20261031/prodpath'
+AS = DATA_ROOT / 'campaign/20261101/prodpath_astro/both/pp'
 FIXTURES = [('FIB', PP / 'FIB', PP / 'FIB/runs/P1/bulk/F.npz', PP / 'FIB/runs/P10/prediction.build.json', 'F'),
             ('THPR1', PP / 'THPR1', PP / 'THPR1/runs/P0/bulk/D.npz', PP / 'THPR1/runs/P5/prediction.build.json', 'D'),
             ('THPR2', PP / 'THPR2', PP / 'THPR2/runs/P0/bulk/D.npz', PP / 'THPR2/runs/P5/prediction.build.json', 'D'),

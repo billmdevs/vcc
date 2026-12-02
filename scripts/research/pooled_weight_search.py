@@ -6,6 +6,7 @@ excluded, the rest are fused with candidate weights, and the panel-level cosine 
 readout) and pds are measured in the scorer's pooled space. The objective is the mean C over
 truths; pds is reported so no candidate is chosen that buys C with discrimination.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import itertools
@@ -16,7 +17,7 @@ import pandas as pd
 
 from vcc26.pooled_fusion import TS, agreement, fuse, load_source
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 CELL_LINE = {'viperturb_k562': 'K562', 'replogle_k562_gwps': 'K562', 'orion_hct116': 'HCT116',
              'orion_hek293t': 'HEK293T', 'kolf2026': 'iPSC', 'tcell_rest': 'T', 'tcell_stim8hr': 'T',
              'tcell_stim48hr': 'T'}

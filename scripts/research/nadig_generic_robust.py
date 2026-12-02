@@ -6,6 +6,7 @@ opened once for the chosen estimator and the pre-existing raw-mean reference.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import hashlib
 import json
 from pathlib import Path
@@ -17,7 +18,7 @@ from vcc26.atlas import Screen, profile
 from vcc26.provenance import atomic_json, file_identity
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 ORIGINAL = DATA / "campaign/20261008/nadig_generic_holdout/generic.npz"
 OUT = DATA / "campaign/20261008/nadig_generic_robust"
 

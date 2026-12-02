@@ -12,6 +12,7 @@ Input is a `cell_blend_effects.py` output directory (`<ctx>.npz` with targets, g
      as `call_lfc`, which sets the call set and the p-value order (only the per-cell means move). H1: +0.011 overall.
 Only released control cells and the H1 public truth are read.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import glob
@@ -26,7 +27,7 @@ sys.path[:0] = [str(d) for d in Path(__file__).resolve().parents[1].iterdir() if
 from blend_bulk_abc import control_pca_smooth  # noqa: E402
 from vcc26 import challenge  # noqa: E402
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 H1_DE = 'campaign/20261006/cclamp_h1/arms/x20_a12-*/score/de_real.parquet'
 H1_HEAD = DATA / 'campaign/20261006/cellse_h1/se2_cpca.npz'
 H1_TARGETS = DATA / 'campaign/20261001/corpus3/incumbent.npz'

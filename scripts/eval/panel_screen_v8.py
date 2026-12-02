@@ -13,6 +13,7 @@ Per-target components are saved for `pooled_view_summary.py` (non-leaky / panel 
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -40,7 +41,7 @@ VIEWS = [(d, 'panel', 'select') for d in CLEAN_SELECT] + [(d, k, 'confirm') for 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--components', type=Path, required=True)
     p.add_argument('--boot', type=int, default=2000)

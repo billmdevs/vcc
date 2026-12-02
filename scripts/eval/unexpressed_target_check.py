@@ -17,6 +17,7 @@ conclusion uses only screens that measure (nearly) the whole axis, like the D/E/
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import sys
 
@@ -30,7 +31,7 @@ from vcc26.atlas import ATLAS  # noqa: E402
 from cis_boost_effects import ANN, neighbours  # noqa: E402
 import pandas as pd  # noqa: E402
 
-SIG = Path.home() / 'vcc-data/signatures'
+SIG = DATA_ROOT / 'signatures'
 TABLES = {'orion_hct116': 'xatlas_hct116', 'orion_hek293t': 'xatlas_hek293t', 'replogle_k562_gwps': 'replogle_k562_gwps',
           'replogle_k562_essential': 'replogle_k562_essential', 'replogle_rpe1': 'replogle_rpe1',
           'vcc2025_h1_full': 'vcc2025_h1'}
@@ -87,7 +88,7 @@ def main():
                            'expressed_empty': float(empty[expr].mean()) if expr.any() else float('nan')})
         print(per_screen[-1], flush=True)
     df = pl.DataFrame(rows)
-    out = Path.home() / 'vcc-data/campaign/20261021/unexpressed_target_check_repaired.csv'
+    out = DATA_ROOT / 'campaign/20261021/unexpressed_target_check_repaired.csv'
     df.write_csv(out)
     print(pl.DataFrame(per_screen))
     full = df.filter(pl.col('full_axis'))

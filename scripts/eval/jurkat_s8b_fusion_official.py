@@ -7,6 +7,7 @@ the same coefficient-preserving transport used for context A.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse
 import json
@@ -29,7 +30,7 @@ from vcc26.pooled_fusion import (TS, Source, agreement, fuse, load_source, reexp
 from vcc26.provenance import atomic_json, file_identity
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 FIXTURE = DATA / "campaign/20261008/jurkat_fusion_program/official_test/fixture_test20"
 SCORER = DATA / "campaign/20261008/jurkat_fusion_program/official_test/scorer"
 INCUMBENT = DATA / "campaign/20261001/confirm_kolf_zscore/jurkat/baseline.npz"

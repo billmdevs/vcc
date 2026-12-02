@@ -12,13 +12,14 @@ context's own responses when forming a prediction. The reference's significant s
 by the top-|true delta| genes at the size the challenge actually shows (median n_real ~ 120),
 which is the set nmae would be read over.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse, csv
 
 import numpy as np
 import scipy.sparse as sp
 
-ATLAS = Path.home() / 'vcc-data/atlas'
+ATLAS = DATA_ROOT / 'atlas'
 TS = 5e4
 MSE_ANCHOR = (0.98807, 0.03729)
 NMAE_ANCHOR = (1.00117, 0.39196)
@@ -72,10 +73,10 @@ if __name__ == '__main__':
     p.add_argument('--sources', default='orion_hct116,replogle_k562_gwps')
     p.add_argument('--n-sig', type=int, default=120)
     a = p.parse_args()
-    genes = [r[0] for r in csv.reader(open(Path.home() / 'vcc-data/challenge2026/gene_names.csv'))]
+    genes = [r[0] for r in csv.reader(open(DATA_ROOT / 'challenge2026/gene_names.csv'))]
     if genes[0].lower() in ('gene', 'gene_name', 'gene_names'):
         genes = genes[1:]
-    with np.load(Path.home() / 'vcc-data/submissions/20260912_deseq_confident/effects/A.npz',
+    with np.load(DATA_ROOT / 'submissions/20260912_deseq_confident/effects/A.npz',
                  allow_pickle=True) as f:
         panel = set(f['targets'].astype(str).tolist())
 

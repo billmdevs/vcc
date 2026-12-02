@@ -6,13 +6,14 @@ context except its control composition, which the challenge provides.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import polars as pl
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 BINS = np.array([0, 1000, 2000, 5000, 10000, 50000, 100001])
 
 

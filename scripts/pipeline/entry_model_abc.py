@@ -9,6 +9,7 @@ predictions; rows no source covers are 0) on the challenge gene axis.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import os
 import argparse
@@ -65,7 +66,7 @@ def main():
     p.add_argument('--incumbent-dir', type=Path, required=True, help='effects dir: <ctx>.npz with targets and genes')
     p.add_argument('--out-dir', type=Path, required=True)
     p.add_argument('--contexts', default='')
-    p.add_argument('--corpus', type=Path, default=Path(os.environ.get('VCC_CORPUS_DIR', Path.home() / 'vcc-data/corpus_xctx')))
+    p.add_argument('--corpus', type=Path, default=Path(os.environ.get('VCC_CORPUS_DIR', DATA_ROOT / 'corpus_xctx')))
     p.add_argument('--lam', type=float, default=2.0)
     p.add_argument('--tau', type=float, default=0.1)
     p.add_argument('--steps', type=int, default=400)

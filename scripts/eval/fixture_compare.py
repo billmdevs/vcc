@@ -4,6 +4,7 @@ scaled = the harness's board-unit values (scale_scores), raw = scorer values; ta
 
     python scripts/eval/fixture_compare.py dh1 | lg1 | dm4
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 import csv
 import json
 import sys
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-OUT = Path.home() / 'vcc-data/campaign/20261021/de_cal'
+OUT = DATA_ROOT / 'campaign/20261021/de_cal'
 M = ('overall', 'pds', 'mse', 'nmae', 'fid', 'reach', 'jac')
 RAW = ('pds', 'mse', 'nmae', 'fid', 'reach', 'jac')
 N = {'H1': 97, 'HEPG2': 42, 'JURKAT': 20, 'JURKAT32': 32, 'RPE1': 128, 'HEK293T': 87, 'K562': 128}

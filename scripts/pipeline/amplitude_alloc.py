@@ -6,6 +6,7 @@ direction u_p is its expected projection <u_p, d_p>, so energy belongs on target
 response is both large and predictable. Candidate rule a_p = m_p^beta * A_p^gamma, with m_p the
 fused-source norm and A_p the mean pairwise cosine between sources (clipped at a floor).
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -16,7 +17,7 @@ import pandas as pd
 from vcc26.hybrid import HybridPredictor
 from vcc26.pooled_fusion import TS, agreement, fuse, load_source
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 LINE = {'viperturb_k562': 'K562', 'replogle_k562_gwps': 'K562', 'orion_hct116': 'HCT116',
         'orion_hek293t': 'HEK293T', 'kolf2026': 'iPSC', 'tcell_rest': 'T', 'tcell_stim8hr': 'T',
         'tcell_stim48hr': 'T', 'vcc2025_h1': 'H1'}

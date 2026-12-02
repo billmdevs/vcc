@@ -8,6 +8,7 @@ context's control share -- exactly what the carrier emitter reconstructs from it
   fixture mode:   --fixture DIR --incumbent EFFECTS.npz --out OUT.npz
   challenge mode: --incumbent-dir DIR_WITH_A/B/C.npz --out-dir DIR
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -20,7 +21,7 @@ import scipy.sparse as sp
 from vcc26 import pooled_fusion
 from vcc26.pooled_fusion import agreement, apply_to_context, fuse, load_source
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 
 
 def parse_weights(text):

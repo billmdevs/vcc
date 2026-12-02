@@ -12,6 +12,7 @@ does for a challenge context. Every arm then runs production's remaining pooled 
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -29,16 +30,16 @@ from cis_boost_effects import neighbours  # noqa: E402
 from panel_screen_combo import FAMILY, PROD  # noqa: E402
 from xcontext_gate import Corpus, mse_raw, pds_of  # noqa: E402
 
-INC = Path.home() / 'vcc-data/campaign/20261017/final_base8/effects'
+INC = DATA_ROOT / 'campaign/20261017/final_base8/effects'
 LEAKY = {'orion_hct116', 'orion_hek293t', 'replogle_k562_gwps'}
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--dests', default='kolf2026,telohaec_schnitzler,orion_hct116,orion_hek293t,replogle_k562_gwps')
     p.add_argument('--lams', default='0.5,0.75,1.0')
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20261017/panel_screen_lam.json')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20261017/panel_screen_lam.json')
     a = p.parse_args()
     c = Corpus(a.corpus)
     axis = challenge.axis()

@@ -1,8 +1,8 @@
 """MOLM-13 Cas9-knockout screens as candidate sources (Bill's 10-31 item 6; pre-registered JOURNAL 10-31 17:14).
 
-Builds, for one variant, (1) an atlas entry `~/vcc-data/atlas/<name>` in the standard format (sums.npy (2, targets, G)
+Builds, for one variant, (1) an atlas entry `data/atlas/<name>` in the standard format (sums.npy (2, targets, G)
 on the challenge axis, halves by sha256(barcode) parity; targets.csv; measured.npy; controls.npz = NT cells) and (2) a
-corpus OVERLAY `~/vcc-data/corpus_overlays/<name>/`: every production corpus file symlinked, plus this screen's halves
+corpus OVERLAY `data/corpus_overlays/<name>/`: every production corpus file symlinked, plus this screen's halves
 (the `build_xcontext_corpus.py` construction) and a corpus.json listing it (family MOLM13, lab = the study). The
 production atlas screens and corpus are never written. Point a pipeline at the overlay with VCC_CORPUS_DIR.
 
@@ -14,6 +14,7 @@ here are zeroed the same way.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -32,7 +33,7 @@ from vcc26.atlas import ATLAS, Screen, profile
 from vcc26.pooled_fusion import KO_CIS_WINDOW, KO_PREFIX, cis_window
 from vcc26.provenance import complete, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 STUDY = {'gse200201': (DATA / 'campaign/20261031/molm13/gse200201_single_qc.h5ad', 'GSE200201'),
          'gse294098': (DATA / 'campaign/20261031/molm13/gse294098_single_qc.h5ad', 'GSE294098')}
 CORPUS = DATA / 'corpus_xctx'

@@ -15,6 +15,7 @@ that source's own split halves, because the raw per-target estimate is about 95%
 
 Writes `effects/<context>.npz` in the form `scripts/pipeline/build_from_effects.py` consumes.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -29,7 +30,7 @@ import scipy.sparse as sp
 from vcc26.atlas import CONTROL, TS, Screen, profile
 from vcc26.provenance import atomic_json, complete, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 CHALLENGE = DATA / 'challenge2026'
 SOURCES = ['replogle_k562_gwps', 'orion_hct116', 'orion_hek293t',
            'tcell_rest', 'tcell_stim8hr', 'tcell_stim48hr', 'vcc2025_h1']

@@ -11,6 +11,7 @@ nmae on the other, both ways round. Only magnitudes move (signs, calls, order ar
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import sys
 
@@ -23,13 +24,13 @@ from percell_finish import H1_HEAD  # noqa: E402
 from xcontext_entry_model_v5 import source_profile  # noqa: E402
 from xcontext_gate import Corpus  # noqa: E402
 
-REAL = Path.home() / 'vcc-data/campaign/20261006/cclamp_h1/arms/x20_a12-49935e9f5d77/score/de_real.parquet'
+REAL = DATA_ROOT / 'campaign/20261006/cclamp_h1/arms/x20_a12-49935e9f5d77/score/de_real.parquet'
 DEST = 'vcc2025_h1_full'
 NB = 10
 
 
 def main():
-    c = Corpus(Path.home() / 'vcc-data/corpus_xctx')
+    c = Corpus(DATA_ROOT / 'corpus_xctx')
     head = np.load(H1_HEAD)
     targets, hgenes = head['targets'].astype(str), head['genes'].astype(str)
     Cm = head['lfc'].astype(np.float64)
@@ -78,7 +79,7 @@ def main():
     stouffer = zsum / np.sqrt(np.maximum(ncov, 1.0))
     gv = ((zk['replogle_k562_gwps'] > 1) & (zk['viperturb_k562_filtered'] > 1)).astype(np.int8) - \
          ((zk['replogle_k562_gwps'] < -1) & (zk['viperturb_k562_filtered'] < -1)).astype(np.int8)
-    np.savez_compressed(Path.home() / 'vcc-data/campaign/20261019/h1_consensus.npz', net=net.astype(np.int8),
+    np.savez_compressed(DATA_ROOT / 'campaign/20261019/h1_consensus.npz', net=net.astype(np.int8),
                         stouffer=stouffer.astype(np.float32), gv=gv, targets=targets, genes=hgenes)
     cons = np.clip(np.digitize(net, [-0.5, 0.5, 1.5]), 0, 3)               # <=-1 | 0 | 1 | >=2
     gi = {g: i for i, g in enumerate(hgenes)}

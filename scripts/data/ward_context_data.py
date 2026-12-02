@@ -5,6 +5,7 @@ or challenge truth. No challenge target is measured in this study. The value
 is supervised context variation; source measurements must not be pasted into
 competition predictions. Counts are checked against the independent KO table.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import json
 import numpy as np
@@ -12,7 +13,7 @@ import pandas as pd
 from vcc26.challenge import axis,panel
 from vcc26.provenance import file_identity,atomic_json
 
-DATA=Path.home()/'vcc-data'
+DATA=DATA_ROOT
 
 def main(out=None):
     root=DATA/'corpora/ward2026';out=out or DATA/'campaign/20261001_blog_review/ward';out.mkdir(parents=True,exist_ok=True)

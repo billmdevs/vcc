@@ -26,6 +26,7 @@ the final default), cand_nb (W2 p), base_boot (production with bootstrap: the ge
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 from types import SimpleNamespace
 import argparse
@@ -47,7 +48,7 @@ import vcc26.pooled_fusion as pf  # noqa: E402
 from vcc26.pooled_fusion import fuse, load_source, se_shrink  # noqa: E402
 from vcc26.provenance import stable_seed  # noqa: E402
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 OUT = DATA / 'campaign/20261021/de_cal'
 W2_OUT = DATA / 'campaign/20261021/w2'
 PROD_EFFECTS_CFG = DATA / 'submissions/20260929_cap_grade/effects/config.json'

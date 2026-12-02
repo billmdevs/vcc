@@ -9,6 +9,7 @@ A held-out atlas screen stands in for a challenge context: its own responses are
 its control cells give the composition the effects are realized against, and the sources and
 weights are exactly the production ones with the held-out screen removed.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import sys
@@ -22,7 +23,7 @@ from build_matched_effects import GROUP, SCREEN_LINE, line_similarity, scored_to
 from vcc26.atlas import CONTROL, Screen, profile, realize
 from vcc26.provenance import atomic_json, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 OUT = DATA / 'campaign/20260912/calibrate'
 
 

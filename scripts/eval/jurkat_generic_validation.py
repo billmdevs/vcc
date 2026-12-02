@@ -5,6 +5,7 @@ magnitudes, intervention genes, and the separately validated pooled head.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse
 import json
@@ -17,7 +18,7 @@ from jurkat_dualhead_validation import validation_fixture
 from vcc26.provenance import atomic_json, file_identity
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 GENERIC = DATA / "campaign/20261008/nadig_generic_holdout/generic.npz"
 BASE_EFFECT = (DATA / "campaign/20261008/jurkat_fusion_program/dualhead_validation/effects"
                / "dual_m0p80_c0p65.npz")

@@ -3,6 +3,7 @@
 Each .rds is streamed with vcc26.signatures.rds, which reads past the count
 matrices, and its meta.data is written as parquet with a completion marker.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import time
@@ -10,7 +11,7 @@ import time
 from vcc26.provenance import cache_valid, complete, file_identity
 from vcc26.signatures.rds import as_frame, read_rds, strings
 
-RAW = Path.home() / 'vcc-data/raw/jiang2025'
+RAW = DATA_ROOT / 'raw/jiang2025'
 
 
 def extract(rds, out_dir, max_elements=5_000_000):
@@ -41,7 +42,7 @@ def extract(rds, out_dir, max_elements=5_000_000):
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('files', nargs='*', type=Path)
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20260911/design_audit/jiang')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20260911/design_audit/jiang')
     a = p.parse_args()
     for f in a.files or sorted(RAW.glob('Seurat_object_*_Perturb_seq.rds'), key=lambda f: f.stat().st_size):
         print(extract(f, a.out), flush=True)

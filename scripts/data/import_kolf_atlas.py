@@ -5,6 +5,7 @@ metadata and raw-count chunk layout are read by h5py; direct reads are permitted
 only for uncompressed, unfiltered numeric chunks. Completed column batches are
 resumable. No response-based target/guide selection is applied here.
 """
+from vcc26.paths import DATA_ROOT
 import argparse
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
@@ -85,7 +86,7 @@ def fetch(start,stop):
 class MetadataFile(io.RawIOBase):
     def __init__(self):
         self.pos=0;self.cache=OrderedDict();self.fetched=0
-        self.disk=Path.home()/'vcc-data/corpora/kolf2026/hdf_metadata_64650261'
+        self.disk=DATA_ROOT/'corpora/kolf2026/hdf_metadata_64650261'
         self.disk.mkdir(parents=True,exist_ok=True)
     def readable(self):return True
     def seekable(self):return True
@@ -208,4 +209,4 @@ def main(args):
 
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--out',type=Path,default=Path.home()/'vcc-data/atlas/kolf2026');p.add_argument('--batch-genes',type=int,default=64);p.add_argument('--max-batches',type=int,default=0);main(p.parse_args())
+    p=argparse.ArgumentParser();p.add_argument('--out',type=Path,default=DATA_ROOT/'atlas/kolf2026');p.add_argument('--batch-genes',type=int,default=64);p.add_argument('--max-batches',type=int,default=0);main(p.parse_args())

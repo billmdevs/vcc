@@ -19,6 +19,7 @@ to their original norm.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -65,10 +66,10 @@ def william(P, weak, V, r, g):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--weak-share', type=float, default=0.8)
     p.add_argument('--dests', default=','.join(DESTS))
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20261017/panel_screen_william.json')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20261017/panel_screen_william.json')
     a = p.parse_args()
     c = Corpus(a.corpus)
     panel = set(challenge.panel())

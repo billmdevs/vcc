@@ -2,19 +2,20 @@
 
 This creates a separate comparator artifact; it never overwrites prior scores.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import json
 from vcc26.evalx.tierA import _run,scale_scores
 from vcc26.provenance import atomic_json,file_identity,complete
-work=Path.home()/'vcc-data/campaign/20260910'
-fixture=Path.home()/'vcc-data/campaign/20260909/fixtures/H1-8b792aeda4504351'
+work=DATA_ROOT/'campaign/20260910'
+fixture=DATA_ROOT/'campaign/20260909/fixtures/H1-8b792aeda4504351'
 root=work/'anchor_audit/H1_tile';root.mkdir(parents=True,exist_ok=True)
-cache=next((Path.home()/'vcc-data/campaign/20260909/evaluation').glob('H1-*/real_cache'))
+cache=next((DATA_ROOT/'campaign/20260909/evaluation').glob('H1-*/real_cache'))
 args=['--preset','vcc2026','--pert-col','target_gene','--control','non-targeting','--cache-real',str(cache)]
 _run(['baseline','-ar',str(fixture/'evaluation.h5ad'),'-o',str(root/'baseline'),'--emit','tile','--save-pred',str(root/'baseline_arm.h5ad'),*args])
 _run(['prep-real-bundle','--real',str(fixture/'evaluation.h5ad'),'--baseline',str(root/'baseline_arm.h5ad'),'-o',str(root/'bundle'),'--id','H1-tile-audit','--force',*args])
 records=[]
-for base in [Path.home()/'vcc-data/campaign/20260909/candidates/H1',work/'learned/H1']:
+for base in [DATA_ROOT/'campaign/20260909/candidates/H1',work/'learned/H1']:
  for p in base.glob('*/result.json'):
   out=p.parent
   if not (out/'score/run_meta.json').exists():continue

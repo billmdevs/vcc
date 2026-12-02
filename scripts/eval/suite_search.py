@@ -5,6 +5,7 @@ uses the reported folds, so those folds are validation data, not an independent
 confirmation set. The sum combines exact effect-matrix PDS with MSE/NMAE proxies
 and approximate aggregate anchors; it is not the official six-metric overall.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse, csv, itertools, sys
 
@@ -73,10 +74,10 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('--top', type=int, default=14)
     a = p.parse_args()
-    genes = np.array([r[0] for r in csv.reader(open(Path.home() / 'vcc-data/challenge2026/gene_names.csv'))])
+    genes = np.array([r[0] for r in csv.reader(open(DATA_ROOT / 'challenge2026/gene_names.csv'))])
     if str(genes[0]).lower() in ('gene', 'gene_name', 'gene_names'):
         genes = genes[1:]
-    with np.load(Path.home() / 'vcc-data/submissions/20260912_deseq_confident/effects/A.npz',
+    with np.load(DATA_ROOT / 'submissions/20260912_deseq_confident/effects/A.npz',
                  allow_pickle=True) as f:
         panel = set(f['targets'].astype(str).tolist())
 

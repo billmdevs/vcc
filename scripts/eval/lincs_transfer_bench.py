@@ -2,6 +2,7 @@
 The data are standardized responses, not counts or LFCs. RNAi and CRISPRko
 are kept distinct. No landmark-imputed genes are treated as measurements.
 """
+from vcc26.paths import DATA_ROOT
 import argparse,json
 from pathlib import Path
 import h5py,numpy as np,pandas as pd
@@ -9,7 +10,7 @@ from vcc26.atlas import Screen,profile
 from vcc26.challenge import axis,panel
 from vcc26.bench import pds
 
-root=Path.home()/'vcc-data/raw/lincs_gse106127'
+root=DATA_ROOT/'raw/lincs_gse106127'
 def main(args):
  args.out.mkdir(parents=True,exist_ok=True);records=[]
  meta=pd.read_csv(root/'GSE106127_CGS_PRIME_meta.txt.gz',sep='\t').set_index('sig_id')
@@ -21,7 +22,7 @@ def main(args):
  good=m.pert_type.to_numpy()=='trt_sh.cgs';mr=m.iloc[np.flatnonzero(good)];x=matrix[good]
  # A context-averaged reference is a useful modality test before fitting models.
  pooled=pd.DataFrame(x,index=mr.pert_iname).groupby(level=0).mean();source={t:pooled.loc[t].to_numpy() for t in pooled.index}
- with np.load(Path.home()/'vcc-data/submissions/20260929_cap_grade/effects/A.npz') as a:
+ with np.load(DATA_ROOT/'submissions/20260929_cap_grade/effects/A.npz') as a:
   actual_panel=set(a['targets'].astype(str))
  for held in ['orion_hek293t','orion_hct116','replogle_k562_gwps','nadig_hepg2','vcc2025_h1']:
   h=Screen.load(held);gs=np.array([lookup[g] for g in names]);measured=h.measured[gs];gn=names[measured];gs=gs[measured]

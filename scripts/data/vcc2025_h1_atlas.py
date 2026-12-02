@@ -5,6 +5,7 @@ row. Genes are matched to the challenge axis by symbol. Each target's cells are 
 cell barcode. Output matches the other atlas sources: sums.npy (2, n_targets, G), targets.csv, measured.npy, controls.npz
 (up to 20,000 control cells), build.json. Read in row blocks from backed h5ads, so memory stays bounded.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import hashlib
@@ -18,7 +19,7 @@ import scipy.sparse as sp
 from vcc26.challenge import axis
 from vcc26.provenance import complete, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 SPLITS = [DATA / 'raw/vcc2025' / f for f in ('adata_Training.h5ad', 'adata_Validation.h5ad', 'adata_Test.h5ad')]
 
 

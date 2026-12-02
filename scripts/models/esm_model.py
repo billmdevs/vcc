@@ -22,6 +22,7 @@ Context conditioning is the target context's own control profile, so the model c
 an unseen context from its 18,400 released NTC cells -- the same conditioning route STATE and
 X-Cell use, and the only one available to us zero-shot.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse, csv, sys, time
 
@@ -34,7 +35,7 @@ sys.path[:0] = [str(d) for d in Path(__file__).resolve().parents[1].iterdir() if
 from mse_optimize import halves, ATLAS, bulk                 # noqa: E402
 from vcc26.evalx.local_suite import suite                    # noqa: E402
 
-ESM = Path.home() / 'vcc-data/raw/state_subsets/ESM2_pert_features.pt'
+ESM = DATA_ROOT / 'raw/state_subsets/ESM2_pert_features.pt'
 SCREENS = ['orion_hct116', 'orion_hek293t', 'replogle_k562_gwps']
 
 
@@ -96,10 +97,10 @@ if __name__ == '__main__':
     print('EXPLORATORY: held-context metrics are inspected each epoch. Do not use best-epoch values as independent confirmation; use bounded_residual.py for source-only checkpoint selection.', flush=True)
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
 
-    genes = np.array([r[0] for r in csv.reader(open(Path.home() / 'vcc-data/challenge2026/gene_names.csv'))])
+    genes = np.array([r[0] for r in csv.reader(open(DATA_ROOT / 'challenge2026/gene_names.csv'))])
     if str(genes[0]).lower() in ('gene', 'gene_name', 'gene_names'):
         genes = genes[1:]
-    with np.load(Path.home() / 'vcc-data/submissions/20260912_deseq_confident/effects/A.npz',
+    with np.load(DATA_ROOT / 'submissions/20260912_deseq_confident/effects/A.npz',
                  allow_pickle=True) as f:
         panel = set(f['targets'].astype(str).tolist())
     mask = np.ones(len(genes), dtype=bool)

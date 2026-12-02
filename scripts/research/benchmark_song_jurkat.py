@@ -7,6 +7,7 @@ does not build or deliver submissions.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 import json
 from pathlib import Path
@@ -207,7 +208,7 @@ def main(args):
 
 
 if __name__ == "__main__":
-    data = Path.home() / "vcc-data"
+    data = DATA_ROOT
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--atlas", type=Path, default=data / "atlas/song_jurkat_v1")
     p.add_argument("--out", type=Path, default=data / "campaign/20261004/song_jurkat_crossfit")

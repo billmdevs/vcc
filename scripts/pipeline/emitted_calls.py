@@ -14,6 +14,7 @@ Run: uv run python scripts/pipeline/emitted_calls.py <prediction.h5ad> [--contex
 """
 from __future__ import annotations
 
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 import argparse
 from pathlib import Path
 
@@ -23,7 +24,7 @@ import pandas as pd
 import polars as pl
 
 # follows VCC_CHALLENGE_DIR like vcc26.challenge (10-22: the final bundle lives elsewhere)
-CHALLENGE = Path(__import__("os").environ.get("VCC_CHALLENGE_DIR", str(Path.home() / "vcc-data" / "challenge2026")))
+CHALLENGE = Path(__import__("os").environ.get("VCC_CHALLENGE_DIR", str(DATA_ROOT / "challenge2026")))
 
 
 def emitted_calls(pred_path, context="A", n_targets=40, seed=0):

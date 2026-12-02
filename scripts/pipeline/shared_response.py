@@ -13,13 +13,14 @@ noise cancels in expectation instead of inflating the denominator: <x_a, x_b> is
 -- it is the largest mover in most perturbations and is pure per-perturbation signal, so keeping
 it would deflate f exactly where the answer matters.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse, csv, json
 
 import numpy as np
 import scipy.sparse as sp
 
-ATLAS = Path.home() / 'vcc-data/atlas'
+ATLAS = DATA_ROOT / 'atlas'
 TS = 5e4
 
 
@@ -76,7 +77,7 @@ if __name__ == '__main__':
     p.add_argument('screens', nargs='+')
     p.add_argument('--min-cells', type=int, default=25)
     a = p.parse_args()
-    genes = [r[0] for r in csv.reader(open(Path.home() / 'vcc-data/challenge2026/gene_names.csv'))]
+    genes = [r[0] for r in csv.reader(open(DATA_ROOT / 'challenge2026/gene_names.csv'))]
     if genes and genes[0].lower() in ('gene', 'gene_name', 'gene_names'):
         genes = genes[1:]
     print(f'{len(genes)} genes on the scored axis')

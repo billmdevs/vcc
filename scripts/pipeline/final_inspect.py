@@ -21,6 +21,7 @@ unintended significant genes than NB on all three contexts (B 468-550 vs 581-628
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import csv
@@ -35,7 +36,7 @@ import scipy.sparse as sp
 sys.path[:0] = [str(d) for d in Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from vcc26 import challenge  # noqa: E402
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 REF_AXIS = DATA / 'challenge2026/gene_names.csv'
 DEPMAP = DATA / 'raw/depmap'
 

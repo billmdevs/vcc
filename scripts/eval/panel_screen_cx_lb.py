@@ -21,6 +21,7 @@ prediction from the 10-18..10-21 cache (no training). mse at the reference arm's
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -40,8 +41,8 @@ from panel_screen_v3 import BREADTH  # noqa: E402
 from xcontext_gate import Corpus, best_scale, mse_at, unit  # noqa: E402
 from xcontext_rank_ceiling import responsive  # noqa: E402
 
-INC = Path.home() / 'vcc-data/campaign/20261017/final_base8/effects'
-CACHE = Path.home() / 'vcc-data/campaign/20261018/v3_preds'
+INC = DATA_ROOT / 'campaign/20261017/final_base8/effects'
+CACHE = DATA_ROOT / 'campaign/20261018/v3_preds'
 SP, SM = 0.95062 - 0.50161, 0.98807 - 0.03729          # board anchor spans (pds, mse)
 SELECT = ['kolf2026', 'telohaec_schnitzler', 'whitehead_h1', 'vcc2025_h1_full',
           'orion_hct116', 'orion_hek293t', 'replogle_k562_gwps']
@@ -114,7 +115,7 @@ def multi_summary(rows, test):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--test', choices=list(TESTS), required=True)
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--out', type=Path, required=True)
     a = p.parse_args()
     spec = TESTS[a.test]

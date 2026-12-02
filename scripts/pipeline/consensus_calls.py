@@ -12,13 +12,14 @@ counted as ONE source (its three conditions share donors). The output keeps the 
 `lfc` (per-cell moment) and `bulk_lfc` (group sum) and adds `call_lfc`, which the emitter
 uses for the call set, its signs and its graded ordering.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse
 
 import numpy as np
 import polars as pl
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 SIGNATURES = ['replogle_k562_gwps', 'xatlas_hct116', 'xatlas_hek293t']
 LINE = {'replogle_k562_gwps': 'K562', 'xatlas_hct116': 'HCT116', 'xatlas_hek293t': 'HEK293T'}
 

@@ -3,6 +3,7 @@
 Both arms use identical measured cells, gene coverage and count transformations.
 Only the control mixture differs. No DE significance or scorer parity is claimed.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import gc
@@ -18,7 +19,7 @@ from vcc26.provenance import atomic_json, cache_valid, complete, digest, file_id
 def build(target_file, work, line='HCT116'):
     target_file=Path(target_file);work=Path(work);targets=np.array(sorted(set(json.loads(target_file.read_text()))))
     files=sorted((ORION/'data').glob(f'{line}_Batch*.parquet'))
-    signature=Path.home()/f'vcc-data/signatures/xatlas_{line.lower()}.de.parquet'
+    signature=DATA_ROOT/f'signatures/xatlas_{line.lower()}.de.parquet'
     print(f'[matched] fingerprinting {len(files)} batches for {len(targets)} requested targets',flush=True)
     identity={'sources':[file_identity(f) for f in files],'targets':file_identity(target_file),
               'source_gene_coverage':file_identity(signature),'code':file_identity(__file__),

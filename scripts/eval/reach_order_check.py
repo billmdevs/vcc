@@ -11,6 +11,7 @@ then mapped to tilt magnitude by the emitter's `grade` (see `build_from_effects.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -26,7 +27,7 @@ sys.path[:0] = [str(d) for d in Path(__file__).resolve().parents[1].iterdir() if
 from build_from_effects import load_effects  # noqa: E402
 from vcc26 import challenge  # noqa: E402
 
-CHALLENGE = Path.home() / 'vcc-data' / 'challenge2026'
+CHALLENGE = DATA_ROOT / 'challenge2026'
 
 
 def confidence_order(call_row, cpm, tested, calls, cpm_alpha, priority_row):

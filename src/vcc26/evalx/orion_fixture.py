@@ -1,5 +1,6 @@
 """Independent-batch Orion fixture on genuine measured perturbation cells."""
 from __future__ import annotations
+from vcc26.paths import DATA_ROOT
 import argparse
 import gc
 import glob
@@ -26,7 +27,7 @@ def quotas(files, counts, maximum, seed):
     return result
 
 
-def build(line='HEK293T',work=Path.home()/'vcc-data/campaign/20260909',n_targets=64,seed=20260909,min_target_cpm=0.,cells_per_target=400):
+def build(line='HEK293T',work=DATA_ROOT/'campaign/20260909',n_targets=64,seed=20260909,min_target_cpm=0.,cells_per_target=400):
     files=sorted(glob.glob(str(ORION/'data'/f'{line}_Batch*.parquet')))
     print(f'[{line} fixture] fingerprinting {len(files)} source batches',flush=True)
     identity={'sources':[file_identity(f) for f in files], 'line':line,'n_targets':n_targets,
@@ -100,5 +101,5 @@ def build(line='HEK293T',work=Path.home()/'vcc-data/campaign/20260909',n_targets
     return root
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--line',default='HEK293T');p.add_argument('--work',type=Path,default=Path.home()/'vcc-data/campaign/20260909');p.add_argument('--n-targets',type=int,default=64);p.add_argument('--min-target-cpm',type=float,default=0.);p.add_argument('--cells-per-target',type=int,default=400)
+    p=argparse.ArgumentParser();p.add_argument('--line',default='HEK293T');p.add_argument('--work',type=Path,default=DATA_ROOT/'campaign/20260909');p.add_argument('--n-targets',type=int,default=64);p.add_argument('--min-target-cpm',type=float,default=0.);p.add_argument('--cells-per-target',type=int,default=400)
     a=p.parse_args();print(build(a.line,a.work,a.n_targets,min_target_cpm=a.min_target_cpm,cells_per_target=a.cells_per_target))

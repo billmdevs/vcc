@@ -13,10 +13,11 @@ mask, so screens that assay different gene sets stay comparable.
 Only targets measured in at least `--min-screens` screens are kept: a target no other context
 has seen gives the cross-context model no input to transfer from.
 
-    python scripts/data/build_xcontext_corpus.py --out ~/vcc-data/corpus_xctx
+    python scripts/data/build_xcontext_corpus.py --out data/corpus_xctx
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -51,7 +52,7 @@ CONTROL = 'non-targeting'
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--min-cells', type=int, default=40)
     p.add_argument('--min-screens', type=int, default=2)
     p.add_argument('--max-targets', type=int, default=20000)

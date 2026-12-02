@@ -7,6 +7,7 @@ Profiles: 'h1' = H1 Flex (-2.556 / -0.916 / -0.415 at <= 0.5 / 1 / 2 kb); 'weak'
 """
 from __future__ import annotations
 
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse
 import json
@@ -16,7 +17,7 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-ANN = Path.home() / 'vcc-data/raw/annotation/ensembl110_genes.tsv'
+ANN = DATA_ROOT / 'raw/annotation/ensembl110_genes.tsv'
 PROFILES = {'h1': [(0.5, -2.556393), (1.0, -0.916291), (2.0, -0.415037)],
             'weak': [(0.5, -1.0), (1.0, -0.6), (2.0, -0.3)]}
 

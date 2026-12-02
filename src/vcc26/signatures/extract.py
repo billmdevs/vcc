@@ -12,6 +12,7 @@ Run: uv run python -m vcc26.signatures.extract <adata.h5ad> <corpus_context> [--
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import argparse
 import sys
 import time
@@ -22,7 +23,7 @@ import numpy as np
 import polars as pl
 import scipy.sparse as sp
 
-SIG_DIR = Path.home() / "vcc-data" / "signatures"
+SIG_DIR = DATA_ROOT / "signatures"
 ALPHA = 0.05
 
 

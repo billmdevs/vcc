@@ -19,6 +19,7 @@ terms, the reference's den and s_off) so summaries over any view subset can be r
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -42,7 +43,7 @@ from panel_screen_cx_lb import CONFIRM, INC, LEAKY, SELECT, SM, SP, load_preds, 
 from xcontext_gate import Corpus, best_scale, unit  # noqa: E402
 from xcontext_rank_ceiling import responsive  # noqa: E402
 
-DEPMAP_MODEL = Path.home() / 'vcc-data/campaign/20260911/functional_prior/model.npz'
+DEPMAP_MODEL = DATA_ROOT / 'campaign/20260911/functional_prior/model.npz'
 VIEWS = [(d, 'panel', 'select') for d in SELECT] + [(d, k, 'confirm') for d, k in CONFIRM]
 OWN_W = {'codep50': 0.5, 'codep75': 0.75}
 
@@ -142,7 +143,7 @@ def view_targets(c, d, kind, pset):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--boot', type=int, default=2000)
     p.add_argument('--save-components', type=Path, default=None)

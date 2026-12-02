@@ -1,8 +1,9 @@
 """Estimate gene-wise reference offsets without validation responses."""
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import numpy as np,json
 from vcc26.provenance import atomic_json,complete,file_identity,digest
-work=Path.home()/'vcc-data/campaign/20260910'
+work=DATA_ROOT/'campaign/20260910'
 corpora=['replogle_k562_gwps','xatlas_hct116'];sources=[];means=[];gene_arrays=[]
 for c in corpora:
  r=next((work/'matrices').glob(c+'-*'));a=np.load(r/'axes.npz');x=np.array(np.load(r/'lfc.npy',mmap_mode='r'))

@@ -7,6 +7,7 @@ transformations, models using other targets, or new inputs. These diagnostics
 cannot invert the official capped, jackknife leaderboard metric into a biological
 cosine. Historical filenames are retained for reproducibility.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import itertools
@@ -18,7 +19,7 @@ import pandas as pd
 from vcc26.atlas import CONTROL, Screen, profile
 from vcc26.provenance import atomic_json, file_identity
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 OUT = DATA / 'campaign/20260912/transfer_ceiling'
 
 

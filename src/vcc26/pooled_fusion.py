@@ -16,6 +16,7 @@ a noise-free estimate of each source's own reliability and of cross-source agree
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 TS = 5e4
-ATLAS = Path.home() / 'vcc-data/atlas'
+ATLAS = DATA_ROOT / 'atlas'
 
 
 @dataclass
@@ -46,7 +47,7 @@ SPACE = {'kind': 'pooled', 'eps_cpm': 1.0}
 # the prefix, so production is unchanged.
 KO_PREFIX = 'ko_'
 KO_CIS_WINDOW = 10_000
-TSS_ANNOTATION = Path.home() / 'vcc-data/raw/annotation/ensembl110_genes.tsv'
+TSS_ANNOTATION = DATA_ROOT / 'raw/annotation/ensembl110_genes.tsv'
 
 
 def cis_window(targets, genes, window):

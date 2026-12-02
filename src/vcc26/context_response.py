@@ -5,6 +5,7 @@ forces in a shared low-dimensional gene space in source contexts, then apply the
 target control covariance. Counting-noise covariance is subtracted before transport.
 No target-context perturbed cells enter fitting or prediction.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import numpy as np
 import scipy.sparse as sp
@@ -14,7 +15,7 @@ from vcc26 import challenge
 from vcc26.spectral import inverse_effect
 from vcc26.provenance import complete,file_identity,source_identity
 
-ROOT=Path.home()/'vcc-data/campaign/20260911/context_response'
+ROOT=DATA_ROOT/'campaign/20260911/context_response'
 
 def cell_features(counts,p):
     counts=sp.csr_matrix(counts);depth=np.asarray(counts.sum(1)).ravel().astype(float)
@@ -40,7 +41,7 @@ def fit(rank=64,n_cells=3000):
     common=np.logical_and.reduce([sc.measured & (ps[s]>5e-6) for s,sc in screens.items()]);idx=np.flatnonzero(common)
     matrices={};samples={}
     for name in names:
-        controls=sp.load_npz(Path.home()/f'vcc-data/atlas/{name}/controls.npz')
+        controls=sp.load_npz(DATA_ROOT/f'atlas/{name}/controls.npz')
         rows=np.random.default_rng(77).choice(len(controls.indptr)-1,min(n_cells,controls.shape[0]),replace=False)
         samples[name]=controls[rows]
         x,_,_=cell_features(samples[name],ps[name]);x=x[:,idx];x-=x.mean(0);matrices[name]=x
@@ -51,7 +52,7 @@ def fit(rank=64,n_cells=3000):
     for name in names:
         saved[name+'_p']=ps[name];saved[name+'_cov']=covariance(samples[name],ps[name],basis)
     path=ROOT/'model.npz';np.savez(path,**saved)
-    complete(ROOT/'complete.json',dict(code=file_identity(__file__),controls=[file_identity(Path.home()/f'vcc-data/atlas/{s}/controls.npz') for s in names],rank=rank,cells=n_cells,seed=77),[path])
+    complete(ROOT/'complete.json',dict(code=file_identity(__file__),controls=[file_identity(DATA_ROOT/f'atlas/{s}/controls.npz') for s in names],rank=rank,cells=n_cells,seed=77),[path])
     print('MODEL',path,'rank',rank,'genes',len(idx),flush=True)
     return path
 

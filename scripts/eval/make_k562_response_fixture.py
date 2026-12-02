@@ -5,6 +5,7 @@ responses using half A only, then draw actual cells from half B for evaluation.
 Visible controls are sampled from A; scored controls from B. This is a random-cell
 replicate test, not an independent experiment or guide-level holdout.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import json
@@ -18,7 +19,7 @@ from vcc26.atlas import Screen,profile
 from vcc26.provenance import atomic_json,complete,file_identity,stable_seed
 from pseudobulk_atlas import column,normalize_label,SEED
 
-DATA=Path.home()/'vcc-data';ROOT=DATA/'campaign/20260911'
+DATA=DATA_ROOT;ROOT=DATA/'campaign/20260911'
 def build():
     out=ROOT/'fixtures/k562_response_100';out.mkdir(parents=True,exist_ok=True)
     if (out/'complete.json').exists():return out

@@ -5,6 +5,7 @@ artifact: `replogle_rpe1` and `replogle_k562_essential` win on those fixtures an
 ZERO of the 300 challenge targets. Each arm is scored on one fixed target set so that
 coverage differences cannot be read as accuracy differences.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 import sys, itertools, numpy as np
 sys.path[:0] = [str(d) for d in Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from evidence_weighted_transfer import truth, load, combine, TS
@@ -13,7 +14,7 @@ C=['replogle_k562_gwps','xatlas_hct116','replogle_rpe1','replogle_k562_essential
 ARMS={'H1':'20260930/bundle_shipped/arms/sh_g09_a100-76adc2788be4',
       'HEK293T (actual panel)':'20261001/confirm_kolf_norm_hek200/HEK293T/arms/baseline_seed0-4aa900bbdd24',
       'HepG2':'20261001/confirm_kolf_norm_hepg2/hepg2/arms/baseline_seed0-982b8035add8'}
-D=Path.home()/'vcc-data/campaign'
+D=DATA_ROOT/'campaign'
 for name,rel in ARMS.items():
     try: targets,genes,real_lfc,real_u,cpm=truth(D/rel)
     except Exception as e: print(f'{name}: SKIP {e}'); continue

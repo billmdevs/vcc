@@ -11,6 +11,7 @@ same cell line. Scored in the scorer's pooled space on the panel targets the tru
 
 Per-target amplitude allocation is scored separately: pds is invariant to it, C is not.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import itertools
@@ -22,7 +23,7 @@ import pandas as pd
 
 from vcc26.pooled_fusion import TS, agreement, fuse, load_source
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 CELL_LINE = {'viperturb_k562': 'K562', 'replogle_k562_gwps': 'K562', 'orion_hct116': 'HCT116',
              'orion_hek293t': 'HEK293T', 'kolf2026': 'iPSC', 'tcell_rest': 'T', 'tcell_stim8hr': 'T',
              'tcell_stim48hr': 'T', 'vcc2025_h1': 'H1'}

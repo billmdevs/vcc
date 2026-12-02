@@ -16,6 +16,7 @@ heads of one head VARIANT:
 """
 from __future__ import annotations
 
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse
 import json
@@ -32,7 +33,7 @@ import de_calibration_experiment as dc  # noqa: E402
 from dc3_calibration_check import reference  # noqa: E402
 
 OUT = dc.OUT
-DC2_DIR = Path.home() / 'vcc-data/campaign/20261021/dc2'
+DC2_DIR = DATA_ROOT / 'campaign/20261021/dc2'
 # fixture -> head suffix per variant (HepG2 / Jurkat views on the LG1 heads; H1 in the VM1 setting)
 VARIANTS = {
     'masked_orig': {'HEPG2': '_lgavmm', 'JURKAT': '_lgbvmm', 'JURKAT32': '_lgbvmm', 'H1': '_vm1m'},   # 18:48 test

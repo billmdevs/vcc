@@ -4,6 +4,7 @@ Reports uncorrected expression error relative to the zero prediction and PDS; ne
 is labelled an official six-metric score. Half A is never given to the predictor. This
 models a response-enriched challenge without selecting on the scored measurements.
 """
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import json,numpy as np,pandas as pd
 from vcc26.atlas import Screen,profile,realize
@@ -11,7 +12,7 @@ from vcc26 import challenge
 from vcc26.bench import pds
 from vcc26.hybrid import HybridPredictor
 from vcc26.provenance import atomic_json,file_identity
-ROOT=Path.home()/'vcc-data/campaign/20260911'
+ROOT=DATA_ROOT/'campaign/20260911'
 axis=challenge.axis();genes=np.arange(len(axis));idx={g:i for i,g in enumerate(axis)}
 fixed=json.loads((ROOT/'spectral/panels.json').read_text())['panels'];results=[]
 for name,held,corpora in [('orion_hct116','HCT116',['replogle_k562_gwps']),('orion_hek293t','HEK293T',['replogle_k562_gwps','xatlas_hct116']),('replogle_k562_gwps','K562',['xatlas_hct116'])]:

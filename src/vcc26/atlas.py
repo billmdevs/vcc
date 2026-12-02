@@ -8,6 +8,7 @@ without bias as |delta_A - delta_B|^2 / 4.
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -17,7 +18,7 @@ import pandas as pd
 
 TS = 5e4
 CONTROL = 'non-targeting'
-ATLAS = Path.home() / 'vcc-data/atlas'
+ATLAS = DATA_ROOT / 'atlas'
 
 
 def profile(counts):

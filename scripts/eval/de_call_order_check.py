@@ -16,6 +16,7 @@ fid / jac depend on the call set and signs; reach also on the order. nmae is not
 """
 from __future__ import annotations
 
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import sys
 
@@ -27,8 +28,8 @@ from cis_boost_effects import neighbours  # noqa: E402
 from de_ranking_replay import ANCHOR, members  # noqa: E402
 from percell_finish import H1_HEAD  # noqa: E402
 
-REAL = Path.home() / 'vcc-data/campaign/20261006/cclamp_h1/arms/x20_a12-49935e9f5d77/score/de_real.parquet'
-GEN = Path.home() / 'vcc-data/campaign/20261008/codex_generic_h1/generics.npz'
+REAL = DATA_ROOT / 'campaign/20261006/cclamp_h1/arms/x20_a12-49935e9f5d77/score/de_real.parquet'
+GEN = DATA_ROOT / 'campaign/20261008/codex_generic_h1/generics.npz'
 N_CALL = 4000
 
 
@@ -40,7 +41,7 @@ def main():
     assert (gen['genes'].astype(str) == genes).all()
     gi = {g: i for i, g in enumerate(genes)}
     cis = neighbours(targets, genes, 10_000)
-    cz = np.load(Path.home() / 'vcc-data/campaign/20261019/h1_consensus.npz')
+    cz = np.load(DATA_ROOT / 'campaign/20261019/h1_consensus.npz')
     assert (cz['genes'].astype(str) == genes).all() and (cz['targets'].astype(str) == targets).all()
     net = cz['net'].astype(np.float64)        # sources agreeing with our sign at |z| > 2 minus those opposing
     jz = cz['stouffer'].astype(np.float64)    # continuous joint evidence aligned with our sign (Stouffer)

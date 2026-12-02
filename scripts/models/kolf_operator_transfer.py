@@ -5,6 +5,7 @@ injecting KOLF's average treated-cell shift into every new context. This is a
 separate hypothesis from transferring KOLF target responses. The KOLF model is
 selected on source guides; mixture screening uses reused development contexts.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse,json
 from pathlib import Path
@@ -52,7 +53,7 @@ def main(a):
  if best is None or a.fast_only:return
  import anndata as ad
  from emission_probe import run,parse_arm
- data=Path.home()/'vcc-data';root=data/'campaign/20261001';locations={'H1':(data/'campaign/20260909/fixtures/H1-8b792aeda4504351',data/'campaign/20260909/evaluation/H1-8b792aeda4504351-ab4712ba919c',root/'confirm_kolf_norm/H1'),
+ data=DATA_ROOT;root=data/'campaign/20261001';locations={'H1':(data/'campaign/20260909/fixtures/H1-8b792aeda4504351',data/'campaign/20260909/evaluation/H1-8b792aeda4504351-ab4712ba919c',root/'confirm_kolf_norm/H1'),
  'jurkat':(data/'campaign/20260911/fixtures/jurkat_100',data/'campaign/20260911/confirmation/evaluation/jurkat_100',root/'confirm_kolf_norm/jurkat'),
  'hepg2':(data/'campaign/20260911/fixtures/hepg2_100',root/'hepg2_scorer',root/'confirm_kolf_norm_hepg2/hepg2')};official=[]
  for ctx,(fixture,scorer,previous) in locations.items():

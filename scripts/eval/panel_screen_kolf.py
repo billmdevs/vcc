@@ -11,6 +11,7 @@ cannot be its own destination, so the screen runs on the other four control-bear
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -55,12 +56,12 @@ def clean(src, V):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--dests', default='orion_hct116,orion_hek293t,replogle_k562_gwps,telohaec_schnitzler')
     p.add_argument('--k', type=int, default=3)
     p.add_argument('--weights', default='0.5,1,2,4')
     p.add_argument('--combo', action='store_true', help='production / lever / clean KOLF 0.5 / both, only')
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20261017/panel_screen_kolf.json')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20261017/panel_screen_kolf.json')
     a = p.parse_args()
     c = Corpus(a.corpus)
     axis = challenge.axis()

@@ -1,11 +1,12 @@
 """Established signature transfer augmented by public donor-adjusted T-cell effects."""
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import numpy as np
 import polars as pl
 from vcc26 import challenge
 from vcc26.backbone.library import TransferLibrary
 
-DATA=Path.home()/'vcc-data'
+DATA=DATA_ROOT
 class HybridPredictor:
     def __init__(self,config,held_out=None):
         self.config=config;self.held_out=held_out

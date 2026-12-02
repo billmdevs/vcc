@@ -4,6 +4,7 @@ Permuting TRAINING target pairings preserves marginal gene structure while
 removing target-matched supervision. A paired target bootstrap conditions on the
 fixed reference gallery; it is not a cross-context uncertainty estimate.
 """
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import argparse,json
 from pathlib import Path
@@ -33,4 +34,4 @@ def main(a):
  result=dict(model=file_identity(a.model/'model.npz'),script=file_identity(__file__),n_targets=int(test.sum()),genes=len(genes),real_model=evaluate(q,y[test],genes,target[test]),conditional_pds_delta=float(delta.mean()),conditional_target_bootstrap_95=np.quantile(boots,[.025,.975]).tolist(),permutation_within_batch=a.within_batch,null_models=null,within_batch_real={str(b):dict(targets=int((batch[test]==b).sum()),baseline=evaluate(x[test][batch[test]==b],y[test][batch[test]==b],genes,target[test][batch[test]==b]),candidate=evaluate(q[batch[test]==b],y[test][batch[test]==b],genes,target[test][batch[test]==b])) for b in np.unique(batch[test])},notes='Fixed training-selected hyperparameters; see permutation_within_batch for null stratification. Bootstrap holds the negative-reference gallery fixed; neither test proves generalization to other contexts.')
  atomic_json(a.out/'results.json',result);print(json.dumps(result,indent=2),flush=True)
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--input',type=Path,required=True);p.add_argument('--model',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--within-batch',action='store_true');p.add_argument('--batches',type=Path,default=Path.home()/'vcc-data/campaign/20261001/kolf_guide_batches.csv');main(p.parse_args())
+ p=argparse.ArgumentParser();p.add_argument('--input',type=Path,required=True);p.add_argument('--model',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--within-batch',action='store_true');p.add_argument('--batches',type=Path,default=DATA_ROOT/'campaign/20261001/kolf_guide_batches.csv');main(p.parse_args())

@@ -5,6 +5,7 @@ removed before learning so knockdown diagonals cannot dominate the programs.
 Missing measurements are explicitly masked; they are not learned as zeros.
 """
 from __future__ import annotations
+from vcc26.paths import DATA_ROOT
 import argparse,gc,json,time
 from pathlib import Path
 import numpy as np
@@ -16,7 +17,7 @@ import torch
 from vcc26.provenance import atomic_json,cache_valid,complete,digest,file_identity
 from vcc26.backbone.library import assert_held_out
 
-DATA=Path.home()/'vcc-data'
+DATA=DATA_ROOT
 
 
 def dense_screen(corpus,work):

@@ -14,6 +14,7 @@ Read-only. Features follow `w2_sign_confidence.features` with V = the production
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import csv
 import glob
@@ -32,9 +33,9 @@ from panel_screen_v3 import BREADTH  # noqa: E402
 from w2_sign_confidence import FEATURES, DEST_TABLE, control_stats, evidence, features, kstar  # noqa: E402
 from xcontext_gate import Corpus  # noqa: E402
 
-W2 = Path.home() / 'vcc-data/campaign/20261021/w2'
-PP = Path.home() / 'vcc-data/campaign/20261031/prodpath'
-AS = Path.home() / 'vcc-data/campaign/20261101/prodpath_astro'
+W2 = DATA_ROOT / 'campaign/20261021/w2'
+PP = DATA_ROOT / 'campaign/20261031/prodpath'
+AS = DATA_ROOT / 'campaign/20261101/prodpath_astro'
 # (name, fixture dir, head run dir, arm whose scorer output is the realised reach)
 FIXTURES = [('M13A', PP / 'M13A', PP / 'M13A/runs/P0', PP / 'M13A/runs/P5'),
             ('M13B', PP / 'M13B', PP / 'M13B/runs/P0', PP / 'M13B/runs/P5'),
@@ -53,7 +54,7 @@ def reach_replay(y, key):
 def main():
     import lightgbm as lgb
     out = Path(sys.argv[1])
-    c = Corpus(Path.home() / 'vcc-data/corpus_xctx')
+    c = Corpus(DATA_ROOT / 'corpus_xctx')
     axis = challenge.axis()
     tabs = [pl.read_parquet(W2 / f'{d}.parquet') for d in DEST_TABLE if (W2 / f'{d}.parquet').exists()]
     tr = pl.concat(tabs)

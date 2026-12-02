@@ -13,6 +13,7 @@ Arms, all at matched blend weights so the comparison is the OPERATOR, not the bl
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 from pathlib import Path
 import argparse
@@ -26,8 +27,8 @@ from xcontext_gate import Corpus, unit
 from xcontext_rank_ceiling import randomized_rsv, responsive
 from xcontext_transfer_operator import fit_ridge
 
-HEAD = Path.home() / 'vcc-data/campaign/20261006/cellse_h1/se2_cpca.npz'
-REAL = Path.home() / ('vcc-data/campaign/20261006/cclamp_h1/arms/'
+HEAD = DATA_ROOT / 'campaign/20261006/cellse_h1/se2_cpca.npz'
+REAL = DATA_ROOT / ('campaign/20261006/cclamp_h1/arms/'
                       'x20_a12-49935e9f5d77/score/de_real.parquet')
 DEST = 'vcc2025_h1_full'
 ANCH_FID = (0.51259, 0.80912)
@@ -45,7 +46,7 @@ def kstar(match, in_den, p0=0.9):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--k', type=int, default=128)
     p.add_argument('--lam', type=float, default=0.1)
     p.add_argument('--n-fit', type=int, default=2000)
@@ -179,7 +180,7 @@ def main():
             out[key] = {'sign': s, 'reach': r, 'n': n}
             print(f'{key:>14s} {s:8.4f} {(s - ANCH_FID[0]) / (ANCH_FID[1] - ANCH_FID[0]):8.4f} '
                   f'{r:8.4f} {(r - ANCH_REACH[0]) / (ANCH_REACH[1] - ANCH_REACH[0]):9.4f} {n:5d}')
-    root = Path.home() / 'vcc-data/campaign/20261011'
+    root = DATA_ROOT / 'campaign/20261011'
     (root / 'h1_operator_de_check.json').write_text(json.dumps(out, indent=1))
     print('\nwrote', root / 'h1_operator_de_check.json')
 

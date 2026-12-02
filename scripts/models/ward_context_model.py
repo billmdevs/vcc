@@ -7,6 +7,7 @@ panel, whose overlap with this training study is zero. Validation holds out
 entire contexts and a target subset. Cas9-to-CRISPRi transfer needs a separate
 external test and all six official metrics; these are development diagnostics.
 """
+from vcc26.paths import DATA_ROOT
 import argparse,json,time,copy
 from pathlib import Path
 import numpy as np
@@ -17,7 +18,7 @@ from vcc26.hybrid import HybridPredictor
 from vcc26.bench import pds
 from vcc26.provenance import atomic_json,file_identity,stable_seed
 
-DATA=Path.home()/'vcc-data'
+DATA=DATA_ROOT
 ROOT=DATA/'campaign/20261001_blog_review/ward'
 FEATURES=['lfc','abs_lfc','readout_logcpm','target_logcpm','readout_context_deviation','target_context_deviation','target_log_norm']
 

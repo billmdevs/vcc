@@ -11,6 +11,7 @@ validation as official scoring. All heavy outputs live under a workdir (not git)
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import csv
 import json
 import math
@@ -47,7 +48,7 @@ def _cli() -> str:
 
 # 10-31: the scorer runs on the GPU (cupy, ~6 GB per run); concurrent campaign jobs ran it out of memory. Every scorer
 # subprocess takes this machine-wide lock first, so runs queue instead of failing. Results are unchanged (timing only).
-GPU_SCORE_LOCK = Path.home() / "vcc-data" / ".gpu_score.lock"
+GPU_SCORE_LOCK = DATA_ROOT / ".gpu_score.lock"
 
 
 def _run(args: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:

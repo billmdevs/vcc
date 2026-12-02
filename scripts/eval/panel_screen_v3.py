@@ -15,6 +15,7 @@ validated (lambda 2, tau 0.1, 400 steps, leave-one-context-out training on the o
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -84,7 +85,7 @@ def model_predictions(c, dest, tg, genes, hosts, lam, tau, steps, seeds, dev, n_
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--corpus', type=Path, default=Path.home() / 'vcc-data/corpus_xctx')
+    p.add_argument('--corpus', type=Path, default=DATA_ROOT / 'corpus_xctx')
     p.add_argument('--dests', default=','.join(DESTS))
     p.add_argument('--lam', type=float, default=2.0)
     p.add_argument('--tau', type=float, default=0.1)
@@ -105,7 +106,7 @@ def main():
     p.add_argument('--official-mse', action='store_true',
                    help="mse with each row's OWN gene dropped, as the board's expr_mse_unbiased_capped_norm does "
                         "(cell-eval2 #172); pds already drops every panel gene")
-    p.add_argument('--out', type=Path, default=Path.home() / 'vcc-data/campaign/20261018/panel_screen_v3.json')
+    p.add_argument('--out', type=Path, default=DATA_ROOT / 'campaign/20261018/panel_screen_v3.json')
     a = p.parse_args()
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     c = Corpus(a.corpus)

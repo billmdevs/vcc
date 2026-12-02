@@ -26,13 +26,14 @@ Two facts drive everything here:
 Operations are therefore restricted to ones that cannot inject a shared component: per-gene
 scaling (identical for every target) and per-target scaling. Nothing averages across targets.
 """
+import os as _os, pathlib as _pl; DATA_ROOT = _pl.Path(_os.environ.get('VCC_DATA_DIR') or _pl.Path(__file__).resolve().parents[2] / 'data')  # repo data root (standalone script: no vcc26 import)
 from pathlib import Path
 import argparse, csv
 
 import numpy as np
 import scipy.sparse as sp
 
-ATLAS = Path.home() / 'vcc-data/atlas'
+ATLAS = DATA_ROOT / 'atlas'
 TS = 5e4
 MSE_ANCHOR = (0.98807, 0.03729)
 
@@ -68,10 +69,10 @@ if __name__ == '__main__':
     p.add_argument('--held-out', default='orion_hek293t')
     p.add_argument('--sources', default='orion_hct116,replogle_k562_gwps')
     a = p.parse_args()
-    genes = np.array([r[0] for r in csv.reader(open(Path.home() / 'vcc-data/challenge2026/gene_names.csv'))])
+    genes = np.array([r[0] for r in csv.reader(open(DATA_ROOT / 'challenge2026/gene_names.csv'))])
     if str(genes[0]).lower() in ('gene', 'gene_name', 'gene_names'):
         genes = genes[1:]
-    with np.load(Path.home() / 'vcc-data/submissions/20260912_deseq_confident/effects/A.npz',
+    with np.load(DATA_ROOT / 'submissions/20260912_deseq_confident/effects/A.npz',
                  allow_pickle=True) as f:
         panel = set(f['targets'].astype(str).tolist())
 

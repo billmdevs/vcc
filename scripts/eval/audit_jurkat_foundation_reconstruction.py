@@ -1,6 +1,7 @@
 """Audit exact reconstruction of the Jurkat operator's saved source foundation."""
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 import sys as _sys, pathlib as _pl; _sys.path[:0] = [str(d) for d in _pl.Path(__file__).resolve().parents[1].iterdir() if d.is_dir()]  # every scripts/<group> importable
 import json
 from pathlib import Path
@@ -13,7 +14,7 @@ from vcc26.atlas import Screen
 from vcc26.pooled_fusion import TS, fuse, load_source, reexpress, se_shrink
 
 
-DATA = Path.home() / "vcc-data"
+DATA = DATA_ROOT
 FOUNDATION = DATA / "campaign/20261008/jurkat_fusion_program/foundation.npz"
 
 

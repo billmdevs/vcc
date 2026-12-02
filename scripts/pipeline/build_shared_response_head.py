@@ -19,6 +19,7 @@ renderer pins every group sum with carrier cells, so pds and mse are fixed by co
 """
 from __future__ import annotations
 
+from vcc26.paths import DATA_ROOT
 from pathlib import Path
 import argparse
 import json
@@ -32,7 +33,7 @@ from build_s12_effects import add_generic, epithelial_direction  # noqa: E402
 from crossfamily_generic_official import family_means  # noqa: E402
 from vcc26.provenance import atomic_json, file_identity  # noqa: E402
 
-DATA = Path.home() / 'vcc-data'
+DATA = DATA_ROOT
 BASE_CELL = DATA / 'campaign/20261009/cell/mu075_se2_cpca_l1opt_k115'   # G4 / CLAIM097-100 per-cell head
 
 
